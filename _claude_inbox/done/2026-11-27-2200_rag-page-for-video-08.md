@@ -22,3 +22,5 @@ To do:
    "not taught yet" warning for lecture 1.
 
 When handled, move this file to `_claude_inbox/done/` with one line on what was done.
+
+**Handled 2026-12-02:** `rag.qmd` registered in `_quarto.yml` as "04 RAG" with video 08, slides and `08_rag_retrieval_notes.pdf` (afefbd27); the URL returns 200.
