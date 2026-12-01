@@ -17,7 +17,7 @@ import numpy as np
 from sentence_transformers import SentenceTransformer
 
 from l41_data import CHUNKS, CHUNK_LABELS
-from l42_data import (EVAL_QUERIES, LLM_KEYWORDS, RAMBLING, RAMBLING_TARGET, REVISIONS,
+from l42_data import (EVAL_QUERIES, QUESTION_ONLY, llm_replies, RAMBLING, RAMBLING_TARGET, REVISIONS,
                       REVISION_QUERY, RRF_K, bm25_scores, corpus_tokens, ranks_from_scores,
                       rrf_fuse)
 from l42_keywords import keybert, rake, yake
@@ -106,7 +106,7 @@ def main():
     log.info("  YAKE top-5 (lower better): %s", [(p, round(s, 4)) for p, s in yk])
     kb, _ = keybert(RAMBLING, model)
     log.info("  KeyBERT top-5: %s", [(p, round(s, 3)) for p, s in kb])
-    log.info("  LLM (authored, no API key): %s", LLM_KEYWORDS)
+    log.info("  LLM replies: %s", llm_replies())
 
     log.info("-" * 78)
     log.info("  retrieval with each keyword set (target = chunk %d: %r)",
@@ -116,7 +116,8 @@ def main():
         "RAKE top-3": " ".join(p for p, _ in rk[:3]),
         "YAKE top-3": " ".join(p for p, _ in yk[:3]),
         "KeyBERT top-3": " ".join(p for p, _ in kb[:3]),
-        "LLM keywords": " ".join(LLM_KEYWORDS),
+        **llm_replies(),
+        "last sentence only": QUESTION_ONLY,
     }
     for name, q in variants.items():
         bs, ds = bm25_scores(q, docs_tok), dense_scores(model, chunk_vecs, q)

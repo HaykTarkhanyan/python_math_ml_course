@@ -82,7 +82,7 @@ def noise_words():
     question_words = {t for t in tokenize(QUESTION_PART) if t not in STOPWORDS}
     cols = [(top, "rank 1\n(wrong): press\nmaintenance chunk"), (RAMBLING_TARGET, "rank 2\n(right): the\nanswer chunk")]
     group_color = {"question": RED, "story": "#9A9A9A", "filler": "#DCDCDC"}
-    fig, ax = plt.subplots(figsize=(3.4, 2.45))
+    fig, ax = plt.subplots(figsize=(3.4, 2.2))
     for x, (i, label) in enumerate(cols):
         contrib = per_term(RAMBLING, docs, i)
         assert abs(sum(contrib.values()) - scores[i]) < 1e-9

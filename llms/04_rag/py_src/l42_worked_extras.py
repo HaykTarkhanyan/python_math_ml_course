@@ -13,9 +13,14 @@
    help). Eleven identifier questions on the 18 chunks, then the same corpus plus 19
    near-identical spare-parts notes (PRS-401 ... PRS-420). Every query tried is logged.
 
+4. Why fusion lost on the paraphrase question, and what each repair does (instructor's review,
+   2026-12-01: the slide claimed every BM25 score there was 0.000 and recommended repairs nobody
+   had measured). Writes results/l42_fusion_repairs.json.
+
 Run:  USE_TF=0 ./ma/.venv/Scripts/python.exe llms/04_rag/py_src/l42_worked_extras.py   (~20 s)
 """
 
+import json
 import logging
 import os
 import time
@@ -29,8 +34,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 from sentence_transformers import SentenceTransformer
 
-from l42_data import RAMBLING, bm25_scores, ranks_from_scores, rrf_fuse
-from l42_keywords import _yake_term_scores
+from l42_data import EVAL_QUERIES, RAMBLING, RRF_K, bm25_scores, ranks_from_scores, rrf_fuse
+from l42_keywords import STOPWORDS, _yake_term_scores
 from l41_data import CHUNK_LABELS, CHUNKS, tokenize
 
 MODEL_NAME = "intfloat/multilingual-e5-small"
@@ -228,6 +233,78 @@ def identifier_attempts(model):
              "near-identical notes by 0.009-0.018")
 
 
+PARAPHRASE = 1  # index into EVAL_QUERIES: "How warm is the room where the cheese matures?"
+
+
+def fusion_repairs(model):
+    docs = [tokenize(c) for c in CHUNKS]
+    vecs = model.encode([f"passage: {c}" for c in CHUNKS], normalize_embeddings=True,
+                        show_progress_bar=False)
+    query, target, _ = EVAL_QUERIES[PARAPHRASE]
+    bs = bm25_scores(query, docs)
+    matched = sorted({t for t in tokenize(query) if any(t in d for d in docs)})
+    only_filler = sum(1 for i, d in enumerate(docs) if bs[i] > 0 and "cheese" not in d)
+    order = np.argsort(-bs)
+    log.info("paraphrase question: corpus words %s, best score %.3f, %d of %d chunks above zero, "
+             "%d of them without 'cheese'; top 3 %s", matched, bs.max(), int((bs > 0).sum()),
+             len(bs), only_filler, [(CHUNK_LABELS[i], round(float(bs[i]), 3)) for i in order[:3]])
+
+    def vote(ranks):
+        return 1.0 / (RRF_K + ranks.astype(float))
+
+    def nostop(q):
+        return " ".join(w for w in tokenize(q) if w not in STOPWORDS)
+
+    def dense_scores(q):
+        return vecs @ model.encode([f"query: {q}"], normalize_embeddings=True,
+                                   show_progress_bar=False)[0]
+
+    def fuse(q, bm25_text=None, top=None, dense_weight=1, silent_zeros=False, drop_below=None):
+        """RRF of BM25 (on bm25_text, default the question) and the embeddings, plus one repair."""
+        b, d = bm25_scores(bm25_text or q, docs), dense_scores(q)
+        br, dr = ranks_from_scores(b), ranks_from_scores(d)
+        bv, dv = vote(br), dense_weight * vote(dr)
+        if top:
+            bv, dv = np.where(br <= top, bv, 0), np.where(dr <= top, dv, 0)
+        if silent_zeros:
+            bv = np.where(b > 0, bv, 0)
+        if drop_below and b.max() < drop_below:
+            bv = np.zeros_like(bv)
+        return bv + dv
+
+    methods = {
+        "embeddings alone": dense_scores,
+        "fusion as is": fuse,
+        "fuse only the top 3": lambda q: fuse(q, top=3),
+        "fuse only the top 5": lambda q: fuse(q, top=5),
+        "fuse only the top 10": lambda q: fuse(q, top=10),
+        "embeddings count 3 times": lambda q: fuse(q, dense_weight=3),
+        "drop BM25 if its best score is near zero": lambda q: fuse(q, drop_below=0.5),
+        "zero scores do not vote": lambda q: fuse(q, silent_zeros=True),
+        "no stopwords in BM25": lambda q: fuse(q, bm25_text=nostop(q)),
+        "no stopwords, zero scores do not vote":
+            lambda q: fuse(q, bm25_text=nostop(q), silent_zeros=True),
+    }
+    out = {}
+    for name, f in methods.items():
+        r = [int(ranks_from_scores(f(q))[t]) for q, t, _ in EVAL_QUERIES]
+        out[name] = {"mrr": round(float(np.mean(1 / np.array(r))), 3),
+                     "paraphrase_rank": r[PARAPHRASE], "ranks": r}
+        log.info("  %-42s MRR %.3f  paraphrase rank %2d", name, out[name]["mrr"], r[PARAPHRASE])
+
+    # The frames "Why fusion lost here" and "The repairs, measured" quote these.
+    got = ([(v["mrr"], v["paraphrase_rank"]) for v in out.values()], matched,
+           round(float(bs.max()), 3), int((bs > 0).sum()), only_filler, float(bs[target]))
+    quoted = ([(0.922, 4), (0.913, 9), (0.912, 10), (0.917, 6), (0.914, 8), (0.915, 7), (0.913, 9),
+               (0.910, 17), (0.868, 7), (0.922, 4)], ["cheese", "is", "the"], 1.924, 16, 15, 0.0)
+    if got != quoted:
+        raise ValueError(f"fusion repairs changed: {got}; the frames quote {quoted}")
+    path = FIG.parent / "results" / "l42_fusion_repairs.json"
+    path.write_text(json.dumps({"query": query, "bm25_best": round(float(bs.max()), 3),
+                                "methods": out}, indent=2), encoding="utf-8")
+    log.info("wrote %s", path)
+
+
 def main():
     yake_by_hand()
     log.info("")
@@ -235,6 +312,8 @@ def main():
     normalisation_failures(model)
     log.info("")
     identifier_attempts(model)
+    log.info("")
+    fusion_repairs(model)
 
 
 if __name__ == "__main__":

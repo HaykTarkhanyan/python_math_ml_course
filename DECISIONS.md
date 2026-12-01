@@ -9,6 +9,26 @@ this file holds the choice and a pointer.
 
 ---
 
+## #127 - Deck 09's keyword experiment uses logged LLM replies, and its fusion repairs are measured
+
+**Date:** 2026-12-01 · **Status:** active. Replaces the hand-written "LLM keywords" stand-in (Q48, 2026-11-19).
+
+**Decision.** `l42_llm_keywords.py` asks GPT-4o mini (the slide's model, temperature 0) and GPT-6.1 Terra (cross-check)
+with the prompt printed on the slide; prompt, models and "use the reply verbatim" were fixed before the calls. The
+figure adds a no-extractor baseline, the user's last sentence alone. "Why fusion lost here" shows BM25's real ranking,
+and a new frame, "The repairs, measured", gives every repair's number.
+
+**Why.** Ranks of the answer (BM25 / embeddings): whole message 2/2, RAKE 2/3, YAKE 2/2, KeyBERT 1/2, GPT-4o mini 2/2,
+GPT-6.1 Terra 1/1, last sentence 1/1. The stand-in's 3/1 came from writing `pressure` twice; written once it is 1/1.
+The fusion frame claimed every BM25 score was 0.000 (16 of 18 are above zero, best 1.924) and recommended top-k
+fusion, which gives MRR 0.912 / 0.917 / 0.914 against 0.922 for embeddings alone. Only "no stopwords and no vote for
+zero scores" reaches 0.922. Spend: $0.0002.
+
+**Alternatives rejected.** Deduplicating the stand-in (still not a model's output); more models or repeats (one
+question, a teaching deck; the slide says it is one question).
+
+**What would change this.** A question set instead of one question, or a repair that beats embeddings alone.
+
 ## #126 - Deck 11 is video 11 and covers graph RAG and chunk fixes; everything after it moves one later
 
 **Date:** 2026-11-27 · **Status:** active. Revisits #125's scope and #120's numbering.

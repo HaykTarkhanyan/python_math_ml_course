@@ -17,6 +17,9 @@ Three additions:
 Shared BM25 / RRF helpers live here too so every L42 script scores identically.
 """
 
+import json
+from pathlib import Path
+
 import numpy as np
 
 from l41_data import CHUNKS, tokenize
@@ -55,11 +58,18 @@ RAMBLING = (
 )
 RAMBLING_TARGET = 0
 
-# Keywords a language model returns when asked to pull the searchable terms out of
-# RAMBLING. NOT produced by a scripted API call - there is no API key in this environment.
-# Written by the assistant that built the deck, which is itself a language model, and
-# labelled as such on the slide and in the deck's provenance block.
-LLM_KEYWORDS = ["Lori press", "pressure", "operating pressure"]
+# The user's actual question: the last clause of RAMBLING, 11 words.
+QUESTION_ONLY = RAMBLING[RAMBLING.index("what pressure"):]
+
+
+def llm_replies():
+    """{model id: verbatim reply} from the logged calls of l42_llm_keywords.py."""
+    path = Path(__file__).resolve().parent.parent / "results" / "l42_llm_keywords.json"
+    record = json.loads(path.read_text(encoding="utf-8"))
+    if record["question"] != RAMBLING:
+        raise ValueError("RAMBLING changed since the LLM calls; rerun l42_llm_keywords.py")
+    return {r["model"]: r["reply"] for r in record["records"]}
+
 
 # --- two contradictory revisions (reranking section) ------------------------------------
 REVISIONS = [

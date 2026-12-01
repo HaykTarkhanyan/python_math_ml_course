@@ -28,8 +28,8 @@ import numpy as np
 from sentence_transformers import SentenceTransformer
 
 from l41_data import CHUNKS, CHUNK_LABELS
-from l42_data import (EVAL_QUERIES, LLM_KEYWORDS, RAMBLING, RAMBLING_TARGET, RRF_K,
-                      bm25_scores, corpus_tokens, ranks_from_scores, rrf_fuse)
+from l42_data import (EVAL_QUERIES, QUESTION_ONLY, RAMBLING, RAMBLING_TARGET, RRF_K,
+                      bm25_scores, corpus_tokens, llm_replies, ranks_from_scores, rrf_fuse)
 from l42_keywords import keybert, rake, yake
 
 ARM_RED, ARM_BLUE, ARM_ORANGE = "#D90012", "#0033A0", "#F2A800"
@@ -132,12 +132,15 @@ def fig_keyword_payoff(model, chunk_vecs, docs_tok):
     rk, _, _ = rake(RAMBLING)
     yk, _, _ = yake(RAMBLING)
     kb, _ = keybert(RAMBLING, model)
+    llm = llm_replies()
     variants = [
-        ("the whole\nquestion", RAMBLING),
+        ("the whole\nmessage", RAMBLING),
         ("RAKE\ntop-3", " ".join(p for p, _ in rk[:3])),
         ("YAKE\ntop-3", " ".join(p for p, _ in yk[:3])),
         ("KeyBERT\ntop-3", " ".join(p for p, _ in kb[:3])),
-        ("LLM\nkeywords", " ".join(LLM_KEYWORDS)),
+        ("GPT-4o\nmini", llm["openai/gpt-4o-mini"]),
+        ("GPT-6.1\nTerra", llm["openai/gpt-6.1-terra"]),
+        ("the last\nsentence", QUESTION_ONLY),
     ]
 
     br, dr, tops = [], [], []
@@ -148,12 +151,23 @@ def fig_keyword_payoff(model, chunk_vecs, docs_tok):
         tops.append(CHUNK_LABELS[int(np.argmax(bs))])
         log.info("05 %-16s BM25 rank %d (top hit %r) | dense rank %d | %r",
                  name.replace("\n", " "), br[-1], tops[-1], dr[-1], q)
-    if br[:4] != [2, 2, 2, 1]:
-        raise ValueError(f"keyword payoff changed: BM25 ranks {br}; the frame quotes 2, 2, 2, then KeyBERT 1")
+    if (br, dr) != ([2, 2, 2, 1, 2, 1, 1], [2, 3, 2, 2, 2, 1, 1]):
+        raise ValueError(f"keyword payoff changed: BM25 {br}, dense {dr}; the frames quote "
+                         "BM25 2 2 2 1 2 1 1 and dense 2 3 2 2 2 1 1")
+    # The frame "What decides it" quotes these four BM25 scores.
+    quoted = []
+    for m in ("openai/gpt-4o-mini", "openai/gpt-6.1-terra"):
+        bs = bm25_scores(llm[m], docs_tok)
+        quoted += [round(float(bs[1]), 2), round(float(bs[RAMBLING_TARGET]), 2)]
+    log.info("05 maintenance / answer chunk: GPT-4o mini %s, Terra %s", quoted[:2], quoted[2:])
+    if quoted != [3.72, 2.98, 1.85, 2.98]:
+        raise ValueError(f"story-word scores changed: {quoted}; the frame quotes 3.72, 2.98, 1.85, 2.98")
+    if any("operating" in d for d in docs_tok) or "operating" in RAMBLING:
+        raise ValueError("the frame says 'operating' is in no chunk and not in the message")
 
     x = np.arange(len(variants))
     w = 0.36
-    fig, ax = plt.subplots(figsize=(3.42, 1.62))   # drawn at slot size: 0.62 width
+    fig, ax = plt.subplots(figsize=(4.75, 1.62))   # drawn at slot size: 0.86 width
     b1 = ax.bar(x - w / 2, br, w, color=ARM_ORANGE, label="BM25 (keywords)")
     b2 = ax.bar(x + w / 2, dr, w, color=ARM_BLUE, label="dense (embeddings)")
     ax.bar_label(b1, fmt="%d", fontsize=6.5, fontweight="bold", padding=1.5)
@@ -238,7 +252,7 @@ def fig_score_scales(model, chunk_vecs, docs_tok):
     ax.set_title("One score runs 0 to 3, the other lives inside a 0.15-wide band")
     for s in ["left", "right", "top"]:
         ax.spines[s].set_visible(False)
-    fig.text(0.5, -0.16,
+    fig.text(0.5, -0.27,
              "Adding them: the top 3 is exactly BM25's top 3. The embedder gets no vote.",
              ha="center", va="top", fontsize=6.5, color=ARM_RED, style="italic")
     save(fig, "l42_07_score_scales")
