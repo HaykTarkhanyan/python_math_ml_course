@@ -3,10 +3,8 @@
 **Symptom.** A tool that limits its own run time with `signal.SIGALRM` / `signal.setitimer` (the usual Unix
 "stop after N seconds" trick) works when the tool function is called directly, from a script, a notebook or a pytest
 test, but has no effect when the same function is called through the MCP server. A runaway computation (sympy on a
-hard equation, a big loop) then runs for as long as it takes. Found while reviewing a student's MCP project
-(2026-11-28): its 20 s math limit checked `threading.current_thread() is threading.main_thread()` and skipped the
-limit otherwise, so inside the server the limit was silently off, on macOS as well as Windows. Its tests passed,
-because they called the tools directly.
+hard equation, a big loop) then runs for as long as it takes. A limit that checks for the main thread first and skips
+itself otherwise is silently off inside the server, on every OS, while tests that call the tool directly still pass.
 
 **Cause.** `mcp` 2.3.0 (the version this course pins in `ma/pyproject.toml`, `sketch_finder/pyproject.toml` and
 `llms/03_tools_agents/requirements.txt`) calls a sync tool with `anyio.to_thread.run_sync`. In
