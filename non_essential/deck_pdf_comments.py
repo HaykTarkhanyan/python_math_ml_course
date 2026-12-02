@@ -118,11 +118,11 @@ def table(rows, ink):
 
 
 def next_copy_name(notes):
+    # one past the highest existing N, so a hand-made _review2 (before this script existed) is not followed by _review1
     stem = re.sub(r"_notes$", "", notes.stem)
-    n = 1
-    while notes.with_name(f"{stem}_notes_review{n}.pdf").exists():
-        n += 1
-    return notes.with_name(f"{stem}_notes_review{n}.pdf")
+    taken = [int(m.group(1)) for p in notes.parent.glob(f"{stem}_notes_review*.pdf")
+             if (m := re.fullmatch(rf"{re.escape(stem)}_notes_review(\d+)", p.stem))]
+    return notes.with_name(f"{stem}_notes_review{max(taken, default=0) + 1}.pdf")
 
 
 def main():
@@ -174,7 +174,8 @@ def main():
     if args.append:
         review = Path(args.append)
         old = review.read_text(encoding="utf-8") if review.exists() else f"# Review of {clean_pdf_for(notes).stem}\n"
-        k = old.count(ROUND_MARK) + 1
+        # rounds written by hand before this script ("... review round 2: 22 comments") count too
+        k = max([old.count(ROUND_MARK)] + [int(n) for n in re.findall(r"(?im)^#.*\bround (\d+)", old)]) + 1
         when = datetime.now().strftime("%Y-%m-%d %H:%M")
         kept = f" The commented PDF is kept as `{copy.name}`." if copy else ""
         section = (f"\n\n---\n\n# Round {k}: {ROUND_MARK} ({len(rows)}), {when}\n\n"

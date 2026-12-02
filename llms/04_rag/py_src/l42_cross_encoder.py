@@ -7,10 +7,12 @@ Replaces the "12-layer stand-in" the cascade used before. Measures, all on this 
      and a "today" before the newer revision existed (the test that separates date reasoning from string matching)
   3. time to score 100 (question, chunk) pairs, measured once and kept (delete the JSON to re-time)
   4. what the model reads for one pair: the tokens, the segment ids, the raw score
+  5. (review round 3) the raw scores of all 16 x 18 pairs per set, and which corpus words the tokenizer splits
 
 Writes results/l42_cross_encoder.json (the record) and
   fig/l42_19_rerank_gain.pdf      REAL - per question, the answer's rank before and after reranking (own words)
   fig/l42_20_reranker_input.pdf   REAL - the token sequence of one pair and the one number that comes out
+  fig/l42_24_reranker_scores.pdf  REAL - every raw score: answer chunks vs the rest, both question sets
 
 Run:  USE_TF=0 ./ma/.venv/Scripts/python.exe llms/04_rag/py_src/l42_cross_encoder.py   (~40 s; first run also
       downloads the ~90 MB model)
@@ -137,6 +139,66 @@ def reranker_input(ce):
     return {"tokens": pieces, "segments": seg, "score": score, "n_params": n_params}
 
 
+def score_range(ce):
+    """Round 3 (C5, C6): the raw scores of all 16 x 18 pairs per set, and the corpus words the tokenizer splits."""
+    act = type(getattr(ce, "activation_fn", None)).__name__
+    if act != "Identity":
+        raise ValueError(f"the cross-encoder now applies {act}; the frame says the score is a raw logit")
+    out = {"activation": act, "vocab_size": ce.tokenizer.vocab_size, "sets": {}}
+    sets = {"in the document's words": [(t, g) for t, g, _ in EVAL_QUERIES], "in the user's own words": OWN_WORDS_QUERIES}
+    for name, queries in sets.items():
+        s = np.array(ce.predict([(q, c) for q, _ in queries for c in CHUNKS], show_progress_bar=False))
+        s = s.reshape(len(queries), len(CHUNKS))
+        is_answer = np.zeros_like(s, dtype=bool)
+        for i, (_, target) in enumerate(queries):
+            is_answer[i, target] = True
+        out["sets"][name] = {"answers": [round(float(x), 2) for x in s[is_answer]],
+                             "others": [round(float(x), 2) for x in s[~is_answer]],
+                             "min": round(float(s.min()), 2), "max": round(float(s.max()), 2),
+                             "share_above_0": round(float((s > 0).mean()), 3)}
+        log.info("scores %s: min %.2f max %.2f, answers median %.2f, others median %.2f, %.1f%% above 0", name,
+                 s.min(), s.max(), np.median(s[is_answer]), np.median(s[~is_answer]), 100 * (s > 0).mean())
+    split = {}
+    for c in CHUNKS:
+        for w in c.replace(".", " ").replace(",", " ").split():
+            pieces = ce.tokenizer.tokenize(w)
+            if len(pieces) > 1:
+                split[w.lower()] = pieces
+    out["split_words"] = split
+    doc, own = out["sets"]["in the document's words"], out["sets"]["in the user's own words"]
+    got = (round(min(doc["min"], own["min"]), 1), round(max(doc["max"], own["max"]), 1), own["max"] < 0, len(split),
+           split.get("pasteurisation"))
+    if got != (-11.5, 8.5, True, 24, ["paste", "##uri", "##sation"]):
+        raise ValueError(f"score range or split words changed: {got}; the frames quote -11.5 to +8.5, every own-words "
+                         "pair below 0, 24 split words, pasteurisation -> paste ##uri ##sation")
+    return out
+
+
+def fig_score_range(sr, example):
+    rows = [("document's words:\nthe answer chunk", "in the document's words", "answers", GREEN),
+            ("document's words:\nthe other 17", "in the document's words", "others", GREY),
+            ("user's own words:\nthe answer chunk", "in the user's own words", "answers", GREEN),
+            ("user's own words:\nthe other 17", "in the user's own words", "others", GREY)]
+    rng = np.random.default_rng(509)
+    fig, ax = plt.subplots(figsize=(4.0, 1.7))   # drawn at slot size: 0.74 width
+    for y, (label, name, kind, colour) in enumerate(rows):
+        xs = np.array(sr["sets"][name][kind])
+        ax.scatter(xs, y + rng.uniform(-0.22, 0.22, len(xs)), s=6 if kind == "others" else 11, color=colour,
+                   alpha=0.45 if kind == "others" else 0.9, lw=0)
+    ax.axvline(0, color=GREY, lw=0.7, ls="--")
+    ax.text(0.2, 3.62, "0 (sigmoid = 0.5)", fontsize=6.6, color=GREY, va="center")
+    ax.axvline(example, color=ARM_RED, lw=0.9)
+    ax.text(example + 0.2, -0.62, f"{example:.2f}: last slide's pair", fontsize=6.6, color=ARM_RED, va="center")
+    ax.set_yticks(range(len(rows)))
+    ax.set_yticklabels([r[0] for r in rows], fontsize=6.8)
+    ax.set_ylim(3.85, -0.9)
+    ax.set_xlim(-12.5, 10)
+    ax.set_xlabel("raw score (one dot = one question-chunk pair)")
+    ax.spines["left"].set_visible(False)
+    ax.tick_params(axis="y", length=0)
+    save(fig, "l42_24_reranker_scores")
+
+
 def fig_rerank_gain(rows):
     fig, ax = plt.subplots(figsize=(2.3, 2.45))   # drawn at slot size: 0.50 column
     for y, r in enumerate(rows):
@@ -199,11 +261,13 @@ def main():
               "rerank": rerank_both_sets(ce, bi, chunk_vecs),
               "revisions": revisions(ce),
               "timing": timing(ce, previous),
-              "input": reranker_input(ce)}
+              "input": reranker_input(ce),
+              "score_range": score_range(ce)}
     OUT.write_text(json.dumps(record, indent=1, ensure_ascii=False), encoding="utf-8")
     log.info("wrote %s", OUT)
     fig_rerank_gain(record["rerank"]["in the user's own words"]["rows"])
     fig_reranker_input(record["input"])
+    fig_score_range(record["score_range"], record["input"]["score"])
 
 
 if __name__ == "__main__":

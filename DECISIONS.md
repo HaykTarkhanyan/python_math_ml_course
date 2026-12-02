@@ -9,6 +9,32 @@ this file holds the choice and a pointer.
 
 ---
 
+## #130 - Deck 09 quotes Anthropic's no-context hybrid numbers, transcribed from their appendix chart, and explains HNSW without a new package
+
+**Date:** 2026-12-02 · **Status:** active.
+
+**Decision.** Deck 09's evidence for hybrid search at scale is the per-dataset "embeddings" vs "embeddings + BM25"
+comparison in Appendix II of Anthropic's "Introducing Contextual Retrieval" (19 Sep 2024), transcribed by hand from
+the chart into `py_src/l42_anthropic_fig.py` (record: `results/l42_anthropic_appendix.json`, fig `l42_23`). The
+script raises unless the Gemini text-004 averages reproduce the post's headline 5.7 / 3.7 / 2.9 / 1.9. The HNSW
+frames (top-k with the ef beam, where the layers come from) use the published rule, plain arithmetic and the pgvector
+and hnswlib documentation, with no ANN package added to `ma` (instructor, Q52: "illustrative is fine, just make your
+point").
+
+**Why.** The old line ("embeddings alone 3.7%, with BM25 2.9%") compared two *contextual* configurations, so it did
+not show what BM25 adds to plain embeddings. The appendix does: 5.7% -> 5.0% for their best embedder, 11.7% -> 6.8%
+for Cohere multilingual v3; BM25 made it worse in 5 of 30 dataset-embedder pairs, including vague code questions,
+which matches our own-words set. The headline check catches a misread bar in the four configurations it covers.
+
+**Alternatives rejected.** Quoting only the post's headline numbers (they all include the context step). Adding
+`faiss-cpu==1.16.0` to measure a real HNSW index (a Windows wheel exists; the instructor did not want it for this
+point). hnswlib (no wheels, last release 2023).
+
+**What would change this.** Anthropic publishing the appendix numbers as a table (replace the transcription), or a
+reviewer finding a bar that the headline check cannot see (the two "embeddings + BM25" columns are not covered by it).
+
+---
+
 ## #129 - Deck 10 shows real model outputs where it says "measured", labels illustrations, and decks 09 and 10 share one revision text
 
 **Date:** 2026-12-02 · **Status:** active.

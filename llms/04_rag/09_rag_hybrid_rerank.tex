@@ -505,14 +505,47 @@ The obvious way to combine them is wrong.}
   \textbf{order}.}
 \end{frame}
 
-\begin{frame}{The obvious merge: take turns}
-  \vspace{-0.3em}
-  {\small Take the first chunk from one list, then the first from the other, then the second from each, and so on. Skip a
-  chunk you already have.}
+\begin{frame}{Before merging: how we score a ranking}
+  \vspace{0.1em}
+  {\small Each of our 16 questions has \textbf{one} chunk that answers it. Run a search, see where that chunk landed, and
+  give the question \textbf{1/rank}:}
+
+  \vspace{0.2em}
+  \begin{center}
+  \small
+  \begin{tabular}{lcccccc}
+    \toprule
+    rank of the answer chunk & 1 & 2 & 3 & 4 & 10 & not returned \\
+    \midrule
+    score of the question    & 1 & 0.5 & 0.33 & 0.25 & 0.1 & 0 \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
 
   \vspace{0.1em}
+  {\small Average it over the 16 questions: the \textbf{mean reciprocal rank} (\textbf{MRR}). 1.0 means the answer is
+  always first.}
+
+  \vspace{0.3em}
+  {\small Worked, on real numbers: the embeddings on the user's own words put the answer first 7 times, second 3 times,
+  then at ranks 3, 4, 4, 5, 6 and 9:}
+  \[
+    \text{MRR} = \tfrac{1}{16}\left(7 \cdot 1 + 3 \cdot \tfrac{1}{2} + \tfrac{1}{3} + 2 \cdot \tfrac{1}{4} + \tfrac{1}{5}
+    + \tfrac{1}{6} + \tfrac{1}{9}\right) = \tfrac{9.81}{16} = \mathbf{0.613}
+  \]
+
+  \vspace{-0.4em}
+  \watchbox{\small It is steep at the top: falling from rank 1 to rank 2 costs 0.5, as much as falling from rank 2 to
+  ``not found''. Next lecture adds measures that look at the whole top 10 (recall@$k$, nDCG).}
+\end{frame}
+
+\begin{frame}{The obvious merge: take turns}
+  \vspace{-0.4em}
+  {\small One chunk from each list in turn (first, first, second, second, \ldots), skipping repeats.}
+
+  \vspace{-0.1em}
   \begin{center}
-  \footnotesize
+  \scriptsize
   \begin{tabular}{lll}
     \toprule
     \textbf{BM25} & \textbf{Embeddings} & \textbf{Taking turns, BM25 first} \\
@@ -526,25 +559,27 @@ The obvious way to combine them is wrong.}
   \end{tabular}
   \end{center}
 
-  \vspace{-0.1em}
-  {\small Measured on our 16 questions (average of 1/rank; 1.0 means always first):}
+  {\small Both lists are taken in full, so all 18 chunks end up in the merged list. On our 16 questions:\par}
 
+  \vspace{0.2em}
   \begin{center}
   \footnotesize
-  \begin{tabular}{lcc}
+  \begin{tabular}{lcccc}
     \toprule
-    & \textbf{document's words} & \textbf{user's own words} \\
+    & \multicolumn{2}{c}{\textbf{document's words}} & \multicolumn{2}{c}{\textbf{user's own words}} \\
+    & MRR & answer in top 5 & MRR & answer in top 5 \\
     \midrule
-    take turns, embeddings first & 0.919 & 0.586 \\
+    take turns, embeddings first & 0.919 & 16 of 16 & 0.586 & 13 of 16 \\
     \midrule
-    take turns, BM25 first       & 0.856 & 0.388 \\
+    take turns, BM25 first       & 0.856 & 16 of 16 & 0.388 & 13 of 16 \\
     \bottomrule
   \end{tabular}
   \end{center}
 
-  \vspace{-0.3em}
-  \trapbox{\small Who goes first decides the result, and you would have to know in advance which list to trust. A chunk
-  that \emph{both} lists found (A) gets no credit for it.}
+  \vspace{-0.5em}
+  \trapbox{\small \textbf{Why so much:} on 6 own-words questions only the embeddings had the answer first. BM25 first
+  pushes it to place 2, and 1/rank halves ($6 \times 0.5 / 16 = 0.19$ of the 0.20 gap). And a chunk that \emph{both}
+  lists found (A) gets no extra credit.}
 \end{frame}
 
 \begin{frame}{Reciprocal Rank Fusion}
@@ -638,15 +673,31 @@ The obvious way to combine them is wrong.}
     \midrule
     Qdrant & 2, with ranks counted from 0 \\
     \midrule
-    Weaviate & no RRF by default since v1.24: it rescales the scores \\
+    Weaviate & no RRF by default since v1.24: it rescales the scores (below) \\
     \bottomrule
   \end{tabular}
   \end{center}
 
-  \vspace{-0.2em}
-  {\small On our 16 questions, average of 1/rank:}
+  \vspace{-0.1em}
+  {\small \textbf{How Weaviate rescales} (\texttt{relativeScoreFusion}): in each result list the best score becomes 1, the
+  worst 0, the rest in between (min-max). Then a weighted sum, $\alpha = 0.75$ by default (1 = vector only, 0 = BM25
+  only):}
+  \[
+    \text{score} = \alpha \cdot \frac{v - v_{\min}}{v_{\max} - v_{\min}}
+                 + (1 - \alpha) \cdot \frac{b - b_{\min}}{b_{\max} - b_{\min}}
+    \qquad v = \text{vector similarity},\; b = \text{BM25}
+  \]
 
-  \vspace{-0.3em}
+  \vspace{-0.4em}
+  {\small Weaviate's argument: scores carry more than ranks. The cost: min-max's three quiet failures, measured a few
+  slides back.}
+\end{frame}
+
+\begin{frame}{Does $k$ matter on our data?}
+  \vspace{0.6em}
+  {\small MRR of RRF on our 16 questions, for three values of $k$:}
+
+  \vspace{0.2em}
   \begin{center}
   \small
   \begin{tabular}{lccc}
@@ -660,9 +711,13 @@ The obvious way to combine them is wrong.}
   \end{tabular}
   \end{center}
 
-  \vspace{-0.3em}
+  \vspace{0.4em}
   {\small In the document's words $k$ barely matters. In the own words a small $k$ helps: the embeddings' confident first
-  place outvotes BM25's noise. It still loses to the embeddings alone (0.613).}
+  place outvotes BM25's noise. It still loses to the embeddings alone (MRR 0.613).}
+
+  \vspace{0.6em}
+  \keybox{\small Sixteen questions are far too few to tune $k$ on. The table says $k$ is not where the problem is: the
+  problem is BM25's list on the own-words questions (``Why fusion lost here'', a few slides on).}
 \end{frame}
 
 \begin{frame}{By hand: two lists for one question}
@@ -793,12 +848,29 @@ The obvious way to combine them is wrong.}
   \end{itemize}
 
   \vspace{0.1em}
-  {\small Measured at scale: Anthropic (2024), codebases, fiction and papers, context added to each chunk. Embeddings
-  alone missed the answer in \textbf{3.7\%} of top-20 lists; with BM25 fused in, \textbf{2.9\%}.}
+  {\small Measured at scale (Anthropic, 2024, next slide): with their best embedder, adding BM25 cut the questions whose
+  answer missed the top 20 from \textbf{5.7\%} to \textbf{5.0\%}; with a weaker embedder, from \textbf{11.7\%} to
+  \textbf{6.8\%}.}
 
   \vspace{0.1em}
   \takebox{\small Add the second retriever because you can name the queries it rescues, then check
   that it did. ``Everyone uses hybrid'' is not a measurement.}
+\end{frame}
+
+\begin{frame}{What Anthropic measured (2024)}
+  \vspace{-0.4em}
+  {\footnotesize \textit{Introducing Contextual Retrieval}: an engineering post with appendices (19 September 2024), not
+  a peer-reviewed paper; its main idea comes in the last RAG lecture. Its appendix chart compares embeddings with and
+  without BM25, \textbf{no context added} (5 datasets, 6 embedders):}
+
+  \vspace{-0.3em}
+  \begin{center}
+    \includegraphics[width=0.76\linewidth]{fig/l42_23_anthropic_hybrid.pdf}
+  \end{center}
+
+  \vspace{-1.0em}
+  \takebox{\small Weaker embedder, bigger rescue (fiction 19.0\% $\to$ 8.5\% vs 7.4\% $\to$ 6.4\%). On vague code
+  questions BM25 barely helped, like our own-words set; in 5 of the 30 pairs it hurt.}
 \end{frame}
 
 \begin{frame}[fragile]{In code}
@@ -929,7 +1001,26 @@ smarter decides the order.}
 
   \vspace{-0.5em}
   {\small Question and chunk glued into one sequence, with a segment id saying which part each token came from. One
-  forward pass, one number out: a raw score, not a probability. Nothing can be computed before the question arrives.}
+  forward pass, one number out. Nothing can be computed before the question arrives.}
+
+  \vspace{0.3em}
+  {\small These are the model's \textbf{real tokens} (WordPiece, 30,522 entries, lower-cased). Every word of this pair
+  happens to be in its vocabulary. 24 words of our chunks are not, and get split: \texttt{pasteurisation} $\to$
+  \texttt{paste \#\#uri \#\#sation}, \texttt{PRS-400} $\to$ \texttt{pr \#\#s - 400}, \texttt{whey} $\to$ \texttt{w
+  \#\#hey} (\texttt{\#\#} = continues the previous piece).}
+\end{frame}
+
+\begin{frame}[fragile]{The number that comes out}
+  \vspace{-0.5em}
+  \begin{center}
+    \includegraphics[width=0.74\linewidth]{fig/l42_24_reranker_scores.pdf}
+  \end{center}
+
+  \vspace{-0.7em}
+  {\small \textbf{No fixed range.} It is a raw score (a logit): $-11.5$ to $+8.5$ on our 576 pairs. In the user's own
+  words \emph{every} pair is below 0, yet reranking still moves 5 answers up (``Does it help here?''): only the order is
+  used. A sigmoid squashes it into 0 to 1 ($\sigma(3.74) = 0.98$), but that is no calibrated probability: a cut at 0
+  keeps 13 of 16 answers in one set and none in the other.}
 
   \vspace{-0.3em}
 \begin{verbatim}
@@ -937,6 +1028,71 @@ from sentence_transformers import CrossEncoder
 ce = CrossEncoder("cross-encoder/ms-marco-MiniLM-L6-v2")
 scores = ce.predict([(question, chunk) for chunk in candidates])
 \end{verbatim}
+\end{frame}
+
+\begin{frame}{How a reranker is trained: the data}
+  \vspace{0.1em}
+  {\small Ours, like many open rerankers, learned from \textbf{MS MARCO} (Microsoft, 2016):}
+
+  \begin{itemize}\small
+    \item \textbf{1,010,916 real questions} from Bing's search logs, anonymised; typos and all.
+    \item For each, about \textbf{10 passages} that Bing's own search returned.
+    \item Human editors wrote an answer and \textbf{marked the passages they used}: label 1.
+  \end{itemize}
+
+  \vspace{0.1em}
+  \begin{center}
+  \begin{tcolorbox}[colback=lightbg, colframe=gray, boxrule=0.5pt, arc=2pt, width=0.90\textwidth]
+    \footnotesize
+    \textit{``will I qualify for osap if i'm new in Canada''} $\to$ \textit{``You must be a 1. Canadian citizen, 2.
+    Permanent Resident or 3. Protected person''} \hfill \textbf{label 1}\\
+    {\color{gray}an example from the MS MARCO paper}
+  \end{tcolorbox}
+  \end{center}
+
+  \vspace{-0.1em}
+  \begin{itemize}\small
+    \item The label-0 passages are \textbf{hard negatives}: ones BM25 ranks high that nobody marked. Random passages
+      are too easy to teach much.
+    \item The catch: editors were not asked to mark \emph{every} useful passage, so some label-0 passages are relevant.
+      On average a question has one positive.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{How a reranker is trained: the loss and the score}
+  \vspace{0.1em}
+  {\small The classic recipe (Nogueira and Cho, 2019): treat it as yes/no. Squash the raw score $z$ to $s = \sigma(z)$ and
+  minimise binary cross-entropy over the labelled pairs:}
+  \[
+    L = -\sum_{\text{label } 1} \log s_j \; - \sum_{\text{label } 0} \log (1 - s_j)
+  \]
+
+  \vspace{-0.4em}
+  {\small Ours is used without the sigmoid: the raw score two slides back. (Its card names the data, not the loss.)}
+
+  \vspace{0.2em}
+  {\small Measured as \textbf{MRR@10} on about 7,000 held-out questions: our MRR, with 0 when the answer is not in the top
+  10.}
+
+  \vspace{-0.3em}
+  \begin{center}
+  \small
+  \begin{tabular}{lcc}
+    \toprule
+    & \textbf{weights} & \textbf{MRR@10} \\
+    \midrule
+    BM25 (Lucene, untuned) & - & 0.167 \\
+    \midrule
+    BERT-large reranker (Nogueira and Cho, January 2019) & 340M & 0.365 \\
+    \midrule
+    \texttt{ms-marco-MiniLM-L6-v2}, the one we use & 23M & 0.390 \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+
+  \vspace{-0.3em}
+  {\footnotesize\color{gray}Nogueira and Cho used under 2\% of the training pairs; 100,000 pairs already beat the previous
+  best system.}
 \end{frame}
 
 \begin{frame}{Rerankers you can use}
@@ -971,7 +1127,7 @@ scores = ce.predict([(question, chunk) for chunk in candidates])
 
 \begin{frame}{Put a number on ``cannot afford''}
   \vspace{0.4em}
-  Measured on this laptop's CPU, with the cross-encoder from two slides back:
+  Measured on this laptop's CPU, with \texttt{ms-marco-MiniLM-L6-v2}:
 
   \vspace{0.7em}
   \begin{center}
@@ -1006,14 +1162,15 @@ scores = ce.predict([(question, chunk) for chunk in candidates])
     \column{0.50\textwidth}
       \includegraphics[width=\linewidth]{fig/l42_19_rerank_gain.pdf}
     \column{0.48\textwidth}
-      {\small Rerank the embeddings' top 10 with the cross-encoder:}
+      {\small Rerank the embeddings' top 10 with the cross-encoder, and score both orders with MRR (the answer's 1/rank,
+      averaged over the 16 questions):}
 
       \vspace{0.3em}
-      {\small \textbf{Own words}: 0.613 $\to$ \textbf{0.634}. Five answers move up (three of them to first place),
+      {\small \textbf{Own words}: MRR 0.613 $\to$ \textbf{0.634}. Five answers move up (three of them to first place),
       four move down.}
 
       \vspace{0.3em}
-      {\small \textbf{Document's words}: 0.922 $\to$ 0.906. One up, one down.}
+      {\small \textbf{Document's words}: MRR 0.922 $\to$ 0.906. One up, one down.}
 
       \vspace{0.5em}
       \watchbox{\small A 23M-weight English model on 18 short chunks: about even. Rerankers earn their cost where a big
@@ -1311,6 +1468,38 @@ and a graph.}
   at a few stations. The walk starts on top with long hops, drops a layer, and finishes with short local ones.}
 \end{frame}
 
+\begin{frame}{Where the layers come from}
+  \vspace{-0.2em}
+  No clustering and no choosing: a \textbf{coin flip per vector}, when it is inserted.
+
+  \vspace{0.1em}
+  \begin{itemize}\small
+    \item Each new vector draws its top layer at random: layer 1 with probability $1/M$, layer 2 with $1/M^2$, \ldots\
+      ($M$ = links per vector, 16 by default in pgvector and hnswlib).
+    \item It is linked to its nearest neighbours on that layer \textbf{and every layer below}. Layer 0 holds all vectors.
+    \item Search enters at the one vector on the highest layer.
+  \end{itemize}
+
+  \vspace{0.1em}
+  \begin{center}
+  \small
+  \begin{tabular}{lcccccc}
+    \toprule
+    layer & 0 & 1 & 2 & 3 & 4 & 5 \\
+    \midrule
+    vectors on it (expected) & 1,000,000 & 62,500 & 3,906 & 244 & 15 & about 1 \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vspace{-0.3em}
+  {\footnotesize\color{gray}1,000,000 vectors, $M = 16$: each layer holds $1/16$ of the one below. Malkov and Yashunin
+  (2016) draw the top layer as $\lfloor -\ln(u)/\ln M \rfloor$, $u$ uniform in $(0, 1)$.}
+
+  \vspace{0.1em}
+  \keybox{\small The upper layers are a random sample, so they are spread over the whole space and their links are long:
+  the express train. The same trick as a skip list (Pugh, 1990) for sorted lists.}
+\end{frame}
+
 \begin{frame}{Why that shape is fast}
   \vspace{0.7em}
   \begin{itemize}
@@ -1326,6 +1515,28 @@ and a graph.}
   \watchbox{Building the graph is not free: it is memory-hungry and insertion is much
   slower than appending to an array. Deleting is worse - most implementations only mark
   nodes as removed and need a periodic rebuild.}
+\end{frame}
+
+\begin{frame}{Asking for the top 10, not the nearest one}
+  \vspace{0.1em}
+  {\small The walk in ``Idea 2'' finds \textbf{one} vector. A real search keeps a list of the \textbf{ef} closest
+  vectors seen so far (a beam), not a single current one:}
+
+  \begin{enumerate}\small
+    \item[\textbf{1.}] Take the closest vector in the list that has not been expanded yet.
+    \item[\textbf{2.}] Compare the question with its neighbours. Each one closer than the worst in the list goes in; keep
+      only the best ef.
+    \item[\textbf{3.}] Stop when nothing left to expand is closer than the worst in the list. Return the best $k$.
+  \end{enumerate}
+
+  \vspace{0.1em}
+  {\small So you get $k$ results whenever ef $\ge k$: the best $k$ the walk \emph{saw}, which are not always the true
+  top $k$. That gap is the recall of the next slide. hnswlib refuses an ef below $k$.}
+
+  \vspace{0.2em}
+  \trapbox{\small \textbf{Fewer than $k$ does happen, quietly.} pgvector returns at most \texttt{hnsw.ef\_search} rows
+  (default 40), so \texttt{LIMIT 100} gives 40. With a filter that matches 10\% of rows, about 4 come back: the filter
+  runs after the walk. The fixes: a larger \texttt{ef\_search}, or iterative scans (pgvector 0.8, 2024).}
 \end{frame}
 
 \begin{frame}{Know your recall number}
@@ -1919,4 +2130,26 @@ interaction (ColBERT) with MaxSim on real token vectors.}
 %     rewrite on an empty history); the question named on "add the scores"; stage colours on "Choosing the width";
 %     "competes with" and "exact scan" explained; why patching one chunk fails, with an example; Anthropic's
 %     Contextual Retrieval numbers (3.7% -> 2.9% top-20 failures with BM25 added) on "So when is hybrid worth it?".
+% REVISED 2026-12-02 (instructor review round 3, 10 comments; record: 09_rag_hybrid_rerank_REVIEW.md, Q52):
+%   - MRR DEFINED before its first use (new frame "Before merging: how we score a ranking", worked on the embeddings'
+%     real own-words ranks: 9.81 / 16 = 0.613); every later table says MRR.
+%   - "Take turns": both lists are merged in full (all 18 chunks); the 0.20 gap is 6 answers falling from place 1 to 2
+%     (0.19); the top 5 is 13 of 16 either way (results/l42_fusion_both_sets.json, per-question ranks).
+%   - "Where 60 comes from": Weaviate's relativeScoreFusion written out (min-max per list, alpha = 0.75 default, Weaviate
+%     docs via Context7); the k sweep moved to "Does k matter on our data?".
+%   - ANTHROPIC 2024 got its own frame and fig l42_23 (TRANSCRIBED, py_src/l42_anthropic_fig.py ->
+%     results/l42_anthropic_appendix.json): Appendix II of "Introducing Contextual Retrieval", 1 - recall@20 per dataset
+%     and embedder. The Gemini text-004 averages reproduce the post's 5.7 / 3.7 / 2.9 / 1.9, so the transcription is
+%     checked by the script. The old line on "So when is hybrid worth it?" compared contextual embeddings (3.7%) with
+%     contextual embeddings + contextual BM25 (2.9%); it now quotes the no-context comparison: 5.7% -> 5.0% (Gemini
+%     text-004), 11.7% -> 6.8% (Cohere multilingual v3); BM25 made it worse in 5 of 30 dataset-embedder pairs.
+%   - RERANKER: the tokens on fig 20 are real WordPiece tokens (24 corpus words split, e.g. pasteurisation -> paste ##uri
+%     ##sation); new frame "The number that comes out" with fig l42_24 (REAL, all 576 pairs: -11.5 to +8.5, every
+%     own-words pair below 0; sentence-transformers applies Identity, checked by the script); two frames on training:
+%     MS MARCO (arXiv 1611.09268: 1,010,916 Bing questions, ~10 passages, is_selected not exhaustive), BCE loss and
+%     MRR@10 (Nogueira and Cho 2019, arXiv 1901.04085: BM25 16.7, BERT-large 36.5; model card: MiniLM-L6-v2 39.01).
+%   - HNSW (Q52: "illustrative is fine, just make your point"): "Where the layers come from" (random top layer,
+%     P(layer >= l) = M^-l, expected sizes for 1M vectors and M = 16; pgvector and hnswlib default M = 16) and "Asking
+%     for the top 10, not the nearest one" (the ef beam; pgvector returns at most hnsw.ef_search = 40 rows and a 10%
+%     filter leaves about 4, README; iterative scans since 0.8.0, 2024-10-30; hnswlib: ef cannot be below k).
 % ============================================================================

@@ -174,3 +174,64 @@ plain copy of the clean PDF, Q16-Q35 not yet fixed).
 - **Q43:** "Our data" says both question sets were written by an LLM (Claude), the second frozen before measuring.
 - **Q45:** rules between table rows (60 added by script), layout re-fitted on 8 pages. 87 pages, 0 errors, detectors
   clean. `_notes.pdf` refreshed (it was still a plain copy).
+
+---
+
+# Round 3: the instructor's comments in the notes PDF (10), 2026-12-02 15:24
+
+Source: `09_rag_hybrid_rerank_notes.pdf`, read with `non_essential/deck_pdf_comments.py`. The commented PDF is kept as `09_rag_hybrid_rerank_notes_review3.pdf`. Comment text verbatim (typos kept); "Q" = a matching earlier finding; fill in "Planned fix" before changing the deck.
+
+| C | Page | Slide | Highlighted | Comment (verbatim) | Q | Planned fix |
+|---|---|---|---|---|---|---|
+| C1 | 25 | The obvious merge: take turns | "Measured on our 16 questions (average of 1/rank; 1.0 means always first): document’s words user’s own words take turns, embeddings first 0.919 0.586 take turns, BM25 first 0.856 0.388 Who goes first decides the result, a" | "its weird that it has soo much effect on it, how many were taken overall?" |  | Both lists are taken in full, so the merged list holds all 18 chunks. The gap is almost all first place: in the own words 6 answers that only the embeddings had first drop to place 2, and 1/rank halves (6 x 0.5 / 16 = 0.19 of the 0.20 gap). Add an 'answer in the top 5' column: 13 of 16 either way (16 of 16 in the document's words). Say it on the slide. |
+| C2 | 29 | Where 60 comes from, and whether it matters | "it rescales the scores" | "a few notes on how its rescaled pls" |  | Weaviate row: since v1.24 the default is relativeScoreFusion: each list min-max rescaled to [0, 1] (best 1, worst 0), then alpha x vector + (1 - alpha) x BM25 with alpha = 0.75 (Weaviate docs). Point back to 'Then normalise them first?', which measured how min-max fails. Split the frame if it overflows. |
+| C3 | 29 | Where 60 comes from, and whether it matters | "average of 1/rank:" | "1/rank of what? not super clear what was measured" |  | New frame before 'take turns': how a ranking is scored. Each question has one answer chunk; score = 1/rank of that chunk (1, 0.5, 0.33 ... 0 if missing), averaged over the 16 questions = mean reciprocal rank (MRR). Worked example on real ranks. Every later table says 'MRR'. |
+| C4 | 34 | So when is hybrid worth it? | "Measured at scale: Anthropic (2024)" | "pls specify better which paper and what it did, do it on a sperate slide" |  | New frame after 'So when is hybrid worth it?': Anthropic, 'Introducing Contextual Retrieval', engineering post 19 Sep 2024 with an appendix, not a paper. 5 datasets, 6 embedders, failure = 1 - recall@20, 'rank fusion' not specified. Its appendix compares embeddings vs embeddings + BM25 with NO context: best embedder (Gemini text-004) 5.7% -> 5.0% (vague code questions 6.9 -> 7.0, worse); weaker Cohere multilingual 11.7% -> 6.8%. New fig l42_23 from the appendix numbers. Fix the summary line on p34 (3.7% is contextual embeddings). |
+| C5 | 42 | What the reranker actually reads | "[CLS] what pressure should the manual revision 4 : the lori press run at ? lori press starts [SEP] press at 2 . 5 bar and is raised to 3 . 2 bar after twenty minutes . blue: the question (segment 0) orange: the chunk (se" | "are those relly the tokens or you have showed each word a a token? e.g. did the model use one token for each token really?" |  | Yes, real: the figure comes from the model's own tokenizer (WordPiece, 30,522 entries, lower-cased). Every word in this pair happens to be in the vocabulary; 24 words of our chunks are not and split, e.g. pasteurisation -> paste ##uri ##sation, PRS-400 -> pr ##s - 400. One line on the slide with two examples. |
+| C6 | 42 | What the reranker actually reads | "3.74" | "is there a range that the numbers fall into?" |  | No fixed range: a raw logit (the output layer is one linear unit, sentence-transformers applies no activation for this model). On our 576 pairs: -11.5 to +8.5; every one of the 288 own-words pairs is below 0, yet reranking still moved answers up. Sigmoid(3.74) = 0.98, not a calibrated probability. New frame 'The number that comes out' with fig l42_24 (scores of answers vs other chunks, both sets). |
+| C7 | 42 | What the reranker actually reads | "one number: higher = mor one number: higher = more relevant higher = relevant" | "maybe add 1-2 slides on how is a reranker trained? e.g. how data gathered, what metric used ... some interesting staff" |  | Two new frames. (1) The data: MS MARCO (Microsoft, 2016): 1,010,916 real Bing questions, ~10 passages each from Bing, editors marked the passages they used (label 1, not exhaustive, so some negatives are really relevant), BM25 hard negatives. (2) Loss and metric: binary cross-entropy (Nogueira and Cho 2019), which is why the output is a logit; MRR@10 on ~7,000 dev questions = our metric cut at 10. BM25 16.7 -> BERT-large 36.5 (Jan 2019) -> MiniLM-L6-v2 39.0 with 23M weights (model card). |
+| C8 | 45 | Does it help here? | ": 0.613" | "whats that 0.613? whats measured?" |  | Covered by the C3 frame; this slide says 'MRR 0.613 -> 0.634' and what it is. |
+| C9 | 61 | Idea 2: walk a graph | "Per question: start anywhere. Look at the current vector’s neighbours and move to whichever is closest to the question. Stop when no neighbour is closer." | "but for each question we usually want fixed amount of top vectors back, e.g. 10, does this mean that sometiems we can get less vectors?" | Q52 | New frame after 'walk a graph': the real search keeps the ef closest vectors seen so far (a beam), not one, and returns the best k, so you get k results if ef >= k (hnswlib: 'ef cannot be set lower than k'). The catch is real: pgvector returns at most hnsw.ef_search rows (default 40), so LIMIT 100 gives 40, and a filter matching 10% of rows leaves about 4 (pgvector README; fix: iterative scans, 0.8.0). Measured numbers depend on Q52. |
+| C10 | 62 | HNSW: add express layers on top | "e sparse top layers," | "what are those layers? how do you get them?" | Q52 | New frame after the HNSW picture: each vector, when inserted, draws its top layer at random, P(layer >= l) = M^-l (Malkov and Yashunin 2016, m_L = 1/ln M); it is linked to its nearest neighbours on every layer up to that one. With M = 16 and 1M vectors: about 62,500 on layer 1, 3,900 on layer 2, 244 on layer 3, 15 on layer 4. Like a skip list; no clustering involved. Measured numbers depend on Q52. |
+
+## Round 3: research and question
+
+Measured for this round (`<scratchpad>/probe09_r3.py`, 9 s, no API cost): the take-turns ranks per question (C1),
+the tokenizer on our chunks (C5), the cross-encoder's raw scores on all 16 x 18 pairs of both sets (C6).
+
+Sources read: Weaviate docs (relativeScoreFusion, alpha default 0.75); Anthropic, "Introducing Contextual Retrieval"
+(19 Sep 2024) and its Appendix II (per-dataset bars, transcribed; the Gemini text-004 averages reproduce the headline
+5.7 / 3.7 / 2.9 / 1.9 exactly); model card of `cross-encoder/ms-marco-MiniLM-L6-v2` (MRR@10 39.01, NDCG@10 74.30,
+1,800 docs/s on a V100); Nogueira and Cho 2019 (arXiv 1901.04085: BCE loss, BM25 16.7 vs BERT-large 36.5 MRR@10 dev);
+MS MARCO paper (arXiv 1611.09268: 1,010,916 Bing questions, ~10 passages each, is_selected not exhaustive);
+pgvector README (results limited to hnsw.ef_search = 40; 10% filter leaves ~4 rows; iterative scans since 0.8.0);
+hnswlib ALGO_PARAMS ("ef cannot be set lower than the number of queried nearest neighbors k").
+
+- **Q52** (C9, C10) Real FAISS index, simulation, or explain only? **Answer (~15:50): "illustrative is fine, just
+  make your point".** No new package: the HNSW rule, plain arithmetic for the layer sizes, the pgvector and hnswlib
+  documentation for the top-k question.
+
+## Round 3: what was done (2026-12-02 ~16:30), deck now 95 pages
+
+Compiled twice, 0 errors; footer and clipping detectors clean (the clipping detector cannot parse the three
+`[fragile]` frames; checked by eye); small-text detector flags only page 57 (fig l42_13 at 5.4 pt, unchanged since
+before this round). All 95 pages looked at on contact sheets. Commented PDF kept as `09_rag_hybrid_rerank_notes_review3.pdf`
+(untracked); `_notes.pdf` refreshed from the new deck.
+
+| ID | Done |
+|----|------|
+| C1 | "Take turns": both lists merged in full (all 18 chunks); new "answer in top 5" columns (16/16 both ways; 13/16 both ways in the own words); red box explains the gap: 6 answers fall from place 1 to 2, 6 x 0.5 / 16 = 0.19 of 0.20. |
+| C2 | "Where 60 comes from": how Weaviate rescales, with the formula (min-max per list, alpha = 0.75, 1 = vector only, 0 = BM25 only) and a pointer to the measured min-max failures. The k table moved to a new frame "Does k matter on our data?". |
+| C3 | New frame "Before merging: how we score a ranking": 1/rank of the one answer chunk, averaged = MRR, worked on the embeddings' real own-words ranks (9.81 / 16 = 0.613); "steep at the top" note. Every later table says MRR. |
+| C4 | New frame "What Anthropic measured (2024)": what the post is (engineering post with appendices, not peer-reviewed), fig l42_23 (no-context embeddings vs + BM25, per dataset, best and weaker embedder, transcribed from Appendix II), takeaways. "So when is hybrid worth it?" now quotes 5.7% -> 5.0% and 11.7% -> 6.8% (the old 3.7% -> 2.9% compared contextual configurations). |
+| C5 | "What the reranker actually reads": these are the real WordPiece tokens; every word of this pair is in the vocabulary; 24 corpus words split (pasteurisation, PRS-400, whey shown). |
+| C6 | New frame "The number that comes out" with fig l42_24 (all 576 pairs): no fixed range, -11.5 to +8.5, every own-words pair below 0 yet reranking helps, sigmoid(3.74) = 0.98 is not a probability, a cut at 0 keeps 13/16 vs 0/16. The code moved here. |
+| C7 | Two new frames: "How a reranker is trained: the data" (MS MARCO 2016, real Bing questions, editor-marked passages, hard negatives, incomplete labels) and "... the loss and the score" (BCE, Nogueira and Cho 2019; MRR@10: BM25 0.167, BERT-large 0.365, our MiniLM 0.390). |
+| C8 | "Does it help here?" says "MRR 0.613 -> 0.634" and what MRR is. |
+| C9 | New frame "Asking for the top 10, not the nearest one" (before "Know your recall number"): the ef beam, k results when ef >= k, approximate; pgvector returns at most ef_search = 40 rows and a 10% filter leaves ~4; iterative scans (0.8, 2024); hnswlib refuses ef < k. |
+| C10 | New frame "Where the layers come from" (after the HNSW picture): random top layer per vector, P = 1/M per layer, links on every layer below, expected sizes for 1M vectors and M = 16, the formula, skip-list analogy. |
+| Q52 | No new package; explained with the rule and arithmetic (C9, C10). DECISIONS #130. |
+
+Also fixed: "Put a number on cannot afford" no longer says "the cross-encoder from two slides back" (frames moved);
+`non_essential/deck_pdf_comments.py` now numbers rounds and `_reviewN` copies after hand-made earlier rounds (it had
+called this round 1 and saved `_review1.pdf`; renamed to round 3 / `_review3.pdf`).
