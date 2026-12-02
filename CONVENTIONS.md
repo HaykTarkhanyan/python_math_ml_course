@@ -24,6 +24,11 @@ Last updated: 2026-09-28
   clean. A compile refreshes it only while it is byte-identical to the clean PDF; once it differs it
   holds annotations and is never overwritten. Steps: the `compile-deck` skill, step 1b.
 - After class it is the hand-annotated version: not reproducible, committed once annotated.
+- **Review rounds before class** (instructor, 2026-12-02: "i liked this comment on pdf approach ill do this in
+  future"). The instructor highlights and comments in the `_notes.pdf`; the `deck-pdf-comments` skill reads them.
+  The commented file is kept as `NN_topic_name_notes_reviewK.pdf` (round K), then `_notes.pdf` is refreshed from the
+  fixed deck. The comments, the fix for each and what was done live in `NN_topic_name_REVIEW.md` next to the deck.
+  Used for RAG decks 09 (rounds 1-2) and 10.
 
 ### Homework notebooks — `NN_HWX_solution.ipynb`
 

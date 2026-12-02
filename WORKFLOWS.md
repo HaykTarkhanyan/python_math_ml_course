@@ -12,6 +12,7 @@ matches a row below, follow the referenced workflow - do not improvise a new one
 | Create a new slide deck | `slide-style` skill (interview -> outline -> approval -> build) | `ml/SLIDE_STYLE.md` |
 | Edit an existing deck | make the edit, then `compile-deck` skill | `ml/SLIDE_STYLE.md` |
 | Polish / review a deck before delivery (fact-check + overflow + opt-in student review) | deck-polish loop (section below) | `ml/SLIDE_STYLE.md` |
+| The instructor left highlights / comments in a deck's `_notes.pdf` ("see my comments to deck NN") | `deck-pdf-comments` skill: `non_essential/deck_pdf_comments.py --append ... --keep-copy` -> fix -> refresh notes | `NN_topic_REVIEW.md` next to the deck |
 | Compile / verify any `.tex` | `compile-deck` skill | - |
 | Generate figures for a deck | `make-figures` skill | `ml/SLIDE_STYLE.md` (Figures section) |
 | Hunt clipped / overflowing slides | `beamer-overflow-check` skill | - |
