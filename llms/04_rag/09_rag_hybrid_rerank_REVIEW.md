@@ -160,3 +160,17 @@ Asked 2026-12-02 ~01:05 with the interview tool; answered the same minute.
 
 Also 2026-12-02 ~01:10: the instructor started reviewing deck 10 (`10_rag_generation_eval_notes.pdf` opened, still a
 plain copy of the clean PDF, Q16-Q35 not yet fixed).
+
+---
+
+## Follow-up from the deck 10 review, 2026-12-02 (not a deck 09 comment round)
+
+- **Q26:** the two revisions now use deck 10's wording (`l42_data.REVISIONS`; rev 2 "held at 2.5 bar for the whole of
+  the pressing stage", was "2.0 bar for the whole pressing cycle"), the date kept as metadata. Re-measured: e5 0.8772 vs
+  0.8743, gap 0.003, superseded still higher (was 0.008); cross-encoder 3.80 / 3.74, dates in chunks 3.83 / 3.67,
+  "today 2026" 2.52 / 4.04, "today 2023" 2.45 / 3.85, winners 2, 2, 4, 4 as before; reranker-input figure re-drawn
+  (38 tokens, score 3.74). New gray line on "Measured on the two revisions": with "issued 2019" in the text, as deck 10
+  stores it, rev 4 wins by 0.002, so the gap is noise. `l42_data` raises if the decks drift apart again.
+- **Q43:** "Our data" says both question sets were written by an LLM (Claude), the second frozen before measuring.
+- **Q45:** rules between table rows (60 added by script), layout re-fitted on 8 pages. 87 pages, 0 errors, detectors
+  clean. `_notes.pdf` refreshed (it was still a plain copy).

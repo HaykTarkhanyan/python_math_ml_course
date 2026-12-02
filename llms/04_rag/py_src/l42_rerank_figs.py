@@ -304,8 +304,9 @@ def fig_revisions(model):
     log.info("13 gap %.4f; the %s revision scores higher",
              gap, REVISIONS[int(np.argmax(sims))]["status"])
 
-    if round(gap, 3) != 0.008 or REVISIONS[int(np.argmax(sims))]["status"] != "superseded":
-        raise ValueError(f"revision numbers changed (gap {gap:.4f}); the trapbox quotes 0.008, superseded higher")
+    # 0.008 with the old deck 09 texts; 0.003 since they match deck 10 (2026-12-02, Q26)
+    if round(gap, 3) != 0.003 or REVISIONS[int(np.argmax(sims))]["status"] != "superseded":
+        raise ValueError(f"revision numbers changed (gap {gap:.4f}); the trapbox quotes 0.003, superseded higher")
 
     labels = [f"{r['id']}\n{r['date']}\n({r['status']})" for r in REVISIONS]
     colours = [ARM_RED if r["status"] == "superseded" else GREEN for r in REVISIONS]

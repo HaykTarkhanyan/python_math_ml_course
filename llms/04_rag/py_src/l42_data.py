@@ -101,22 +101,36 @@ def llm_replies():
 
 
 # --- two contradictory revisions (reranking section) ------------------------------------
+# Same wording as deck 10 (l43_data.REVISION_CHUNKS), with the ", issued YYYY" taken out of the text because deck 09
+# keeps the date as a separate metadata field (the date frame adds it back on purpose). Changed 2026-12-02 (deck 10
+# review Q26): deck 09 said rev 2 was "2.0 bar for the whole pressing cycle", deck 10 "2.5 bar". The check below
+# keeps the two decks from drifting apart again.
 REVISIONS = [
     {
         "id": "rev 2",
         "date": "2019-03-11",
-        "text": "Cheese press procedure, revision 2: the Lori press is held at 2.0 bar "
-                "for the whole pressing cycle.",
+        "text": "Press manual revision 2: the Lori press is held at 2.5 bar for the whole of the pressing stage.",
         "status": "superseded",
     },
     {
         "id": "rev 4",
         "date": "2024-06-02",
-        "text": "Cheese press procedure, revision 4: the Lori press starts at 2.5 bar "
-                "and is raised to 3.2 bar after twenty minutes.",
+        "text": "Press manual revision 4: the Lori press starts at 2.5 bar and is raised to 3.2 bar after twenty "
+                "minutes.",
         "status": "current",
     },
 ]
+
+
+def _check_revisions_match_deck10():
+    from l43_data import REVISION_CHUNKS
+    for r, deck10 in zip(REVISIONS, REVISION_CHUNKS):
+        year = r["date"][:4]
+        if deck10.replace(f", issued {year}", "") != r["text"]:
+            raise ValueError(f"deck 09 and deck 10 revision texts differ:\n  {r['text']}\n  {deck10}")
+
+
+_check_revisions_match_deck10()
 REVISION_QUERY = "What pressure should the Lori press run at?"
 
 # --- scoring helpers --------------------------------------------------------------------
