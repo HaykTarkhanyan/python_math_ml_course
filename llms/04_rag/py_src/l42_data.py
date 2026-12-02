@@ -45,6 +45,33 @@ EVAL_QUERIES = [
     ("How small are the pieces the curd is cut into?", 6, "paraphrase"),
 ]
 
+# --- the same 16 needs, in the user's own words ----------------------------------------
+# Added 2026-12-02 after the instructor's review: EVAL_QUERIES were written by an LLM (Claude) while drafting
+# the deck, and 14 of 16 share a content word with their answer chunk, which flatters BM25. These were written
+# by Claude, at the instructor's request, BEFORE any retrieval was measured on them, and are not edited after.
+# The rule: the same need as EVAL_QUERIES[i], asked the way a worker who never read the manual would, with no
+# content word (outside l42_keywords.STOPWORDS) that appears in the answer chunk. That is the strict end of
+# vocabulary mismatch; real questions sit between the two sets. The answer chunk was visible while writing,
+# which is the only way to keep its words out. Same order and targets as EVAL_QUERIES.
+OWN_WORDS_QUERIES = [
+    ("How hard do we squeeze the cheese at the start?", 0),
+    ("How cold does it need to be where the wheels age?", 9),
+    ("Which new machine took the place of the old one?", 8),
+    ("Which machine did we stop using because of the safety problem a few years ago?", 14),
+    ("How often do I have to look at the dial on the machine?", 1),
+    ("How hot does it get heated to kill germs, and for how long?", 3),
+    ("How long does it take to go solid?", 5),
+    ("What do I put on my hands before using the blades?", 10),
+    ("Which part of the factory sucks the air out instead of squeezing?", 17),
+    ("Which machine should I use for the firm kinds?", 15),
+    ("How cold is the salt water bath?", 2),
+    ("Can we still order bits to fix one of the old machines, or has the vendor stopped selling them?", 16),
+    ("Who checks that the dials show the right numbers?", 13),
+    ("How much air is left in the bag when we wrap the cheese?", 11),
+    ("Do we check the farm trucks for medicine before taking it in?", 12),
+    ("How big should the chunks be when we chop it up?", 6),
+]
+
 # --- the rambling question (keyword-extraction section) ---------------------------------
 # One utterance, written as a person would actually type it: an apology, a story about
 # last week, and the real question in the middle. The distractor words ("maintenance",
