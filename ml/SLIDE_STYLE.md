@@ -61,6 +61,8 @@ Callout boxes via `fcolorbox{COLOR}{COLOR!8}{\parbox...}`:
 - **Cold-open hook** before the Outline: bridge from the previous lecture or pose the motivating problem.
 - **Outline** frame (`\tableofcontents`).
 - One `\section` per major topic, each preceded by a **`[plain]` transition slide**: `popblue` bold title + one short motivation line.
+  - **More transitions than sections (instructor, 2026-12-02: "i like transition slides pls have more of them").** Also put a transition (same macro, no `\section`) where a long section turns to a new idea that takes several frames, e.g. "Citations", "Graded relevance", "Who checks the judge?" in RAG deck 10.
+- **Rules between table rows (instructor, 2026-12-02: "as an overall rule i like row breaks in tables").** Every body table gets a `\midrule` between its rows, not only under the header; drop the `\\[0.3em]` spacing the rule replaces. No rule directly under a group-label row (an italic `\multicolumn`). Decks 09 and 10 were converted; older decks get it when next edited.
 - **Recap** frame at the end + a `paramgreen` **"Next:"** box pointing to the next lecture.
 - **"Add it at the end" means the end of the main part** - before the Recap and before any `\appendix`, never after the appendix (instructor, 2026-10-02). The appendix stays the very last thing in the deck.
 - **No HW frame in the deck.** Homework lives on the chapter `.qmd` page, not in the slides.

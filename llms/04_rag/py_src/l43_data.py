@@ -126,3 +126,22 @@ MULTIHOP_NEEDED = [IDX_PRS400, IDX_PRESS_ANSWER]
 N_INCIDENT_REPORTS = 400
 N_MENTIONING_PRESS = 37
 TOP_K = 5
+
+# --- real model outputs (review round, 2026-12-02) -----------------------------------------
+# l43_review_probe.py replaced the hand-written stand-ins above with real calls (GPT-4o mini, GPT-6.1 Terra), prompts
+# fixed before the first call. The deck now shows these for answer relevance and HyDE; the hand-written versions above
+# stay as the record of what the deck used before.
+def review_probe():
+    """{label: [{"model", "reply"}, ...]} from results/l43_review_probe.json. Raises if the file is missing."""
+    import json
+    from pathlib import Path
+    path = Path(__file__).resolve().parent.parent / "results" / "l43_review_probe.json"
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+# Questions the corpus cannot answer, for the score-floor check (same list as l43_review_probe.py, section 1).
+NOT_IN_CORPUS = [
+    "How many people work at the factory?", "What is the salary of a line operator?", "Who is the factory's director?",
+    "What time does the canteen open?", "How much does a wheel of Lori cheese cost?", "What is the capital of Armenia?",
+    "How do I reset my email password?", "Which supplier delivers the packaging film?",
+]

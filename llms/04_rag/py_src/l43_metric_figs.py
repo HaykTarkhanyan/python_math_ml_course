@@ -3,7 +3,7 @@
 Provenance per figure:
   02  REAL - token counts from tiktoken (cl100k_base) over a real 24.5k-token technical
              document chunked at 800 characters. Nothing here is estimated.
-  06  REAL - recall@k on the 8-question evaluation set, from ranks measured by
+  06  REAL - recall@k on the 8-question evaluation set (the user-phrased questions only, since review round 2), from ranks measured by
              l43_probe_claims.py with intfloat/multilingual-e5-small over the 20-chunk corpus.
   07  REAL - Mean Reciprocal Rank, three of those measured ranks, arithmetic exact.
   08  REAL - nDCG@5 on the measured cold-open ranking. Relevance grades are a human
@@ -13,6 +13,7 @@ Provenance per figure:
   11  REAL - agreement with human annotators, transcribed from Ragas (Es et al., 2023),
              Table 1. Not re-measured here.
   16  REAL - exact arithmetic on stated archive parameters (400 reports, 37 relevant).
+  19  TRANSCRIBED - Liu et al. (2024) "Lost in the Middle", GPT-3.5-Turbo with 20 documents (arXiv v3 Table 6).
 
 Run:  ./ma/.venv/Scripts/python.exe llms/04_rag/py_src/l43_metric_figs.py   (~5 s)
 """
@@ -125,42 +126,36 @@ def fig_token_budget():
     log.info("fig02: %d chunks, mean %.1f tokens, median %.1f, max %d",
              len(chunks), counts.mean(), float(np.median(counts)), counts.max())
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(4.74, 1.55))   # drawn at slot size: 0.86 width
-
-    ax1.hist(counts, bins=24, color=ARM_BLUE, alpha=0.85)
-    ax1.axvline(counts.mean(), color=ARM_RED, lw=1.2,
-                label=f"mean {counts.mean():.0f} tokens")
-    ax1.set_xlabel("tokens in one 800-character chunk")
-    ax1.set_ylabel("number of chunks")
-    ax1.set_title("Same character budget, different token cost")
-    ax1.legend(frameon=False)
-
+    # One plot (review round 2, C1: the two-panel version was too much for one slide). The spread of token
+    # counts per chunk (150-343) is a sentence on the slide now, not a histogram.
     budgets = [1000, 2000, 4000, 8000]
     cum = np.cumsum(counts)
     fits = [int(np.sum(cum <= b)) for b in budgets]
     log.info("fig02: budgets %s -> chunks %s (of %d)", budgets, fits, len(chunks))
-    bars = ax2.bar([f"{b//1000}k" for b in budgets], fits, color=ARM_ORANGE,
-                   edgecolor="white")
-    ax2.bar_label(bars, fmt="%d", fontsize=6.5, padding=1.5)
-    ax2.axhline(len(chunks), color=GREY, ls="--", lw=0.9)
-    ax2.text(-0.4, len(chunks) + 2, f"whole document = {len(chunks)} chunks",
-             ha="left", va="bottom", fontsize=6.5, color=GREY)
-    ax2.set_ylim(0, len(chunks) * 1.22)
-    ax2.set_xlabel("token budget for retrieved context")
-    ax2.set_ylabel("chunks that fit")
-    ax2.set_title("One document, 24,519 tokens")
+    if fits != [5, 11, 21, 42] or len(chunks) != 128:
+        raise ValueError(f"token budget changed: {fits} of {len(chunks)}; the slide quotes 11 of 128")
 
-    fig.tight_layout(w_pad=1.2)
+    fig, ax = plt.subplots(figsize=(3.4, 1.75))   # drawn at slot size: 0.62 width
+    bars = ax.bar([f"{b:,}" for b in budgets], fits, color=ARM_ORANGE, edgecolor="white", width=0.6)
+    ax.bar_label(bars, labels=[f"{f} chunks" for f in fits], fontsize=7, padding=1.5)
+    ax.axhline(len(chunks), color=GREY, ls="--", lw=0.9)
+    ax.text(-0.45, len(chunks) + 2, f"the whole document: {len(chunks)} chunks",
+            ha="left", va="bottom", fontsize=7, color=GREY)
+    ax.set_ylim(0, len(chunks) * 1.2)
+    ax.set_xlabel("tokens you allow for the retrieved context")
+    ax.set_ylabel("chunks that fit")
+    fig.tight_layout()
     save(fig, "l43_02_token_budget")
 
 
 # --- figure 06 -------------------------------------------------------------------------
 def fig_recall_at_k():
     ks = np.arange(1, 11)
+    # Review round 2 (C7): the "questions copied from the chunk" line is gone from this plot; the eval-set
+    # section shows it where it is explained. DENSE_RANKS_COPIED stays as the record.
     series = [
-        ("questions copied\nfrom the chunk (dense)", DENSE_RANKS_COPIED, ARM_ORANGE, "s"),
-        ("questions as a\nuser asks them (dense)", DENSE_RANKS_ASKED, ARM_BLUE, "o"),
-        ("questions as a\nuser asks them (BM25)", BM25_RANKS_ASKED, ARM_RED, "^"),
+        ("embeddings", DENSE_RANKS_ASKED, ARM_BLUE, "o"),
+        ("BM25", BM25_RANKS_ASKED, ARM_RED, "^"),
     ]
     fig, ax = plt.subplots(figsize=(4.41, 1.65))   # drawn at slot size: 0.80 width
     for label, ranks, color, marker in series:
@@ -175,7 +170,7 @@ def fig_recall_at_k():
     ax.set_ylabel("recall@k")
     ax.grid(axis="y", alpha=0.25)
     ax.legend(frameon=False, loc="center left", bbox_to_anchor=(1.01, 0.5), labelspacing=0.9)
-    ax.set_title("8 questions, 20 chunks, one correct chunk each")
+    ax.set_title("8 questions asked the way a user asks, 20 chunks, one correct chunk each")
     fig.tight_layout()
     save(fig, "l43_06_recall_at_k")
 
@@ -284,20 +279,51 @@ def fig_judge_agreement():
     colors = [ARM_BLUE, ARM_ORANGE, ARM_RED]
     for i, ((name, vals), color) in enumerate(zip(JUDGE_AGREEMENT.items(), colors)):
         bars = ax.bar(x + (i - 1) * width, vals, width, color=color, label=name)
-        ax.bar_label(bars, fmt="%.2f", fontsize=5.8, padding=1.5)
+        # turned and inside the bar: side by side above narrow bars the labels overlapped (review round 2, Q35)
+        ax.bar_label(bars, fmt="%.2f", fontsize=5.8, label_type="center", rotation=90,
+                     color="white" if color != ARM_ORANGE else "#222222")
 
-    ax.axhline(0.5, color=GREY, ls="--", lw=0.9)
-    ax.text(1.005, 0.5, "coin\nflip", fontsize=6.5, color=GREY, va="center",
-            transform=ax.get_yaxis_transform())
+    # "random pick", not "coin flip" (review round 2, Q20): with 50 pairs, 0.40 is not shown to be worse than 0.5.
+    # Named in the legend: as text next to the line it sat on the bars.
+    ax.axhline(0.5, color=GREY, ls="--", lw=0.9, label="random pick (0.5)")
     ax.set_xticks(x)
     ax.set_xticklabels(JUDGE_DIMS)
+    ax.set_xlim(-0.5, len(JUDGE_DIMS) - 0.5)
     ax.set_ylim(0, 1.12)
     ax.set_yticks([0, 0.25, 0.5, 0.75, 1.0])
     ax.set_ylabel("agreement\nwith humans")
-    ax.legend(frameon=False, loc="center left", bbox_to_anchor=(1.12, 0.5), handlelength=1.2)
+    ax.legend(frameon=False, loc="center left", bbox_to_anchor=(1.01, 0.5), handlelength=1.2)
     ax.set_title("How often the automatic judge picks what the humans picked")
     fig.tight_layout()
     save(fig, "l43_11_judge_agreement")
+
+
+# --- figure 19 -------------------------------------------------------------------------
+# Liu et al. (2024), "Lost in the Middle", TACL 12:157-173 (arXiv 2307.03172 v3, Appendix G.2, Table 6 and Table 1):
+# GPT-3.5-Turbo, multi-document QA with 20 documents, accuracy by the position of the one document with the answer.
+# Transcribed, not re-measured; checked 2026-12-02 (_knowledge/rag_eval/2026-12-02_lost_in_the_middle_and_high_cosine.md).
+LIU_POSITIONS = [1, 5, 10, 15, 20]
+LIU_ACCURACY = [75.8, 57.2, 53.8, 55.4, 63.2]
+LIU_CLOSED_BOOK = 56.1
+
+
+def fig_lost_middle():
+    fig, ax = plt.subplots(figsize=(3.6, 1.55))   # drawn at slot size: 0.65 width
+    ax.plot(LIU_POSITIONS, LIU_ACCURACY, marker="o", color=ARM_BLUE, lw=1.4, ms=4)
+    for x, y in zip(LIU_POSITIONS, LIU_ACCURACY):
+        below = y < LIU_CLOSED_BOOK      # keep labels off the dashed line
+        ax.text(x, y - 5.2 if below else y + 2.2, f"{y:.1f}", ha="center", fontsize=6.5, color=ARM_BLUE)
+    ax.axhline(LIU_CLOSED_BOOK, color=ARM_RED, ls="--", lw=1.0)
+    ax.text(20.6, LIU_CLOSED_BOOK, f"no documents\nat all: {LIU_CLOSED_BOOK}", fontsize=6.3, color=ARM_RED,
+            va="center")
+    ax.set_xticks(LIU_POSITIONS)
+    ax.set_xlim(0, 20.5)
+    ax.set_ylim(45, 85)
+    ax.set_xlabel("position of the document with the answer, among 20")
+    ax.set_ylabel("accuracy (%)")
+    ax.set_title("GPT-3.5-Turbo, 20 retrieved documents (Liu et al., 2024)")
+    fig.tight_layout()
+    save(fig, "l43_19_lost_in_the_middle")
 
 
 # --- figure 16 -------------------------------------------------------------------------
@@ -331,6 +357,7 @@ def main():
     fig_faithfulness()
     fig_judge_agreement()
     fig_aggregation()
+    fig_lost_middle()
     log.info("all metric figures written")
 
 

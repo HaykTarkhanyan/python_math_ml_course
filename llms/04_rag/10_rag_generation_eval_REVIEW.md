@@ -152,3 +152,85 @@ except the last partial chunk); slide 67's "SQL tool, the homework of video 05" 
   module reads it, figure scripts assert the numbers the slides quote.
 - Recommended answers if the instructor says "do all": Q17 real failure, Q19 new answerable question, Q26 change
   deck 09.
+
+---
+
+# Round 2: the instructor's own comments in the notes PDF (19), 2026-12-02 12:05
+
+Source: `10_rag_generation_eval_notes.pdf`, 19 highlight annotations (no ink), dumped with pymupdf. Backup of the
+commented PDF: scratchpad `10_notes_with_review_comments_backup.pdf`; it is kept in the repo as
+`10_rag_generation_eval_notes_review1.pdf` before the notes copy is refreshed. Comment text verbatim (typos kept).
+"Q" = the matching finding from round 1 above.
+
+| C | Page | Slide | Highlighted | Comment (verbatim) | Q | Planned fix |
+|---|---|---|---|---|---|---|
+| C1 | 8 | How much actually fits | the two plots | "this slide is a bit too overwhelmints and plits as welli guess" | - | One plot per slide, bigger fonts. Keep "chunks that fit"; the token-cost histogram becomes one sentence (or its own slide). |
+| C2 | 9 | Where in the prompt matters | "A widely reproduced result (Liu et al., 2023)" | "maybe do a bit more lit review on this and store results in some slide" | Q34 | Literature review on lost-in-the-middle since 2023 (replications, newer long-context models, fixes), saved to `_knowledge/` and summarised on 1-2 slides with sources. |
+| C3 | 14 | The prompt is a contract | the contract prompt | "not sure why we have 2 examples of prompts on consecquent slides" | Q27 | Merge slides 13 and 14: one real prompt (pasted from `rag_demo.py` output), with the three instructions labelled on it. |
+| C4 | 16 | Making the refusal reachable | "Ours would have to sit above 0.767" | "maybe add a few slides in appendix on the issue of unrelated vecotrs having high cosine and why that happens" | Q21 | Appendix: measured cosine distribution on our corpus, why (anisotropy, low-temperature contrastive training; e5's own model card), what to do (rank, not absolute; floor measured on questions). |
+| C5 | 17 | What a citation does and does not prove | the title | "i like transition slides pls have more of them, here would have been suitable as well" | - | Transition before this frame, and more transitions at sub-topic boundaries across the deck. Record the preference in `ml/SLIDE_STYLE.md`. |
+| C6 | 22 | Failure 2: right answer, wrong citation | "test whether that passage actually supports that sentence" | "how would that be tested?" | - | New frame: how citation support is checked (an NLI model or an LLM judge per sentence-passage pair, ALCE's citation recall/precision), with a measured run on the slide's example. |
+| C7 | 28 | recall@k over the whole set | "Ignore the flat orange line for now - it comes back in two sections" | "then dont include it" | - | Drop the "copied" line from this figure; it appears in the eval-set section. |
+| C8 | 31 | nDCG, computed | "nDCG, computed" | "pls show equation and explain a lot better what this is, also in practice how would one get those 3,2,1, scores for grades?" | - | New frames: the DCG / IDCG / nDCG equations step by step; where grades come from (TREC-style 0-3 rubric by annotators, LLM relevance judges), and how ours were assigned. |
+| C9 | 33 | Which one to actually report | the title | "add slide telling aboth other metrics breifeely so that one doesnt think that tehere are just this 3" | - | New frame: other retrieval metrics in one table (precision@k, hit rate, MAP, R-precision, ERR, ...). |
+| C10 | 35 | Three questions retrieval cannot answer | "without a reference answer" | "add section for cases where we have reference answers as well" | Q24 | New section: metrics with a reference answer (exact match, token F1, ROUGE, embedding similarity, answer correctness, context recall), measured on the cold-open answer. |
+| C11 | 36 | Faithfulness: break the answer into claims | the four claims | "is this done by an llm or what? how to split into claims how to check? whats the exact equation for F" | Q16 | New frame(s): the two LLM steps (split into statements, verify each against the context), the prompts, F = supported / total with symbols defined, and a real run. |
+| C12 | 38 | Answer relevance: run the question backwards | the three steps | "is this what is done in practivce as well?" | Q28 | Check current Ragas / other tools (Context7) and say on the slide what they do. |
+| C13 | 38 | same | "run the question backwards" | "maybe show an example of all 3 so its a lot easier" | Q28 | Show each step with real generated questions and their cosines (probe data). |
+| C14 | 41 | Context precision | "1 if the chunk at position k is relevant" | "and 0 otherwise?" | - | Yes: add "and 0 otherwise". |
+| C15 | 41 | Context precision | the formula and table | "a new slide is needed pls. also maybe do more frames for parts that are worth a better explanations" | Q22 | Split into definition + worked example; more frames where an idea is dense (deck-wide). |
+| C16 | 43 | And every one of these judges is suspect | "Ragas" | "whats ragas in this context" | Q20 | Say what Ragas is (paper + library) where it is introduced, and what the "Ragas" bar means. |
+| C17 | 43 | same | "agreement with humans" | "how is agreement measured?" | Q20 | Explain the WikiEval setup (pairs of answers, humans pick the better, agreement = share of pairs where the metric picks the same); per-metric comparison, judge model and year. |
+| C18 | 46 | Which generation number to reach for | the table | "as an overall rule i like row breaks in rables, this is hard to seperate like this" | - | Rules between table rows in deck 10; record in `ml/SLIDE_STYLE.md`. |
+| C19 | 59 | Search with the answer you do not have | the title | "not sure what the point of this slide is , pls explain better" | Q18 | Rebuild HyDE: the problem first (questions and passages look different), then the trick, then real generated passages and their measured ranks. |
+
+## Answers, 2026-12-02 (interview tool)
+
+- **Q17:** keep the hand-written cold-open answer, label it as an illustration (the real runs go in the label).
+- **Q19:** the two-search question stays, as an illustration.
+- **Q26:** change deck 09 to deck 10's revision texts and re-measure deck 09's frame.
+- **Q43 (deck 09):** one line on "Our data" saying both question sets were written by an LLM (Claude), the second frozen
+  before measuring.
+- **Q44 (C6):** explain how a citation is checked; no measured run.
+- **Q45 (C18):** row rules in deck 10 and deck 09 now; the rule goes into `ml/SLIDE_STYLE.md`, other decks when next edited.
+- **Q46 (C10):** reference-answer section explained with definitions and one example worked by hand; no script.
+
+## What was done (2026-12-02, round 2), deck now 92 pages
+
+| Item | Done |
+|---|---|
+| C1 | "How much actually fits": one plot (chunks that fit); the token spread is one sentence. |
+| C2 | Research in `_knowledge/rag_eval/2026-12-02_lost_in_the_middle_and_high_cosine.md`. New fig `l43_19` (Liu et al. Table 6: 75.8 / 53.8 / 63.2, no documents 56.1), frame "Lost in the middle: what later work found" (Gemini 1.5, NoLiMa, Gabin 2026, Veseli 2025, Jin 2025, causes), and "So, how to order the chunks". |
+| C3 + Q27 | One frame, "The prompt is a contract": the real `rag_demo.py` prompt (3 blocks, path fixed, 6-document corpus said), three instructions coloured and named. |
+| C4 + Q21 | Appendix (3 frames, figs `l43_17`, `l43_18`): all 190 pairs 0.72-0.95, mean vector length 0.90, mean subtraction spreads them; anisotropy, E5 temperature 0.01 with the model card quote and the Wang & Liu caveat; score floor measured on 17 answerable vs 8 unanswerable questions (0.767 lets 4 of 8 through; 0.80 stops 7 of 8, blocks 2 of 17). Slide 16 watchbox and the dedup frame use these numbers. |
+| C5 | Transitions added: Citations, Graded relevance, Who checks the judge?, Searching with a fake answer, Appendix, plus the new reference-answer section. Preference recorded in `ml/SLIDE_STYLE.md`. |
+| C6 | "Checking a citation automatically": premise/hypothesis on the slide's example, NLI or LLM judge, ALCE citation recall/precision, kappa 0.70 / 0.53. Explained, not run (Q44). |
+| C7 | Copied-questions line removed from `l43_06`. |
+| C8 | "Where the grades come from" (TREC DL 0-3 rubric verbatim, NIST assessors, LLM labels: Thomas et al., UMBRELA) and "nDCG, step by step" (formula, worked 4.631 / 4.762 = 0.973, gain and discount variants). |
+| C9 | "Other retrieval metrics you will meet": precision@k, hit rate, MAP, R-precision, ERR, and what BEIR / LlamaIndex / Ragas report. |
+| C10 + Q24 | New section "When you have a reference answer" (4 frames): where references come from; exact match and word-overlap F1 by hand (the incomplete answer 0.52 beats the right one 0.48); claims against the reference (TP 2, FP 2, FN 1, F1 0.57; Ragas factual / answer correctness 75/25); which metric when. Explained only (Q46). |
+| C11 | "Faithfulness: who splits, and who checks": the two Ragas prompts verbatim, S and V defined, HHEM-2.1-Open as the local option. |
+| C12 | "Is that what the tools actually compute?": Ragas (strictness 3, noncommittal all-3 -> 0), DeepEval (relevant statements share), TruLens (0-3 judge). |
+| C13 + Q28 | "Answer relevance, step by step" with the real GPT-4o mini back-questions and cosines (0.957 vs 0.845); fig `l43_10` uses them. |
+| C14 | "v_k = 0 otherwise" added. |
+| C15 + Q22 | Context precision over two frames (precision@k table, then the score); the denominator caveat; the Ragas third metric is context relevance everywhere, context precision named as its order-aware relative. |
+| C16 | "Ragas, in one slide": paper vs library, judge models then and now. |
+| C17 + Q20 | "How agreement with humans was measured" (WikiEval, pairs, two annotators 95 / 90%, agreement = share of pairs); chart caption compares like for like (0.95 vs 0.54, 0.78 vs 0.40), model and year, no coin claim; legend says "random pick (0.5)". |
+| C18 | Rules between table rows in decks 10 and 09 (script), rule in `ml/SLIDE_STYLE.md` (Q45). |
+| C19 + Q18 | HyDE rebuilt: transition, the problem (no shared word, BM25 0), step by step with both real passages, measured ranks (embeddings 4 -> 3, BM25 tied last -> 5 and 8). |
+| Q16 | Slide 3: three of four statements supported. |
+| Q17 | Cold open kept as a labelled illustration; the cure frame says so. |
+| Q19 | Two-search question kept; the watchbox says it is an illustration and why. |
+| Q23 | Cold open scored: answer relevance 0.93 (real), takeaway reworded. |
+| Q25 | The two judge frames merged; "LLM-11" replaced. |
+| Q26 | Deck 09's revision texts now deck 10's (date as metadata); re-measured: 0.8772 vs 0.8743 (gap 0.003, superseded higher), cross-encoder 3.80 / 3.74 etc., winners 2, 2, 4, 4. |
+| Q29 | Defect caption and "Fixing it" give the real generator results (8 of 8 copied; 5 of 8 with the paraphrase instruction). |
+| Q30 | Follow-up "And the one for harder cheeses?", query rewriting named as last lecture's. |
+| Q31 | Graph RAG points to video 11; recap has the Next box; provenance updated. |
+| Q32 | Outline lists "Running it for real" and "Beyond the naive pipeline". |
+| Q33, Q34, Q35 | Done (rev.2 wording; ordering advice consistent; layout of figs 10 and 11 fixed, "lands last" -> tied last, "LLM-11" gone). |
+| Years | Every new named model, paper and dataset carries its year (`ml/SLIDE_STYLE.md` rule). |
+
+Checks: compiled twice, 0 errors; footer, small-text and clipping detectors clean (the one clipping flag, "When no chunk
+can hold the answer", is a false positive checked on the page); all 92 pages looked at on contact sheets.
+The commented notes PDF is kept as `10_rag_generation_eval_notes_review1.pdf`; `_notes.pdf` is a fresh copy.

@@ -16,3 +16,6 @@ Files: `llms/04_rag/10_rag_generation_eval.tex`, `llms/04_rag/py_src/l43_*.py`, 
 `llms/04_rag/results/l43_review_probe.json`, and for Q26 `llms/04_rag/py_src/l42_data.py`.
 
 When handled, move this file to `_claude_inbox/done/` with one line on what was done.
+
+
+**Handled 2026-12-02:** all of Q16-Q35 fixed together with the instructor's 19 comments (C1-C19); Q17 and Q19 kept as labelled illustrations, Q26 changed deck 09. See the REVIEW file.

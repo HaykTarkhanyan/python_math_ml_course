@@ -9,6 +9,33 @@ this file holds the choice and a pointer.
 
 ---
 
+## #129 - Deck 10 shows real model outputs where it says "measured", labels illustrations, and decks 09 and 10 share one revision text
+
+**Date:** 2026-12-02 · **Status:** active.
+
+**Decision.** In deck 10 (RAG lecture 3), answer relevance and HyDE now use the real GPT-4o mini and GPT-6.1 Terra
+outputs saved by `py_src/l43_review_probe.py` (`results/l43_review_probe.json`), instead of hand-written stand-ins.
+The cold-open answer and the two-search question stay illustrations, labelled as such (instructor, Q17, Q19). The
+citation check (C6) and the reference-answer metrics (C10) are explained, with one example worked by hand, and not run
+(Q44, Q46). Deck 09's two revisions now use deck 10's wording (2.5 bar held throughout, against 2.5 then 3.2), with the
+date kept as metadata (Q26). `l42_data` raises if the two drift apart.
+
+**Why.** The slides called the hand-written inputs measurements, and real models disagreed with them. On HyDE the
+hand-written passage ranked the answer first under both methods; real passages moved embeddings only from rank 4 to 3
+and BM25 from tied last to 5 and 8. On answer relevance the gap is 0.957 vs 0.845 (it was 0.948 vs 0.790). Deck 09 said rev 2 was
+"2.0 bar for the whole cycle", deck 10 said "2.5 bar". With the shared text deck 09's numbers are a 0.003 gap (it was 0.008), superseded still higher,
+and the cross-encoder date test keeps its 2, 2, 4, 4 winners. Spend: none new (the probe's $0.0029 was in the
+first review).
+
+**Alternatives rejected.** Rebuilding the cold open on the one real failure, with the dates stripped (recommended,
+declined: the instructor prefers the clear illustration). Replacing the two-search question with an answerable one
+(declined, same reason). Changing deck 10's revisions instead of deck 09's, which would reopen deck 10's whole cold open.
+Running an NLI model or a judge for the citation and reference frames: a new model choice for one slide, and the
+instructor asked for explanation only.
+
+**What would change this.** A request to measure the citation check or the reference metrics, or a cold open that
+needs a real failure (for example, a version of the corpus without dates in the text).
+
 ## #128 - Deck 09 measures everything on two question sets, and reranks with a real cross-encoder
 
 **Date:** 2026-12-02 · **Status:** active. Revisits #127: its "The repairs, measured" frame is removed (the
