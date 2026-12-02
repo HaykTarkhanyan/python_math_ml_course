@@ -3,12 +3,14 @@
 Everything here extends the L41 cheese-factory corpus (`l41_data.CHUNKS`) so the running
 example stays continuous. Nothing in l41_data.py is modified.
 
-Three additions:
+Four additions:
 
   EVAL_QUERIES   16 queries with a known target chunk, used to measure BM25 vs dense vs
                  hybrid. Written ONCE, before any measurement was run, and deliberately
                  not edited afterwards - the point of the set is to be a fair sample of
                  what a maintenance engineer types, not a set that produces a nice slide.
+                 Written by Claude, and 14 of 16 reuse a word of their answer chunk.
+  OWN_WORDS_QUERIES  the same 16 needs with no content word of the answer chunk (2026-12-02).
   RAMBLING       one long, realistic user question, used for the keyword-extraction
                  section.
   REVISIONS      two contradictory revisions of the same cheese-press procedure, used by

@@ -9,9 +9,34 @@ this file holds the choice and a pointer.
 
 ---
 
+## #128 - Deck 09 measures everything on two question sets, and reranks with a real cross-encoder
+
+**Date:** 2026-12-02 · **Status:** active. Revisits #127: its "The repairs, measured" frame is removed (the
+instructor called picking seven repairs on the test questions overfitting); the code and
+`results/l42_fusion_repairs.json` stay as the record.
+
+**Decision.** `l42_data.OWN_WORDS_QUERIES` asks the same 16 needs as `EVAL_QUERIES` with no content word of the answer
+chunk, written by Claude at the instructor's request (Q36) and committed (a776a8a7) before any retrieval was measured on
+it. Every hybrid result in deck 09 is shown on both sets. Reranking uses `cross-encoder/ms-marco-MiniLM-L6-v2`
+(instructor's pick, Q38) instead of the e5 stand-in. The statistical keyword extractors and ColBERT move to the appendix
+(Q37, Q39).
+
+**Why.** The old set flattered BM25: 14 of 16 questions share a content word with their answer. On the own-words set
+(MRR) BM25 falls from 0.837 to 0.206, embeddings from 0.922 to 0.613, RRF from 0.913 to 0.358, and the methods
+disagree on 12 of 16 instead of 1. The real cross-encoder: 1.3 s per 100 pairs on the laptop CPU (the stand-in said
+3 s); reranking the top 10 gives 0.922 -> 0.906 and 0.613 -> 0.634. Searching found no production RAG system that runs
+RAKE/YAKE/KeyBERT on the question; LLM rewriting is what frameworks do. No API spend.
+
+**Alternatives rejected.** GPT-4o mini writing the paraphrases under a fixed prompt (offered; the instructor asked Claude
+to write them); replacing the 16 instead of adding 16 (loses the contrast); `bge-reranker-v2-m3` (multilingual, but a
+2.3 GB download and slow on this CPU).
+
+**What would change this.** A real question log from the factory (then measure on that instead of either set), or an
+Armenian corpus, where a multilingual reranker becomes necessary.
+
 ## #127 - Deck 09's keyword experiment uses logged LLM replies, and its fusion repairs are measured
 
-**Date:** 2026-12-01 · **Status:** active. Replaces the hand-written "LLM keywords" stand-in (Q48, 2026-11-19).
+**Date:** 2026-12-01 · **Status:** revisited 2026-12-02 (#128). Replaces the hand-written "LLM keywords" stand-in (Q48, 2026-11-19).
 
 **Decision.** `l42_llm_keywords.py` asks GPT-4o mini (the slide's model, temperature 0) and GPT-6.1 Terra (cross-check)
 with the prompt printed on the slide; prompt, models and "use the reply verbatim" were fixed before the calls. The

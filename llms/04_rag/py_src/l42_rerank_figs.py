@@ -5,14 +5,11 @@
   12  REAL          - token-level MaxSim heatmap (query tokens x document tokens)
   13  REAL          - two contradictory revisions get near-identical similarity scores
 
-Figure 11's timings are measured on this laptop's CPU with intfloat/multilingual-e5-small
-(12 layers, 384 dim). It stands in for a cross-encoder of the same size: a cross-encoder is
-the same transformer reading query and passage concatenated, so one forward pass per pair
-is the same work. The stand-in is stated on the slide.
-
-The timings are measured once and kept in results/l42_cascade_timings.json, so redrawing the
-figure does not re-time it: two August runs differed by 40%, and the slides quote one of them.
-Delete the file to re-measure.
+Figure 11's encode and scan timings are measured on this laptop's CPU with intfloat/multilingual-e5-small
+and kept in results/l42_cascade_timings.json, so redrawing the figure does not re-time it: two August runs
+differed by 40%, and the slides quote one of them. Delete the file to re-measure. The rerank stage used e5-small
+as a stand-in for a cross-encoder until 2026-12-02; it now reads the real cross-encoder's timing
+(ms-marco-MiniLM-L6-v2) from results/l42_cross_encoder.json, written by l42_cross_encoder.py.
 
 Figure 12 uses the same model's token vectors. It is NOT a trained ColBERT model - it shows
 the MaxSim mechanism computed for real on real token vectors, which is what the frame
@@ -47,6 +44,7 @@ MODEL_NAME = "intfloat/multilingual-e5-small"
 
 FIG = Path(__file__).resolve().parent.parent / "fig"
 TIMINGS = Path(__file__).resolve().parent.parent / "results" / "l42_cascade_timings.json"
+CE_RESULTS = Path(__file__).resolve().parent.parent / "results" / "l42_cross_encoder.json"
 LOGS = Path("logs")
 LOGS.mkdir(exist_ok=True)
 
@@ -184,15 +182,21 @@ def cascade_timings(model):
 
 
 def fig_cascade(model):
-    t_encode, t_scan, n_index, t_pairs, n_pairs = cascade_timings(model)
+    t_encode, t_scan, n_index, _stand_in_ms, _ = cascade_timings(model)
+    # Since 2026-12-02 the rerank stage uses the real cross-encoder (ms-marco-MiniLM-L6-v2), timed by
+    # l42_cross_encoder.py; the stand-in's pairs_ms stays in l42_cascade_timings.json only as history.
+    if not CE_RESULTS.exists():
+        raise FileNotFoundError(f"{CE_RESULTS} missing: run l42_cross_encoder.py first")
+    ce = json.loads(CE_RESULTS.read_text(encoding="utf-8"))["timing"]
+    t_pairs, n_pairs = ce["pairs_ms"], ce["n_pairs"]
     scan_1m = t_scan * (1_000_000 / n_index)
     per_pair = t_pairs / n_pairs
     all_pairs_h = per_pair * 1_000_000 / 1000 / 3600
     log.info("11 derived: scan 1M %.0f ms | cross-encode 1M pairs %.1f hours", scan_1m, all_pairs_h)
-    # The slides quote: scan 82 ms measured, about 3 seconds for 100 pairs, about 9 hours.
-    got = (round(scan_1m), round(t_pairs / 1000), round(all_pairs_h))
-    if got != (82, 3, 9):
-        raise ValueError(f"cascade numbers changed: {got}, slides quote (82, 3, 9)")
+    # The slides quote: scan 82 ms measured, about 1.3 seconds for 100 pairs, about 3.7 hours.
+    got = (round(scan_1m), round(t_pairs / 1000, 1), round(all_pairs_h, 1))
+    if got != (82, 1.3, 3.7):
+        raise ValueError(f"cascade numbers changed: {got}, slides quote (82, 1.3, 3.7)")
 
     stages = [
         ("1,000,000 chunks", "the whole index", "", ARM_BLUE),
@@ -225,12 +229,12 @@ def fig_cascade(model):
                     color=ARM_RED, fontweight="bold")
 
     ax.text(5.1, -0.25,
-            f"Cross-encoding all 1,000,000 chunks instead: {all_pairs_h:.0f} hours per query.",
+            f"Cross-encoding all 1,000,000 chunks instead: {all_pairs_h:.1f} hours per query.",
             ha="center", va="top", fontsize=7, color=ARM_RED, fontweight="bold")
     ax.set_title("Retrieve wide with the cheap model, re-score the survivors with the "
                  "expensive one")
     ax.text(5.1, -0.85,
-            f"Measured on this laptop CPU with e5-small; the 1M scan is the "
+            f"Measured on this laptop CPU: e5-small, then ms-marco-MiniLM-L6-v2; the 1M scan is the "
             f"{n_index:,}-vector timing scaled linearly.",
             ha="center", va="top", fontsize=6, color=GREY, style="italic")
     save(fig, "l42_11_cascade")

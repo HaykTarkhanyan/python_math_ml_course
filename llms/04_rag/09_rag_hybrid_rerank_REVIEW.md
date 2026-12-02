@@ -13,8 +13,42 @@ from deck 10's review, which ended at Q35).
 - [x] all 22 read, each checked against the rendered slide
 - [x] research for C1 (asked to answer in chat), C7, C8, C14, C15
 - [x] quick measurements (`<scratchpad>/probe09_review2.py`, no API calls), numbers below
-- [ ] decisions Q36-Q42
-- [ ] fixes
+- [x] decisions Q36-Q42 (answered ~01:05, see the end of this file)
+- [x] fixes, 2026-12-02 ~01:50: deck now 87 pages, compiled twice with 0 errors, footer, small-text and clipping
+      detectors clean (the clipping detector's two remaining flags are `[fragile]` frames it cannot parse, checked by
+      eye). Commented PDF kept as `09_rag_hybrid_rerank_notes_review2.pdf` (untracked); `_notes.pdf` refreshed.
+
+## What was done, per comment
+
+| ID | Done |
+|----|------|
+| C1 | Answered in chat (research below). Statistical extractors, their motivation and the 7-bar figure moved to the appendix; the main flow measures the two LLMs vs the last sentence (new fig `l42_05b`). |
+| C2 | Guard now: skip the call on a short first message, rewrite follow-ups and long messages; LangChain skips it on an empty history. |
+| C3 | New frame "Our data" (3 chunks, both phrasings, where the questions came from). "Add the scores" names its question. |
+| C4 | Frame removed; its keybox moved to "The same three failures, with numbers". |
+| C5 | New frame "The obvious merge: take turns" with a worked mini-example and the measured numbers on both sets. |
+| C6 | New frame "RRF on the same two lists": every term written out, k = 60 and k = 0. |
+| C7 | New frame "Where 60 comes from" (defaults table) and "In code" (the 3-line RRF, the packages). |
+| C8 | Same frame: the paper's own words on k = 60, and k = 0 / 60 / 1000 on both sets. |
+| C9 | "Our data" says the questions were LLM-written and 14 of 16 reuse a word of the answer. |
+| C10 | Frame removed (Q40). |
+| C11 | Frame removed; 16 own-words questions added and everything rerun on both sets (cold-open scatter, hybrid results, k, take turns, reranking). |
+| C12 | Real cross-encoder timings (1.3 s / 100 pairs, 3.7 h / million) and the GPU answer (1,800 pairs/s on a V100: 0.06 s / 9 min). |
+| C13 | Stage tags in blue / orange / green, matching the cascade figure. |
+| C14 | ColBERT to the appendix with an adoption line; "how common" row in the three-shapes table. |
+| C15 | Transition "Relevant is not the same as true"; new frames "What the reranker actually reads" (fig 20 + code), "Rerankers you can use", "Can we just tell the reranker the date?" (it cannot: it also prefers rev 4 when "today" is 2023). |
+| C16 | New frame "What a vector index is, and what a vector database adds". |
+| C17 | Plot left, three bullets right. |
+| C18 | Bullet rewritten: "It shares the machine ...". |
+| C19 | Exact vs approximate defined on the index frame. |
+| C20 | Transition "Past 100,000 chunks"; IVF in 2D (fig 21), then the greedy graph walk in 2D (fig 22), then the HNSW layers with an express-train explanation; "skip list" dropped from the title. |
+| C21 | Comes after the 2D IVF picture now, retitled "Look into more clusters, miss fewer neighbours". |
+| C22 | Watch box with the shifted-chunks example. |
+
+Also found while fixing: IVF recall numbers drifted with the venv rebuild (scikit-learn 1.9.1): 98.8% / 57.5% became
+98.3% / 54.9%; slides now quote whole percents (recorded in the deck's provenance block and in `l42_index_figs.py`).
+And a Beamer gotcha: a `{\small ...}` right after a frame title is read as the subtitle
+(`_learnings/2026-12-02-0151_beamer-brace-after-frame-title-is-a-subtitle.md`).
 
 ## The comments and what to do
 

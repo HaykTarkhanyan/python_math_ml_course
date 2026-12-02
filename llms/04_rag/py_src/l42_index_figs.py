@@ -4,6 +4,8 @@
   15  ILLUSTRATIVE  - HNSW drawn as a skip list: sparse top layer, dense bottom layer
   16  REAL          - recall@10 against fraction of the index scanned (k-means / IVF style)
   17  REAL          - memory and recall@10 after int8 and binary quantization
+  21  ILLUSTRATIVE  - IVF in 2D: k-means clusters, a question, one cluster misses, two find it (computed on toy points)
+  22  ILLUSTRATIVE  - a greedy walk on a neighbour graph in 2D, the idea under HNSW (computed on toy points)
 
 The vectors in 14, 16 and 17 are synthetic (clustered Gaussians, seed 509), not the
 18-chunk corpus: the question is how search behaves at 10^4-10^5 vectors, and 18 real ones
@@ -35,9 +37,10 @@ DIM = 384
 
 FIG = Path(__file__).resolve().parent.parent / "fig"
 TIMINGS = Path(__file__).resolve().parent.parent / "results" / "l42_brute_force_timings.json"
-# Numbers the slides quote; a rerun that disagrees must fail, not silently redraw.
-QUOTED = {"recall_3_clusters": 0.988, "recall_1_cluster": 0.575, "scanned_3": 0.032,
-          "scanned_1": 0.012, "int8_recall": 0.969, "brute_4000_ms": 0.34, "brute_1m_ms": 100}
+# Numbers the slides quote; a rerun that disagrees must fail, not silently redraw. IVF numbers updated 2026-12-02:
+# scikit-learn 1.9.1 (venv rebuilt 2026-11-26) clusters differently; was 0.988 / 0.575 / 3.2% / 1.2% under the Oct venv.
+QUOTED = {"recall_3_clusters": 0.983, "recall_1_cluster": 0.549, "scanned_3": 0.031,
+          "scanned_1": 0.011, "int8_recall": 0.969, "brute_4000_ms": 0.34, "brute_1m_ms": 100}
 LOGS = Path("logs")
 LOGS.mkdir(exist_ok=True)
 
@@ -187,10 +190,118 @@ def fig_hnsw():
     ax.text(path[-1][0] + 0.2, path[-1][1] - 0.62, "nearest neighbour", fontsize=7,
             color=ARM_RED, fontweight="bold")
 
-    ax.set_title("HNSW: a skip list whose nodes are vectors")
+    ax.set_title("HNSW: long hops on the sparse top layers, short hops at the bottom")
     ax.text(5.4, -0.2, "Schematic - a real graph has 384-dimensional nodes and no "
             "left-to-right order.", ha="center", va="top", fontsize=6.5, color=GREY, style="italic")
     save(fig, "l42_15_hnsw")
+
+
+# --- figures 21 and 22: the two ideas in 2D (added 2026-12-02, review: "explain IVF and HNSW better") -------
+def toy_points(n=360, seed=SEED):
+    """2D points in loose blobs: a picture of an index, not a measurement."""
+    rng = np.random.default_rng(seed)
+    centres = rng.uniform(1, 9, size=(9, 2))
+    which = rng.integers(0, len(centres), size=n)
+    return centres[which] + rng.normal(scale=0.75, size=(n, 2))
+
+
+def fig_ivf_2d(n_clusters=8):
+    pts = toy_points()
+    km = KMeans(n_clusters=n_clusters, random_state=SEED, n_init=5).fit(pts)
+    lab, cen = km.labels_, km.cluster_centers_
+    # Pick the first query on a grid whose true nearest neighbour sits in its SECOND-nearest cluster:
+    # the case where looking into one cluster misses and two clusters find it.
+    query = None
+    for qx in np.linspace(2, 8, 25):
+        for qy in np.linspace(2, 8, 25):
+            q = np.array([qx, qy])
+            nn = int(np.argmin(((pts - q) ** 2).sum(1)))
+            order = np.argsort(((cen - q) ** 2).sum(1))
+            if lab[nn] == order[1] and 0.45 < np.sqrt(((pts[nn] - q) ** 2).sum()) < 0.9:
+                query, nearest, probe_order = q, nn, order
+                break
+        if query is not None:
+            break
+    if query is None:
+        raise ValueError("no query on the grid shows a miss with one cluster; change the toy points")
+    palette = [c for i, c in enumerate(plt.get_cmap("tab10").colors) if i != 3]   # no red: red marks the question
+    fig, axes = plt.subplots(1, 2, figsize=(4.7, 2.15), sharex=True, sharey=True)   # slot: 0.86 width
+    for ax, n_probe in zip(axes, (1, 2)):
+        probed = set(int(c) for c in probe_order[:n_probe])
+        inside = np.isin(lab, list(probed))
+        best_inside = np.flatnonzero(inside)[np.argmin(((pts[inside] - query) ** 2).sum(1))]
+        found = best_inside == nearest
+        ax.scatter(pts[~inside, 0], pts[~inside, 1], s=5, color=[palette[c % 9] for c in lab[~inside]], alpha=0.18,
+                   lw=0)
+        ax.scatter(pts[inside, 0], pts[inside, 1], s=7, color=[palette[c % 9] for c in lab[inside]], alpha=0.9, lw=0)
+        ax.scatter(cen[:, 0], cen[:, 1], s=34, marker="X", color="black", lw=0, zorder=4)
+        ax.scatter(*query, s=90, marker="*", color=ARM_RED, zorder=6, edgecolor="white", lw=0.5)
+        ax.scatter(*pts[nearest], s=60, facecolor="none", edgecolor=ARM_RED, lw=1.3, zorder=5)
+        ax.plot(*zip(query, pts[nearest]), color=ARM_RED, lw=0.8, ls=":", zorder=5)
+        share = inside.mean()
+        verdict = "finds the true nearest neighbour" if found else "misses the true nearest neighbour"
+        ax.set_title(f"look into {n_probe} cluster{'s' if n_probe > 1 else ''}: {100 * share:.0f}% compared,\n{verdict}",
+                     fontsize=6.6, color=GREEN if found else ARM_RED)
+        ax.set_xticks([])
+        ax.set_yticks([])
+        ax.set_aspect("equal")
+        log.info("21 IVF toy: %d of %d clusters probed, %.0f%% of points compared, nearest found: %s",
+                 n_probe, n_clusters, 100 * share, found)
+        if found != (n_probe == 2):
+            raise ValueError("the IVF toy no longer shows miss-with-1, find-with-2")
+    fig.tight_layout(w_pad=0.8)
+    fig.text(0.5, -0.01, "X = cluster centre (k-means).   Star = the question.\nRed ring = its true nearest "
+             "neighbour.   Bright points = the ones compared.", fontsize=7, color="#333333", ha="center", va="top")
+    save(fig, "l42_21_ivf_2d")
+
+
+def fig_graph_walk(n=150, k=5):
+    rng = np.random.default_rng(SEED + 3)
+    pts = rng.uniform(0, 10, size=(n, 2))
+    d2 = ((pts[:, None, :] - pts[None, :, :]) ** 2).sum(-1)
+    nbrs = [set(np.argsort(d2[i])[1:k + 1].tolist()) for i in range(n)]
+    for i in range(n):                      # make the links two-way
+        for j in list(nbrs[i]):
+            nbrs[j].add(i)
+    query = np.array([7.6, 7.4])
+    entry = int(np.argmin(((pts - np.array([0.5, 0.5])) ** 2).sum(1)))
+    dist = lambda i: float(((pts[i] - query) ** 2).sum())
+    path, compared, cur = [entry], {entry}, entry
+    while True:
+        compared |= nbrs[cur]
+        best = min(nbrs[cur], key=dist)
+        if dist(best) >= dist(cur):
+            break
+        cur = best
+        path.append(cur)
+    true_nn = int(np.argmin(((pts - query) ** 2).sum(1)))
+    log.info("22 graph walk: %d hops, %d of %d points compared, reached the true nearest neighbour: %s",
+             len(path) - 1, len(compared), n, cur == true_nn)
+    if cur != true_nn:
+        raise ValueError("the greedy walk stopped short of the true nearest neighbour; the frame says it arrives")
+    fig, ax = plt.subplots(figsize=(2.9, 2.3))   # drawn at slot size: 0.52 column
+    for i in range(n):
+        for j in nbrs[i]:
+            if i < j:
+                ax.plot(*zip(pts[i], pts[j]), color="#C9D2E3", lw=0.5, zorder=1)
+    others = [i for i in range(n) if i not in compared]
+    ax.scatter(pts[others, 0], pts[others, 1], s=7, color="#9AA7BF", zorder=2, lw=0)
+    seen = sorted(compared)
+    ax.scatter(pts[seen, 0], pts[seen, 1], s=10, color=ARM_BLUE, zorder=3, lw=0)
+    for a, b in zip(path, path[1:]):
+        ax.annotate("", xy=pts[b], xytext=pts[a], arrowprops=dict(arrowstyle="-|>", color=ARM_RED, lw=1.1,
+                                                                  mutation_scale=7), zorder=4)
+    ax.scatter(*query, s=90, marker="*", color=ARM_RED, zorder=6, edgecolor="white", lw=0.5)
+    ax.text(*(pts[entry] + np.array([0.2, -0.55])), "start", fontsize=6.5, color=ARM_RED, fontweight="bold")
+    ax.text(query[0] - 0.4, query[1] + 0.45, "question", fontsize=6.5, color=ARM_RED, fontweight="bold", ha="center")
+    ax.set_title(f"{len(path) - 1} hops; {len(compared)} of {n} vectors compared (blue)", fontsize=6.8)
+    ax.set_xticks([])
+    ax.set_yticks([])
+    ax.set_aspect("equal")
+    for s in ax.spines.values():
+        s.set_visible(False)
+    save(fig, "l42_22_graph_walk")
+    return len(path) - 1, len(compared), n
 
 
 # --- figure 16 -------------------------------------------------------------------------
@@ -314,7 +425,9 @@ def fig_quantization(n=20_000, dim=128, n_queries=200, k=10):
 
 
 def check_quoted(got):
-    bad = {key: (QUOTED[key], val) for key, val in got.items() if round(val, 3) != QUOTED[key]}
+    # Tolerance 0.003: k-means and float32 matmuls are multithreaded, and recall moved by one hit in 2,000
+    # (0.5495 vs 0.5485) between two runs on 2026-12-02. The slides quote whole percents.
+    bad = {key: (QUOTED[key], val) for key, val in got.items() if abs(val - QUOTED[key]) > 0.003}
     if bad:
         raise ValueError(f"numbers the slides quote changed (quoted, now): {bad}")
     log.info("all %d quoted numbers match the slides", len(got))
@@ -323,6 +436,8 @@ def check_quoted(got):
 def main():
     times, est_1m = fig_brute_force()
     fig_hnsw()
+    fig_ivf_2d()
+    fig_graph_walk()
     probes, recalls, scanned = fig_ann_recall()
     if recalls[-1] < 0.99:
         raise ValueError("scanning every cluster did not reproduce exact search "
