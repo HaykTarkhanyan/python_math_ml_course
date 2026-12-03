@@ -234,3 +234,48 @@ commented PDF: scratchpad `10_notes_with_review_comments_backup.pdf`; it is kept
 Checks: compiled twice, 0 errors; footer, small-text and clipping detectors clean (the one clipping flag, "When no chunk
 can hold the answer", is a false positive checked on the page); all 92 pages looked at on contact sheets.
 The commented notes PDF is kept as `10_rag_generation_eval_notes_review1.pdf`; `_notes.pdf` is a fresh copy.
+
+---
+
+# Round 3: Claude's quick review before the instructor's pass, 2026-12-03 ~20:20
+
+One inline pass over all 92 frames of the .tex, no subagents; the deck itself is unchanged (the instructor has
+`10_rag_generation_eval_notes.pdf` open in Edge for their own review). Footer and small-text detectors clean; the
+clipping detector's one flag (page 83) checked by eye, fine. Main lens: what deck 09's round 3 (MRR frame, 16 questions
+asked two ways) changed for this deck, plus arithmetic and wording.
+
+IDs: `F1`-`F7` are findings; `Q53`-`Q55` are the decisions for the instructor (continuing the Q sequence after Q52).
+
+| ID | Sev. | Page / frame | Finding | Suggested fix |
+|----|------|--------------|---------|---------------|
+| F1 | high | "Comparing words: exact match and word-overlap F1" | The slide says "as in the SQuAD benchmark", but its counts keep "the" and the decimals. SQuAD's official scorer drops articles and punctuation, and then the comparison flips: the right answer scores 0.500, the incomplete one 0.476 (probe below). Anyone who runs the real script gets the opposite of the slide's lesson. | Swap the incomplete answer for a wrong one that wins under both countings: "The Lori press starts at 2.5 bar and is kept there." scores 0.640 (SQuAD) / 0.667 (slide's counting) against the right answer's 0.500 / 0.480. The lesson gets stronger: a *wrong* answer beats the right one. Footnote: SQuAD's scorer lower-cases and drops "a/an/the" and punctuation. (Q53) |
+| F2 | medium | "recall@k: did it get into the prompt at all?" keybox | "The generator reads all k chunks, so it does not care whether the answer was 1st or 5th" contradicts the deck's own "Where in the prompt matters" / "So, how to order the chunks" (position does matter). | "...so it cares first of all whether the answer was there at all; where it sits matters less (lost in the middle, section 1)." |
+| F3 | medium | "Mean Reciprocal Rank: how high did it land?" and the cold-open table | Deck 09 now defines MRR with a worked example (its slide 25, round 3). Here it is introduced again as new, and the cold-open row "How high did it rank, on average?" reads like an average rank, not the average of 1/rank. | Retitle "MRR, from last lecture"; keep the formula and the new points (only the first hit counts; rank 10 and rank 50 are almost the same). Cold-open row: "Where did it land? (MRR, the answer's 1/rank)". |
+| F4 | medium | "recall@k over the whole set", "The defect, measured", "Your eval set was measuring the wrong thing" | Deck 09 now teaches the eval-set lesson with 16 questions asked two ways (embeddings MRR 0.922 -> 0.613, BM25 0.837 -> 0.206). This deck teaches the same lesson with a different 8-question set and recall@1 (BM25 0.00, embeddings 0.38). Two sets for one lesson, a lecture apart, with no link between them. | See Q54. |
+| F5 | low | "Your retrieval works now" | "Our 20-chunk corpus" while deck 09 says 18 chunks. It is the same 18 plus the two revisions (`l43_data.CORPUS = CHUNKS + REVISION_CHUNKS`); nothing says so. | "...on our corpus (last lecture's 18 chunks plus the two press-manual revisions)". |
+| F6 | low | "Where the grades come from" | "GPT-4o agrees with NIST only moderately (kappa 0.31 to 0.37)". On the scale this deck uses for ALCE (0.53 moderate, 0.70 substantial), 0.31-0.37 is "fair". Numbers are right (UMBRELA paper text, `_knowledge/rag_eval/2026-12-02_rag_eval_metrics_factcheck.md`). | "agrees with NIST only fairly (kappa 0.31 to 0.37 on the four grades, 0.42 to 0.50 for relevant or not)". |
+| F7 | nit | page 83, "Which generation number to reach for" | Page 83 says "next lecture" twice ("measures it on our archive", "gets its own lecture next (video 11)"). The "generation number" table starts with recall@k, a retrieval number. | Drop one "next"; retitle "Which number to reach for". |
+
+## F1 probe (`<scratchpad>/f1_squad_probe.py`, no API cost)
+
+Reference: "The Lori press starts at 2.5 bar and is raised to 3.2 bar after twenty minutes."
+
+| Answer | slide's counting | SQuAD normalisation |
+|--------|------------------|---------------------|
+| "The Lori press runs at 2.5 bar." (slide, incomplete) | 6 of 7 shared, F1 0.522 | 5 of 6, F1 **0.476** |
+| "Start at 2.5 bar, then 3.2 after 20 minutes." (slide, right) | 6 of 9, F1 0.480 | 6 of 9, F1 **0.500** |
+| "The Lori press starts at 2.5 bar and is kept there." (wrong) | 9 of 11, F1 0.667 | 8 of 10, F1 **0.640** |
+
+The claims check on the next frame ("Comparing facts") would need its example updated too if the answer changes; it uses
+the cold-open answer, so it can stay as is.
+
+## Questions for the instructor (not asked yet: the instructor is reviewing and will check later)
+
+- **Q53** (F1) Fix the F1 example? Recommended: the wrong-answer swap above (it makes the point stronger and survives
+  the official scorer). Alternative: keep the example and say "counting every word, without SQuAD's normalisation".
+- **Q54** (F4) One eval-set lesson or two? Recommended: keep this deck's 8 questions and add one line pointing back to
+  deck 09's numbers, moving this section's weight to *who writes the questions* (GPT-4o mini wrote copied questions 8
+  of 8; told to paraphrase, 5 of 8 found first). Alternative: re-measure figs 06 and 12 on deck 09's 16-question sets
+  (consistent, but changes several quoted numbers). Or leave both as they are.
+- **Q55** (F2, F3, F5, F6, F7) Apply the small wording fixes when the instructor's own comments come in, in the same
+  pass? Recommended: yes, one compile, so the open notes PDF is not replaced mid-review.
