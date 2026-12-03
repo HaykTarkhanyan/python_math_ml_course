@@ -297,3 +297,10 @@ who writes the questions; **Q55** apply the small fixes now.
 
 Compiled twice, 0 errors, 92 pages; footer, small-text detectors clean (the clipping detector's page-83 flag checked by
 eye). `_notes.pdf` refreshed: it was still byte-identical to the previous clean PDF (no annotations saved).
+
+## Follow-up from deck 11 review round 1 (2026-12-04)
+
+Deck 11's Q56 renamed the product event "recall" to "withdrawal" for display (DECISIONS #131). The last graph slide
+here ("When no chunk can hold the answer") asks the same question, so it now says "...that led to a withdrawal?",
+"Withdrawal notices name incidents" and "supplier, press, incident, withdrawal". Recompiled, 92 pages, 0 errors,
+detectors clean; `_notes.pdf` was still a plain copy and was refreshed.

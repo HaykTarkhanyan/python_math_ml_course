@@ -107,3 +107,49 @@ LightRAG's two kinds of keywords; F11 why Leiden; F12 question b may be a databa
 Checks: compiled twice, 0 errors; footer and small-text detectors clean; the three clipping flags (pp. 16, 36, 50) are
 false positives, checked on the pages; all 50 pages looked at on contact sheets. `_notes.pdf` refreshed (it was a plain
 copy). Deck 10: 92 pages, 0 errors, footer detector clean, notes refreshed (plain copy).
+
+---
+
+# Round 1: the instructor's comments in the notes PDF (8), 2026-12-03 23:57
+
+Source: `11_rag_advanced_notes.pdf`, read with `non_essential/deck_pdf_comments.py`. The commented PDF is kept as `11_rag_advanced_notes_review1.pdf`. Comment text verbatim (typos kept); "Q" = a matching earlier finding; fill in "Planned fix" before changing the deck.
+
+| C | Page | Slide | Highlighted | Comment (verbatim) | Q | Planned fix |
+|---|---|---|---|---|---|---|
+| C1 | 2 | The question video 10 left open | "a recall?" | "change this so its not confused with the metric" | Q56 | Rename the product event to 'withdrawal' (WD-2019-02, WD-2023-07) on slides and figure labels only; data and measurements keep 'recall'; one gray line says so. |
+| C2 | 2 | The question video 10 left open | "The factory archive now has recall notices, incident reports and supplier records: 38 chunks in all, with the manuals from the earlier videos." | "show a bit samples" |  | New frame 'What the new chunks look like': 5 of the 18 new chunks (notice, two incident reports, a no-withdrawal report, a supplier record); the predict box moves there. |
+| C3 | 3 | Measured: top- k gets part of the chain | "graph, LLM-built (8 chunks)" | "its not clear what this is yet" | Q58 | Keep the star; legend 'graph search, 8 chunks (later)' and one line 'How the graph is built and searched: the next section.' |
+| C4 | 6 | Where each link of the chain ranks | "Step 1 (the recall notices) sounds like the question: both retrievers rank both notices in their top 4. Step 2 (the incident reports) is hit and miss: BM25 ranks INC-034 21st and INC-118 37th; dense gets three into its t" | "i feel like youre not showing some behind the scenes work on the slides" | Q57 | New frame 'How these ranks were measured': corpus, question, BM25 settings, dense model and prefixes, what was recorded, the green star's pipeline, the scripts. |
+| C5 | 7 | What a vector index throws away | "Picture a detective’s evidence board. A vector index keeps the photos, sorted by how much each one looks like your question. Graph RAG also keeps the strings pinned between them." | "maybe add illustation for this analogy" |  | New fig l44_15 evidence board (illustration; left column = the real dense order, INC-112 at rank 14; right = the 2023 chain as strings). |
+| C6 | 8 | The idea in one sentence | "Pay an LLM to read everything once and write down who is connected to whom, so that at question time you follow connections instead of hoping similarity finds them." | "llm cant tread eveything together, how is this actuall done? be precise, show examples" | Q59 | Replace the hand-written 'Step 1' with two frames: one call per chunk with the real prompt and GPT-4o mini's real output for INC-112; same name = same node, with the 2023 notice's real output, the joined path. Page 8 says 'one chunk per call'. |
+| C7 | 19 | Global search is map-reduce over community summaries | "summary: milk intake milk intake partial answer + score 0-100 + score 0-100 summary: presses ummary presses partial answer + score 0-100 + score 0-100 summary: packaging packaging summary: brine, salt brine, salt partial" | "maybe reuse colors from last slide" |  | Map-reduce figure reuses the community colours of fig 03 (shared constants). |
+| C8 | 19 | Global search is map-reduce over community summaries | "MAP" | "whats MAP?" |  | Lower-case map/reduce labels with what each does; one line: the two steps of the MapReduce pattern (Google, 2004), not the MAP metric of video 10. |
+
+## Round 1: answers (interview tool, 2026-12-04 ~00:00)
+
+- **Q56** (C1) How far should the recall -> withdrawal change go? **Answer: "just change recall to withdrawal, dont
+  recompute staff, just note it - this is a teaching lecture, not a paper".** Display only; noted on the samples slide,
+  in the provenance block and in `l44_figs.py`.
+- **Q57** (C4) What should the slide show? **Answer: how it was measured.**
+- **Q58** (C3) Where should the green star go? **Answer: keep it, explain in one line.**
+- **Q59** (C6) How should the extraction be shown? **Answer: two frames, real outputs.**
+
+## Round 1: what was done (2026-12-04 ~00:30), deck now 53 pages
+
+Compiled twice, 0 errors; footer and small-text detectors clean; the clipping detector's one flag (the recap, page 53)
+checked by eye, fine. All 53 pages looked at on contact sheets.
+Commented PDF kept as `11_rag_advanced_notes_review1.pdf`; `_notes.pdf` refreshed.
+
+| ID | Done |
+|----|------|
+| C1 / Q56 | "recall" (the product event) -> "withdrawal" on every slide and figure label: question, notices WD-2019-02 / WD-2023-07, local-search table, PPR, use-case table, entity resolution (the old manual's "2019 recall" kept verbatim, labelled "the old manual's word"). `l44_figs.show()` renames node labels; `l44_data.py`, the probe and both LLM extractions untouched. Gray note on "What the new chunks look like". Deck 10's last graph slide asks the same question with the same word (recompiled, its notes copy was still plain). |
+| C2 | New frame "What the new chunks look like" (5 real chunks, display-renamed, IDs and suppliers in bold), predict box moved there. |
+| C3 / Q58 | Star legend "graph search, 8 chunks (later)"; watchbox ends "How the graph is built and searched: the next section." |
+| C4 / Q57 | New frame "How these ranks were measured" after the chain-ranks frame. |
+| C5 | Fig l44_15 on "What a vector index throws away"; text shortened around it. |
+| C6 / Q59 | "Step 1: one LLM call per chunk" (real prompt from `l44_extract.py`, real GPT-4o mini output for INC-112, 38 calls, $0.006) and "Step 2: the same name is the same node" (the 2023 notice's real output next to INC-112's, the joined path WD-2023-07 -> INC-112 <- salt lot -> Ararat Salt, arrows as the model wrote them, GraphRAG's description merge and gleaning). The quote on "The idea in one sentence" says "one chunk per call". |
+| C7 | Fig l44_07 boxes use fig 03's community colours (`COMM_COLORS`). |
+| C8 | Fig l44_07 labels "map: the same step on each summary, separately" / "reduce: combine"; slide line on MapReduce (Google, 2004), not the MAP metric. |
+
+Also: the paragraph on "What two real LLMs extracted" shortened to fit after the longer word; no measured number
+changed anywhere.

@@ -9,6 +9,30 @@ this file holds the choice and a pointer.
 
 ---
 
+## #131 - Decks 10-11 say "withdrawal" where the data and measurements say "recall"
+
+**Date:** 2026-12-04 · **Status:** active.
+
+**Decision.** The product event in deck 11's archive is shown as a "withdrawal" (withdrawal notices WD-2019-02,
+WD-2023-07; the question "...that led to a withdrawal?") on slides and figure labels, in deck 11 and on deck 10's last
+graph slide. `l44_data.py`, `l44_probe_claims.py`, both LLM extractions and every number still use "recall" / RC-...;
+`l44_figs.show()` renames labels at draw time. One gray line on "What the new chunks look like" says so (instructor,
+Q56: "just change recall to withdrawal, dont recompute staff, just note it - this is a teaching lecture, not a paper").
+
+**Why.** Students meet recall@k in deck 10, and deck 11 said "recall" for the product event on about a dozen slides
+("walk 2 hops from the recalls"). Re-running the texts would cost little money (~$0.07 for both extractions) but would
+move every number on those slides, for a word change.
+
+**Alternatives rejected.** Rename in the data and re-measure (consistent, but numbers move; the instructor declined).
+Keep "recall" and add a "product recall, not the metric" line (the clash stays on every slide). Deck 08's manual chunk
+"withdrawn from service after the 2019 recall" stays as written: deck 08 is taught, and the clash with WD-2019-02 now
+illustrates the entity-resolution point.
+
+**What would change this.** Anyone re-running `l44_probe_claims.py` or `l44_extract.py` on renamed texts (then rename
+the data too and drop `show()`), or a student confused by the gray note.
+
+---
+
 ## #130 - Deck 09 quotes Anthropic's no-context hybrid numbers, transcribed from their appendix chart, and explains HNSW without a new package
 
 **Date:** 2026-12-02 · **Status:** active.

@@ -15,6 +15,13 @@ schematics with no data.
   08  ILLUSTRATIVE  late chunking vs naive chunking
   09  ILLUSTRATIVE  RAPTOR's tree of summaries
   10  ILLUSTRATIVE  Corrective RAG's three branches
+  15  ILLUSTRATIVE  the detective's evidence board: photos sorted by similarity vs photos with strings
+                    (the left column is the probe's real dense order; the board is a picture)
+
+DISPLAY RENAME (2026-12-04, review round 1, Q56): the slides call the two notices "withdrawal notices"
+(WD-2019-02, WD-2023-07) so the word is not confused with recall@k. The data in l44_data.py and every
+measurement still say "recall" (RC-...): the instructor chose to rename for display only, without
+re-measuring. show() and the labels below do the renaming; nothing else changes.
 
 Run (~5 s):  ./ma/.venv/Scripts/python.exe llms/04_rag/py_src/l44_figs.py
 """
@@ -58,6 +65,19 @@ plt.rcParams.update({
     "axes.spines.top": False, "axes.spines.right": False, "figure.dpi": 140,
 })
 METADATA = {"CreationDate": None}   # stable PDFs across redraws (see _learnings)
+
+# Display-only rename (Q56, see the module docstring): the data keeps "recall" / RC-...
+SHOW = {"RC-2019-02": "WD-2019-02", "RC-2023-07": "WD-2023-07"}
+
+
+def show(name):
+    return SHOW.get(name, name)
+
+
+# Community colours and names, shared by the communities figure and the map-reduce diagram (review C7).
+COMM_COLORS = [ARM_BLUE, ARM_RED, ARM_ORANGE, GREEN, "#7a3fa0"]
+COMM_NAMES = ["milk intake", "presses + 2019 withdrawal", "packaging + 2023 withdrawal",
+              "brine and salt", "starter cultures"]
 
 
 def save(fig, name):
@@ -113,7 +133,7 @@ def fig_coverage(probe):
         axes[1].plot(k, [len(r["distractors"]) for r in rows], ms=3, lw=1.3, label=name, **st)
     for ax, val in ((axes[0], right), (axes[1], wrong)):
         ax.plot([n_chunks], [val], marker="*", ms=11, color=GREEN, ls="none",
-                label=f"graph, LLM-built ({n_chunks} chunks)")
+                label=f"graph search, {n_chunks} chunks (later)")
     axes[0].set_title("right suppliers named in the prompt (of 4)")
     axes[1].set_title("wrong suppliers named in the prompt (of 4)")
     for ax in axes:
@@ -176,10 +196,10 @@ def fig_graph(probe):
                    edgecolor="black" if n in RECALL_ANSWER else "none", linewidth=1.0)
         ha = "right" if typ == "recall" else "left"
         dx = -0.06 if typ == "recall" else 0.05
-        ax.text(x + dx, y, n, fontsize=6.3, va="center", ha=ha, zorder=4,
+        ax.text(x + dx, y, show(n), fontsize=6.3, va="center", ha=ha, zorder=4,
                 bbox=dict(boxstyle="square,pad=0.08", fc="white", ec="none", alpha=0.9))
     for typ, x in COLS.items():
-        ax.text(x, 1.09, {"recall": "recalls", "incident": "incidents", "supplier": "suppliers",
+        ax.text(x, 1.09, {"recall": "withdrawals", "incident": "incidents", "supplier": "suppliers",
                           "thing": "other entities"}[typ], ha="center", fontsize=7.5,
                 fontweight="bold", color=TYPE_COLOR[typ])
     ax.set_xlim(-0.75, 4.05)
@@ -192,9 +212,7 @@ def fig_graph(probe):
 def fig_communities(probe):
     comms = probe["communities"]["communities"]
     ug = nx.Graph(graph().to_undirected())
-    palette = [ARM_BLUE, ARM_RED, ARM_ORANGE, GREEN, "#7a3fa0"]
-    names = ["milk intake", "presses + 2019 recall", "packaging + 2023 recall",
-             "brine and salt", "starter cultures"]
+    palette, names = COMM_COLORS, COMM_NAMES
     if len(comms) != len(names):
         raise ValueError(f"expected {len(names)} communities, probe found {len(comms)}: "
                          "relabel the legend")
@@ -226,7 +244,7 @@ def fig_communities(probe):
         nx.draw_networkx_nodes(ug, pos, nodelist=c, node_color=color, node_size=28, ax=ax,
                                label=f"{nm} ({len(c)})")
     for n, (x, y) in pos.items():
-        ax.text(x, y - 0.14, n, fontsize=6.6, ha="center", va="top",
+        ax.text(x, y - 0.14, show(n), fontsize=6.6, ha="center", va="top",
                 bbox=dict(boxstyle="square,pad=0.04", fc="white", ec="none", alpha=0.85))
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, 0.0), ncol=3, frameon=False,
               fontsize=7.0, markerscale=1.3, columnspacing=1.2,
@@ -245,7 +263,7 @@ def fig_ppr(probe):
     plain = nx.pagerank(ug, alpha=probe["ppr"]["alpha"])
     order = probe["ppr"]["supplier_order"][::-1]
     fig, axes = plt.subplots(1, 2, figsize=(5.4, 2.0), sharey=True)
-    for ax, vals, title in ((axes[0], scores, "Personalized PageRank\n(restart at the two recalls)"),
+    for ax, vals, title in ((axes[0], scores, "Personalized PageRank\n(restart at the two withdrawals)"),
                             (axes[1], plain, "plain PageRank\n(restart anywhere)")):
         v = [vals[s] for s in order]
         colors = [ARM_BLUE if s in RECALL_ANSWER else GREY for s in order]
@@ -309,7 +327,7 @@ def check_toy_table():
 def fig_toy(conv):
     pos = {"R": (0, 0.5), "I1": (1, 0.85), "I2": (1, 0.15), "S1": (2, 0.85), "S2": (2, 0.15),
            "M": (3, 0.15), "S3": (4, 0.15)}
-    names = {"R": "recall", "I1": "incident 1", "I2": "incident 2", "S1": "supplier 1",
+    names = {"R": "withdrawal", "I1": "incident 1", "I2": "incident 2", "S1": "supplier 1",
              "S2": "supplier 2", "M": "raw milk", "S3": "supplier 3"}
     color = {"R": ARM_RED, "I1": ARM_ORANGE, "I2": ARM_ORANGE, "S1": ARM_BLUE, "S2": ARM_BLUE,
              "M": GREY, "S3": GREY}
@@ -377,27 +395,86 @@ def fig_mapreduce():
     fig, ax = plt.subplots(figsize=(5.4, 2.3))
     box(ax, 0.5, 1.72, 2.6, 0.26, "\"What kinds of problems keep coming up?\"", "#e8eef8",
         ARM_BLUE, fs=7.5)
+    # Same five communities, same colours as fig 03 (review C7), in COMM_NAMES order.
     comm = ["milk intake", "presses", "packaging", "brine, salt", "cultures"]
     xs = np.linspace(-1.6, 2.6, 5)
-    for x, c in zip(xs, comm):
-        box(ax, x, 1.12, 0.9, 0.34, f"summary:\n{c}", LIGHT, GREY, fs=6.3)
+    for x, c, col in zip(xs, comm, COMM_COLORS):
+        tint = matplotlib.colors.to_rgba(col, 0.12)
+        box(ax, x, 1.12, 0.9, 0.34, f"summary:\n{c}", tint, col, fs=6.3)
         arrow(ax, 0.5, 1.58, x, 1.30, color="#999999", lw=0.7)
-        box(ax, x, 0.55, 0.9, 0.34, "partial answer\n+ score 0-100", "#fdf3dc", ARM_ORANGE,
-            fs=6.0)
+        box(ax, x, 0.55, 0.9, 0.34, "partial answer\n+ score 0-100", "white", col, fs=6.0)
         arrow(ax, x, 0.94, x, 0.73)
         arrow(ax, x, 0.37, 0.5, 0.12, color="#999999", lw=0.7)
-    box(ax, 0.5, -0.02, 3.0, 0.26, "one answer from the best-scored partials", "#e3f2e8", GREEN,
+    box(ax, 0.5, -0.02, 3.0, 0.26, "one answer from the best-scored partials", "#f2f2f2", "#555555",
         fs=7.2)
-    ax.text(-2.25, 1.12, "MAP", fontsize=7.5, weight="bold", color=ARM_ORANGE, ha="right",
-            va="center")
-    ax.text(-2.25, 0.55, "one LLM call\nper summary", fontsize=6.5, color="#555555", ha="right",
-            va="center")
-    ax.text(-2.25, -0.02, "REDUCE", fontsize=7.5, weight="bold", color=GREEN, ha="right",
-            va="center")
-    ax.set_xlim(-2.9, 3.1)
+    # "map" and "reduce" in lower case, explained: not the MAP metric of video 10 (review C8)
+    ax.text(-2.15, 0.84, "map:\nthe same step\non each summary,\nseparately", fontsize=6.5,
+            weight="bold", color="#333333", ha="right", va="center", linespacing=1.15)
+    ax.text(-2.15, -0.02, "reduce:\ncombine", fontsize=6.5, weight="bold", color="#333333",
+            ha="right", va="center", linespacing=1.15)
+    ax.set_xlim(-3.0, 3.1)
     ax.set_ylim(-0.2, 1.9)
     ax.axis("off")
     save(fig, "l44_07_mapreduce")
+
+
+# ------------------------------------------------------------------------------- 15
+def fig_evidence_board(probe):
+    """The detective's evidence board (review C5). ILLUSTRATIVE picture; the left column is the
+    probe's real dense order for the question, and INC-112's real dense rank is printed."""
+    order = probe["coverage"]["dense"]["order"]
+    rank_112 = order.index("inc112") + 1
+    label = {"rc2019": "WD-2019-02", "rc2023": "WD-2023-07", "inc031": "INC-031", "inc034": "INC-034",
+             "inc118": "INC-118", "inc127": "INC-127", "inc112": "INC-112"}
+    top = order[:6]
+    if any(c not in label for c in top):
+        raise ValueError(f"dense top 6 changed: {top}; update the labels")
+    fig, (axl, axr) = plt.subplots(1, 2, figsize=(5.3, 2.1), gridspec_kw={"width_ratios": [1, 1.8]})
+    # left: a sorted pile of photos
+    for i, cid in enumerate(top):
+        y = 5.4 - i * 0.9
+        axl.add_patch(FancyBboxPatch((0.6, y - 0.32), 2.4, 0.64, boxstyle="round,pad=0.02",
+                                     fc="white", ec="#888888", lw=0.7))
+        axl.text(0.35, y, f"{i + 1}", ha="right", va="center", fontsize=7.5, color="#555555")
+        axl.text(1.8, y, label[cid], ha="center", va="center", fontsize=7.8)
+    axl.text(1.8, 0.0, f"INC-112: number {rank_112}", ha="center", va="center", fontsize=7.5,
+             color=ARM_RED, style="italic")
+    axl.text(1.8, -0.6, "(off this pile)", ha="center", va="center", fontsize=7.2, color=ARM_RED)
+    axl.set_title("vector index: photos sorted\nby likeness to the question", fontsize=7.8)
+    axl.set_xlim(0, 3.2)
+    axl.set_ylim(-0.9, 6.0)
+    axl.axis("off")
+    # right: a cork board with strings
+    axr.add_patch(FancyBboxPatch((0.05, 0.05), 7.1, 3.6, boxstyle="round,pad=0.02",
+                                 fc="#f3e3c3", ec="#b8955a", lw=1.0))
+    cards = {"WD-2023-07": (0.95, 2.35), "INC-112": (3.25, 3.1), "INC-118": (3.25, 1.6),
+             "Ararat Salt": (5.95, 3.1), "Gyumri Packaging": (5.95, 1.6), "INC-120": (1.3, 0.7)}
+    width = {n: 0.11 * len(n) + 0.4 for n in cards}
+    strings = [("WD-2023-07", "INC-112", "follows"), ("WD-2023-07", "INC-118", "follows"),
+               ("INC-112", "Ararat Salt", "names"), ("INC-118", "Gyumri Packaging", "names")]
+    for a, b, rel in strings:
+        (x1, y1), (x2, y2) = cards[a], cards[b]
+        axr.plot([x1, x2], [y1, y2], color=ARM_RED, lw=1.3, zorder=2)
+        gap_mid = ((x1 + width[a] / 2) + (x2 - width[b] / 2)) / 2   # label between the two cards
+        y_line = y1 + (y2 - y1) * (gap_mid - x1) / (x2 - x1)
+        off = -0.2 if y1 == y2 else 0.17                       # horizontal strings: label below the line
+        axr.text(gap_mid, y_line + off, rel, ha="center", va="center", fontsize=7.2, color=ARM_RED)
+    for name, (x, y) in cards.items():
+        w = width[name]
+        axr.add_patch(FancyBboxPatch((x - w / 2, y - 0.28), w, 0.56, boxstyle="round,pad=0.02",
+                                     fc="white", ec="#888888", lw=0.7, zorder=3))
+        axr.text(x, y, name, ha="center", va="center", fontsize=7.4, zorder=4)
+        axr.scatter([x], [y + 0.28], s=16, color=ARM_RED, zorder=5)
+    axr.text(2.75, 0.75, "July 2023 too, but no string:\nsimilar is not connected", fontsize=7.2,
+             color="#555555", va="center")
+    axr.set_title("graph: the same photos, plus strings", fontsize=7.8)
+    axr.set_xlim(0, 7.2)
+    axr.set_ylim(0, 3.75)
+    axr.axis("off")
+    fig.tight_layout(w_pad=0.6)
+    fig.text(0.5, -0.03, "Illustration. Left: the real dense order for our question. Right: the 2023 chain "
+             "as strings.", ha="center", fontsize=7.2, color="#555555", style="italic")
+    save(fig, "l44_15_evidence_board")
 
 
 def fig_late_chunking():
@@ -593,7 +670,7 @@ def fig_modularity_toy():
 
 # ------------------------------------------------------------------------------- 14
 CHAIN = [("rc2019", "inc031"), ("rc2019", "inc034"), ("rc2023", "inc112"), ("rc2023", "inc118")]
-CHAIN_LABEL = {"rc2019": "recall 2019", "rc2023": "recall 2023", "inc031": "INC-031",
+CHAIN_LABEL = {"rc2019": "withdrawal 2019", "rc2023": "withdrawal 2023", "inc031": "INC-031",
                "inc034": "INC-034", "inc112": "INC-112", "inc118": "INC-118"}
 
 
@@ -606,8 +683,8 @@ def fig_chain_ranks(probe):
         ranks[retr] = {cid: order.index(cid) + 1 for cid in CHAIN_LABEL}
         if ranks[retr] != probe["coverage"][retr]["evidence_ranks"]:
             raise ValueError(f"{retr}: full order disagrees with evidence_ranks")
-    rows = [("rc2019", "recall 2019  (step 1)"), ("inc031", "INC-031  (step 2, Kotayk)"),
-            ("inc034", "INC-034  (step 2, Sevan)"), ("rc2023", "recall 2023  (step 1)"),
+    rows = [("rc2019", "withdrawal 2019  (step 1)"), ("inc031", "INC-031  (step 2, Kotayk)"),
+            ("inc034", "INC-034  (step 2, Sevan)"), ("rc2023", "withdrawal 2023  (step 1)"),
             ("inc112", "INC-112  (step 2, Ararat)"), ("inc118", "INC-118  (step 2, Gyumri)")]
     fig, ax = plt.subplots(figsize=(4.3, 1.95))
     ax.axvspan(0.5, 5.5, color=GREEN, alpha=0.13, lw=0)
@@ -630,7 +707,7 @@ def fig_chain_ranks(probe):
     ax.set_xlim(0, n + 1)
     ax.set_ylim(len(rows) - 0.4, -1.1)
     ax.set_xticks([1, 5, 10, 15, 20, 25, 30, 35, 38])
-    ax.set_xlabel(f"rank for the recall question, out of {n} chunks (1 = first)")
+    ax.set_xlabel(f"rank for the question, out of {n} chunks (1 = first)")
     ax.legend(loc="upper right", frameon=False, fontsize=6.8, ncol=2)
     ax.grid(axis="x", alpha=0.2)
     save(fig, "l44_14_chain_ranks")
@@ -651,6 +728,7 @@ def main():
     fig_toy(check_toy_table())
     fig_contextual(probe)
     fig_mapreduce()
+    fig_evidence_board(probe)
     fig_late_chunking()
     fig_raptor()
     fig_crag()
