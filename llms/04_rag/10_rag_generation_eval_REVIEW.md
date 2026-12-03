@@ -279,3 +279,21 @@ the cold-open answer, so it can stay as is.
   (consistent, but changes several quoted numbers). Or leave both as they are.
 - **Q55** (F2, F3, F5, F6, F7) Apply the small wording fixes when the instructor's own comments come in, in the same
   pass? Recommended: yes, one compile, so the open notes PDF is not replaced mid-review.
+
+## Round 3: answers and what was done (2026-12-03 ~22:10)
+
+Answers (interview tool, ~22:05): **Q53** swap in the wrong answer; **Q54** link back to deck 09 and shift the focus to
+who writes the questions; **Q55** apply the small fixes now.
+
+| ID | Done |
+|----|------|
+| F1 / Q53 | "Comparing words": the incomplete answer is now the wrong "The Lori press starts at 2.5 bar and is kept there." (8 of 10, P 0.80, R 0.53, F1 0.64) against the right one (6 of 9, 0.67, 0.40, 0.50), counted with SQuAD's normalisation (reference 15 words; footnote says how). The red box now says the *wrong* answer wins. |
+| F2 | recall@k keybox: "first the answer has to be among the k chunks the generator reads. Where it sits matters less (section 1)." |
+| F3 | MRR frame retitled "Mean Reciprocal Rank, from last lecture", text says last lecture scored every ranking with it; cold-open row "Where did it land? (MRR, last lecture)". |
+| F4 / Q54 | "The defect, measured" opens with deck 09's 16-question result (embeddings MRR 0.922 -> 0.613) and puts the weight on who writes the questions; the hand-written provenance of the plotted copied set kept. "recall@k over the whole set" says the eight are like last lecture's own-words set. |
+| F5 | Cold open: "last lecture's 18 chunks plus the two press-manual revisions, 20 in all". |
+| F6 | UMBRELA: "agrees with NIST only fairly (kappa 0.31 to 0.37)". |
+| F7 | Page 83 says "next lecture" once; "Which number to reach for". |
+
+Compiled twice, 0 errors, 92 pages; footer, small-text detectors clean (the clipping detector's page-83 flag checked by
+eye). `_notes.pdf` refreshed: it was still byte-identical to the previous clean PDF (no annotations saved).
