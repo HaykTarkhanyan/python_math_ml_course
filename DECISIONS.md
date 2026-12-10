@@ -9,6 +9,30 @@ this file holds the choice and a pointer.
 
 ---
 
+## #132 - A "Cloud AI platforms" practical joins the industry block as video 15
+
+**Date:** 2026-12-10 · **Status:** active (planned, not built).
+
+**Decision.** The LLM part gets one more practical, "Cloud AI platforms" (the same app on Azure OpenAI, AWS Bedrock or
+Google Vertex: keys and roles, region and data location, quotas, price against OpenRouter, default content filters),
+as video 15, right before "Ship it", which moves to 16; theory starts at 17. The industry block grows from three
+sessions to four. Recorded in `llms/TWO_STREAMS_PROPOSAL.html` (node `bc`), instructor's answer Q66.
+
+**Why.** A search of every LLM deck and notebook found zero mentions of Azure OpenAI, Bedrock or Vertex, while the
+2026-10-28 job snapshot (`_knowledge/ml_job_market/results/skills_2026-10-28.json`) has Azure 46, AWS 45 and GCP 44 of
+74 Armenian postings, the top skills there after English, Python and LLMs (globally 39, 38 and 28 of 78 LLM postings).
+Placed before shipping so the deploy can use the same platform.
+
+**Alternatives rejected** (offered with it, Q66-Q67, not picked): tracing and monitoring, serving open models with vLLM,
+privacy and the EU AI Act, a framework plus a vector database, sandboxed code-running agents, high-volume jobs. Earlier
+in the same conversation: an evals/guardrails/structured-output layer, and industry project types built from sessions
+already taught (the instructor wanted what is missing entirely, not recombinations).
+
+**What would change this.** Which platform, how students get access and who pays (open when it is built); if no
+platform can give students access without a card, the session becomes a demo by the instructor.
+
+---
+
 ## #131 - Decks 10-11 say "withdrawal" where the data and measurements say "recall"
 
 **Date:** 2026-12-04 · **Status:** active.
