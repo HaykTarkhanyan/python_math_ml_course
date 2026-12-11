@@ -12,7 +12,7 @@ From: a CV session on 5 Dec 2026 (MCML application). While checking the course f
   - "### 4. Machine Learning (6 chapters): Not started yet". There are 13 chapters.
   - Lists 26 math modules; the sidebar has 31.
   - No LLM section.
-- **`_quarto.yml`:** `llms/06_attention/attention.qmd` exists (about 660 words) but is not in the LLM part of the sidebar. Check whether it should be.
+- **`_quarto.yml`:** `llms/10_attention/attention.qmd` exists (about 660 words) but is not in the LLM part of the sidebar. Check whether it should be.
 
 ## What to do
 

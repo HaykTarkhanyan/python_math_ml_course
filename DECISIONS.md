@@ -9,6 +9,46 @@ this file holds the choice and a pointer.
 
 ---
 
+## #133 - Video 13 (vision and documents): a short deck and a notebook on real Armenian statistics reports; theory folders renamed once to 09-20
+
+**Date:** 2026-12-11 · **Status:** active (planned, not built). Plan: `llms/VISION_DOCS_PLAN.md`; review:
+`llms/VISION_DOCS_PLAN_REVIEW.md`. Paths in entries before this one use the old theory folder names.
+
+**Decision.** Instructor's answers Q68-Q79: video 13 is one session with a short deck (about 35-40 frames) and a
+notebook that the instructor runs as a worked demo. All documents are real Armenian statistics reports from armstat.am:
+the 2025 yearbook (Unicode text layer, trilingual, spreadsheets as the table key) and the 2012 yearbook, whose text
+layer has no Armenian letters (old 8-bit font), as the cold open. Sections: four routes to text cheapest first
+(text layer, Tesseract, Docling layout, a vision model), how a page enters a vision model and its cost per page,
+scoring OCR and how each route fails (simulated scans labelled as such, plus phone photos), a statistics table to
+checked JSON, documents into RAG on about 150 pages (page vectors from Gemini Embedding 2 through OpenRouter, labelled
+"one vector per page image"), production risks. Tesseract and Docling run only in the instructor's run. The theory
+folders were renamed once, `05_embeddings_position` ... `16_anatomy_2026` to `09_` ... `20_`, so `05_` to `08_` hold
+the four industry sessions (vision, voice, cloud, shipping) when each is built; 85 live references in 22 files
+updated, history (session logs, DECISIONS, a review file, a dated deck comment) left as it was.
+
+**Why.** Vision stays before voice: asked which should follow RAG, Claude recommended vision (it extends RAG to real
+PDFs while it is fresh, and voice needs Armenian speech-to-text measured first), and the instructor then asked for this
+plan. L33 assumes transformer theory, which comes in video 18, so only two of its frames are
+borrowed. The 2012 file was measured: 0 Armenian letters in its text layer, while the 2025 file has 5,211 Armenian,
+4,784 Cyrillic and 4,579 Latin letters in one section. A Claude Fable 5.2 review (15 points, each checked before
+applying) changed the metrics (error rate on prose blocks per script, "numbers exactly right" on tables), corrected a
+source (the Gemini 6.3% vs Qwen 33-37% numbers are arXiv 2608.05911, which also reports no hallucination for Gemini),
+and reordered the deck cheapest route first. One folder rename instead of four separate shifts as each industry
+session is built (#117 warned of repeated shifts).
+
+**Alternatives rejected.** Notebook only with L33 as the slides (L33 is theory the class has not had); two sessions;
+the dairy factory archive of decks 08-11 continued with generated documents, or both kinds (instructor: real Armenian
+only); textbooks, laws or old scanned books as the documents; students running the notebook; ColPali as deck frames
+only, precomputed on Colab, or a vendor API with a new key; comparing three page embedders; the whole 620-page yearbook
+for RAG (instructor: a few sections); real scans only; keeping the session inside `llms/04_rag/`, or shifting the
+theory folders once per session.
+
+**What would change this.** The 2025 spreadsheets not matching the PDF tables (then the table key needs hand checks);
+Tesseract or Docling failing to run on this laptop in reasonable time; the embedding run priced well above the
+estimate; video 12 not built in time (then notebook part D waits and the deck's RAG section uses cited numbers).
+
+---
+
 ## #132 - A "Cloud AI platforms" practical joins the industry block as video 15
 
 **Date:** 2026-12-10 · **Status:** active (planned, not built).
