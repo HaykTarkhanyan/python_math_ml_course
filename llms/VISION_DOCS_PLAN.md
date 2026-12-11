@@ -174,6 +174,10 @@ connector internals (L33 stays in "Maybe in future"), handwriting, ColPali itsel
 - **Q77** Simulated scans labelled as such, plus required phone photos.
 - **Q78** Cold open: the 2012 text layer and its four fixes.
 - **Q79** RAG corpus: a few sections, about 150 pages (not the recommended whole yearbook).
+- **Q82-Q85** (on the outline, `05_vision_docs/13_vision_docs_OUTLINE.md`): the armstat files are committed; the 4
+  checked sections (Population, Labour market, Agriculture, Prices and tariffs; 149 pages); no phone photos, so the
+  real-scan rows use proofread pages from Armenian Wikisource (scanned books with a human-checked transcription;
+  this replaces Q77's photos); the outline approved, build started.
 
 ## What the Fable review changed (2026-12-11)
 

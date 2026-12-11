@@ -1,7 +1,7 @@
 # Video 13 - Vision and documents: outline (deck `13_vision_docs` and notebook `13_vision_docs_solution`)
 
-**Status:** draft outline for approval, 2026-12-11. Plan and decisions: `llms/VISION_DOCS_PLAN.md` (Q68-Q79),
-DECISIONS #133. Nothing built yet. Open items for the instructor: Q82-Q85 at the end.
+**Status:** approved 2026-12-11 (Q82-Q85, end of file), build started. Plan and decisions: `llms/VISION_DOCS_PLAN.md` (Q68-Q79),
+DECISIONS #133.
 
 Evidence labels used below: **measured** (by the notebook or a probe, number saved to `results/`), **cited**
 (source named on the slide), **illustration** (labelled as such on the slide).
@@ -84,10 +84,10 @@ Outline frame.
     Markdown stripped), per script (Armenian, Cyrillic, Latin, digits); on table pages "numbers exactly right, k of
     N". Measured example: a transcript with every number right but the cells in another order scores a high error
     rate on the whole page.
-20. **"Predict: on a phone photo, which route makes fewer errors?"**
+20. **"Predict: on a real scan, which route makes fewer errors?"**
 21. **"Simulated scans"** - error rate per script against degradation level, one line per route; labelled
     "simulated". Measured (`v13_08_degradation`).
-22. **"Phone photos and the 2012 pages"** - table: error rate per script and numbers exactly right, per route.
+22. **"Real scans and the 2012 pages"** - 3-5 proofread Armenian Wikisource pages (books, said on the slide) and the 2012 pages; table: error rate per script and numbers exactly right, per route.
     Measured.
 23. *Transition:* "Same score, different mistakes."
 24. **"How each one fails"** - error gallery from our pages: OCR swaps look-alike letters; a vision model skips a
@@ -146,7 +146,7 @@ numbered, the first call of each kind prints everything, later ones one line; th
 | A. Data | download (with retries) or load the cached copies: 2012 Science, 4 sections of 2025, the spreadsheets; the layer check on every page | `results/v13_layers.json` | - |
 | B. The 2012 fix | character map; Tesseract and one vision model on the same pages; key = the mapped text | `results/v13_2012.json` | Tesseract output from the instructor's run |
 | C. A page into a vision model | data URL and PDF engines; resolution received, dollars per page; reasoning off, `finish_reason` | `results/v13_cost.json` | API |
-| D. The bake-off | simulated scans at 3 levels of about 8 pages; 3-5 phone photos; all routes; scores per script; numbers right; planted misspelling | `results/v13_bakeoff.json` | API; Tesseract and Docling outputs |
+| D. The bake-off | simulated scans at 3 levels of about 8 pages; 3-5 proofread Wikisource scans; all routes; scores per script; numbers right; planted misspelling | `results/v13_bakeoff.json` | API; Tesseract and Docling outputs |
 | E. Tables to JSON | about 25 tables; long format; key from the spreadsheets; sum-check detector | `results/v13_tables.json` | API |
 | F. Into RAG | 149 pages; three routes; about 80 questions (2 groups x 20 x 2 languages) | `results/v13_rag.json` | API; video 12's pipeline |
 | G. Hidden instructions | one document, two pipelines | `results/v13_injection.json` | API |
@@ -167,14 +167,17 @@ $0.25 or more per command is asked first.
 - `13_vision_docs.tex` / `.pdf` (+ `_notes.pdf` copy until taught), `13_vision_docs_OUTLINE.md` (this file)
 - `13_vision_docs_solution.ipynb` + `.html`
 - `py_src/`: `build_vision_docs_nb.py`, `v13_local_ocr.py`, `v13_figs.py`
-- `data/armstat/`: the PDFs and spreadsheets (Q82), `data/photos/` (the phone photos)
+- `data/armstat/`: the PDFs and spreadsheets (Q82), `data/wikisource/` (the scans and their transcriptions)
 - `results/`, `fig/`
 
-## Open items for the instructor
+## Decided on this outline (instructor, 2026-12-11)
 
-- **Q82** Commit the armstat files (5 PDFs, about 4.7 MB, and the 963 KB archive) into `data/`, so the notebook runs
-  when armstat.am is down?
-- **Q83** The 4 sections (Population, Labour market, Agriculture, Prices and tariffs; 149 pages, all checked against
-  the spreadsheets) as the corpus for parts D-F?
-- **Q84** The phone photos: 3-5 printed pages, taken by you (Q77). Any phone; flat, normal light, plus one at an angle.
-- **Q85** Anything to add, cut or reorder in the frame list above.
+- **Q82** The armstat files are committed in `data/armstat/` (5 PDFs and the spreadsheet archive, about 5.7 MB; URLs
+  and hashes in `data/armstat/SOURCES.md`). The notebook uses these copies.
+- **Q83** The corpus is the 4 checked sections: Population, Labour market, Agriculture, Prices and tariffs (149 pages),
+  plus the 2012 Science section for the cold open.
+- **Q84** No phone photos ("i wont do work, get from web if needed"). The real-scan rows use 3-5 pages from Armenian
+  Wikisource instead: scanned books with a page-by-page transcription (the `Էջ:` namespace), so the key is
+  human-checked. These are books, not statistics reports; the slide says so. Frames 20-22 change accordingly
+  ("on a real scan" instead of "on a phone photo").
+- **Q85** Outline approved without a page review; build started the same day.
