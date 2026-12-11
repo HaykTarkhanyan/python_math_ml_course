@@ -258,6 +258,7 @@ def wikitext_to_text(wikitext: str) -> str:
     """Plain text from a Wikisource page: drop the header and footer, tags, templates and table markup."""
     t = re.sub(r"<noinclude>.*?</noinclude>", " ", wikitext, flags=re.S)
     t = re.sub(r"<[^>]+>", " ", t)
+    t = re.sub(r"'{2,}", "", t)  # ''italic'' and '''bold''' markup
     t = re.sub(r"\{\{[^{}|]*\|([^{}]*)\}\}", r"\1", t)  # {{center|text}} -> text
     t = re.sub(r"\{\{[^{}]*\}\}", " ", t)
     lines = []

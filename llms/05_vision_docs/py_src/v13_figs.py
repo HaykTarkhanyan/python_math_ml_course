@@ -105,9 +105,10 @@ def text_panel(ax, lines, size=7.5, color="black", title=None):
 def fig01_coldopen():
     img = L.render(L.ARMSTAT / "2012_science.pdf", 1, 200)
     raw = L.page_text(L.ARMSTAT / "2012_science.pdf", 1)
-    arm_lines = [ln for ln in raw.splitlines() if any(0xA2 <= ord(c) <= 0xFE for c in ln)][:7]
-    fig, (a, b) = plt.subplots(1, 2, figsize=(5.6, 2.1), gridspec_kw={"width_ratios": [1.05, 1]})
-    a.imshow(crop(img, 0.06, 0.06, 0.40, 0.30), cmap="gray")
+    arm_lines = [ln.strip()[:34] for ln in raw.splitlines()
+                 if sum(0xA2 <= ord(c) <= 0xFE for c in ln) > 5][2:9]  # the Armenian column's first lines
+    fig, (a, b) = plt.subplots(1, 2, figsize=(5.6, 2.1), gridspec_kw={"width_ratios": [1, 1.1]})
+    a.imshow(crop(img, 0.09, 0.265, 0.385, 0.40), cmap="gray")
     a.axis("off")
     a.set_title("the page, as printed (Armenian column)", loc="left", fontsize=7.5, color=GREY)
     text_panel(b, arm_lines, size=7.2, color=ARM_RED, title="what its text layer gives")
@@ -267,21 +268,24 @@ def fig08_degradation():
         ax.set_xlabel("simulated scan quality")
     a.set_ylabel("Armenian error rate\n(median of 4 pages)")
     b.set_ylabel("numbers exactly right, %")
-    a.legend(frameon=False, fontsize=6.3, loc="upper left")
+    handles, labels = a.get_legend_handles_labels()
+    fig.legend(handles, labels, frameon=False, fontsize=6.5, ncol=3, loc="lower center", bbox_to_anchor=(0.5, -0.17))
     save(fig, "v13_08_degradation")
 
 
 def fig09_gallery(examples):
-    fig, ax = plt.subplots(figsize=(5.6, 0.32 * len(examples) + 0.3))
+    fig, ax = plt.subplots(figsize=(5.8, 0.30 * len(examples) + 0.35))
     ax.axis("off")
-    ax.text(0.0, 1.0, "route", fontsize=7, color=GREY, transform=ax.transAxes, va="top")
-    ax.text(0.22, 1.0, "the page says", fontsize=7, color=GREY, transform=ax.transAxes, va="top")
-    ax.text(0.58, 1.0, "the transcript says", fontsize=7, color=GREY, transform=ax.transAxes, va="top")
-    for i, (route, key, got) in enumerate(examples):
-        y = 1 - (i + 1) / (len(examples) + 0.5)
-        ax.text(0.0, y, NAMES.get(route, route), fontsize=7, transform=ax.transAxes, va="top", color=COLORS.get(route, "black"))
-        ax.text(0.22, y, key, fontsize=7, transform=ax.transAxes, va="top")
-        ax.text(0.58, y, got, fontsize=7, transform=ax.transAxes, va="top", color=ARM_RED)
+    cols = [(0.0, "route, page"), (0.25, "the page says"), (0.50, "the transcript says"), (0.77, "the kind of error")]
+    for x, head in cols:
+        ax.text(x, 1.0, head, fontsize=6.8, color=GREY, transform=ax.transAxes, va="top")
+    for i, (route, where, key, got, kind) in enumerate(examples):
+        y = 1 - (i + 1) / (len(examples) + 0.6)
+        ax.text(0.0, y, f"{NAMES[route]}, {where}", fontsize=6.8, transform=ax.transAxes, va="top",
+                color=COLORS.get(route, "black"))
+        ax.text(0.25, y, key, fontsize=6.8, transform=ax.transAxes, va="top")
+        ax.text(0.50, y, got, fontsize=6.8, transform=ax.transAxes, va="top", color=ARM_RED)
+        ax.text(0.77, y, kind, fontsize=6.8, transform=ax.transAxes, va="top")
     save(fig, "v13_09_gallery")
 
 
@@ -373,7 +377,7 @@ def fig14_wikikey():
     a.imshow(crop(img, 0.03, 0.235, 0.53, 0.265), cmap="gray")
     a.axis("off")
     a.set_title("the scan says", loc="left", fontsize=7, color=GREY)
-    text_panel(b, [line[max(0, i - 45):i + 40]], size=7.5, title=None)
+    text_panel(b, [line[max(0, i - 46):i + 22] + " ..."], size=7.5, title=None)
     b.set_title("the validated transcription says", loc="left", fontsize=7, color=GREY)
     save(fig, "v13_14_wikikey")
 
@@ -405,41 +409,52 @@ def fig15_edit_distance():
 
 
 def gallery_examples():
-    """Real differences pulled from the saved transcripts, one or two per route (chosen by rule, not by hand)."""
-    out = []
-    for route, pid in [("tesseract_stock", "y2025_pop_p8_clean"), ("tesseract_calfa", "wiki_p304"),
-                       ("qwen", "y2025_pop_p3_mild"), ("gemini", "y2025_pop_p8_heavy"), ("mistral", "wiki_p262"),
-                       ("gpt", "y2025_pop_p3_heavy")]:
-        r = runs(pid).get(route)
-        if not r:
-            continue
-        key_lines = [ln.strip() for ln in PAGES[pid]["key"].splitlines() if len(ln.strip()) > 8]
-        for line in [ln.strip() for ln in r["text"].splitlines() if len(ln.strip()) > 8]:
-            close = difflib.get_close_matches(line, key_lines, n=1, cutoff=0.75)
-            if close and close[0] != line:
-                out.append((route, close[0][:38], line[:38]))
-                break
-    return out
+    """Failures found in the saved transcripts (2026-12-11). Each one is searched for in the transcript and in the
+    key, and must be there: the figure shows real output, nothing typed in."""
+    def show(route, pid, key_snip, got_snip, kind, got_display=None):
+        text = runs(pid)[route]["text"]
+        key = " ".join(PAGES[pid]["key"].split())
+        if " ".join(text.split()).find(got_snip) < 0 or key.find(key_snip) < 0:
+            raise RuntimeError(f"gallery example not found: {route} {pid} {got_snip!r} / {key_snip!r}")
+        return route, pid, key_snip, got_display or got_snip, kind
+
+    loop = runs("y2025_pop_p8_mild")["qwen"]
+    if loop["finish_reason"] != "length":
+        raise RuntimeError("the Qwen loop example is no longer a cut-off transcript")
+    rows = [
+        show("tesseract_stock", "y2025_pop_p8_clean", "1959* 1 763.0", "19595 1 763.0", "a footnote mark read as a digit"),
+        show("tesseract_stock", "y2025_pop_p8_clean", "NUMBER OF PERMANENT", "NUMBER ОЕ PERMANENT",
+             "Latin read as Cyrillic"),
+        show("tesseract_stock", "y2025_pop_p8_heavy", "1998 3 238.2 2 122.9", "1998 32382 21229",
+             "decimal points lost"),
+        show("mistral", "y2012_p1", "Գիտական կազմակերպությունները", "HnWbIbI yuauIbIbIb", "Armenian read as Latin"),
+        show("gemini", "y2025_pop_p3_heavy", "ежегодник Армении-2025", "ежегодник Армении 2023",
+             "a fluent wrong digit"),
+        show("mistral", "y2025_pop_p3_heavy", "ежегодник Армении-2025", "календарь Армении-2025",
+             "a fluent wrong word"),
+    ]
+    rows.append(("qwen", "y2025_pop_p8_mild", "(a table)", loop["text"][-12:] + f" ({loop['completion_tokens']:,} tokens)",
+                 "a runaway loop"))
+    return [(r, PAGE_LABEL.get(p, p), k, g, kind) for r, p, k, g, kind in rows]
+
+
+PAGE_LABEL = {"y2025_pop_p8_clean": "clean", "y2025_pop_p8_heavy": "heavy scan", "y2012_p1": "2012",
+              "y2025_pop_p3_heavy": "heavy scan", "y2025_pop_p8_mild": "mild scan"}
 
 
 def main():
+    """All figures, or only some: v13_figs.py --only 01,03,07"""
     t0 = time.perf_counter()
-    fig01_coldopen()
-    fig02_layers()
-    fig03_charmap()
-    fig04_table_text()
-    fig06_routing()
-    fig07_cost()
-    fig08_degradation()
-    fig09_gallery(gallery_examples())
-    fig10_misspelling()
-    fig11_tables()
-    fig12_injection()
-    fig13_osd()
-    fig14_wikikey()
-    log.info(f"edit distance by hand: {fig15_edit_distance()}")
-    fig05_docling_regions()
-    log.info(f"all figures in {time.perf_counter() - t0:.0f} s")
+    figs = {"01": fig01_coldopen, "02": fig02_layers, "03": fig03_charmap, "04": fig04_table_text,
+            "06": fig06_routing, "07": fig07_cost, "08": fig08_degradation,
+            "09": lambda: fig09_gallery(gallery_examples()), "10": fig10_misspelling, "11": fig11_tables,
+            "12": fig12_injection, "13": fig13_osd, "14": fig14_wikikey,
+            "15": lambda: log.info(f"edit distance by hand: {fig15_edit_distance()}"),
+            "05": fig05_docling_regions}
+    only = sys.argv[sys.argv.index("--only") + 1].split(",") if "--only" in sys.argv else list(figs)
+    for name in only:
+        figs[name]()
+    log.info(f"{len(only)} figures in {time.perf_counter() - t0:.0f} s")
 
 
 if __name__ == "__main__":
