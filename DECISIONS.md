@@ -9,6 +9,42 @@ this file holds the choice and a pointer.
 
 ---
 
+## #134 - Video 13 build: Docling in `ma`, paid calls under $1 in one batch script, Wikisource scans instead of photos
+
+**Date:** 2026-12-11 · **Status:** active. Outline: `llms/05_vision_docs/13_vision_docs_OUTLINE.md` (Q82-Q88).
+
+**Decision.** (1) Docling 2.158.0 goes into the course env `ma`, with requests 2.32.5 -> 2.34.2 and typer 0.29.2 ->
+0.27.3 (Q86); pillow, huggingface-hub, transformers and torch unchanged. (2) All paid calls for video 13 stay under $1
+(Q88: "i dont wanna spend money on slides"): the vision models run once in `py_src/v13_vision_runs.py`, which keeps a
+cost ledger (`results/v13_calls.jsonl`), stops at a cap, and skips work already done; the notebook reads its results
+and makes only a few cheap live calls. Opus runs on 3 pages only. (3) The real-scan rows use 3 validated pages of
+"Armenia Encyclopedia" from Armenian Wikisource (Q84: the instructor will not take phone photos). (4) Tesseract's
+language data lives in a user folder (`~/.cache/tessdata_v13`: hye, rus, eng, Calfa's hye-calfa-n, plus the
+install's configs), not in Program Files.
+
+**Why.** (1) The first `uv add docling` failed with "docling needs pillow<13 and huggingface-hub<2", which looked like
+an unmaintained package; it was uv resolving for every platform and falling back to old Docling versions after the
+newest failed on macOS-Intel + Python 3.14. Docling had 36 releases in 90 days (2.158.0 on 10 Dec); the real conflict
+was requests>=2.34.2. Only `python_libs/clis/08_02_typer.py` uses typer (`typer.run`), and it still runs. (2) The
+notebook convention calls models directly in cells (#116), so every test execution would spend again; one
+calibration call (Gemini, densest page: 1,147 tokens in, 2,175 out, $0.0071) put the bake-off at about $0.47.
+(3) Wikisource pages carry a human-checked key; the scans are real, Armenian-only, and page 304 has a statistics table.
+
+**Measured on the way (slide material).** Tesseract's orientation detector reads upright Armenian-only pages as
+"180 degrees, script Latin" (encyclopedia pages 62 and 304); Docling runs it per text region and turned Armenian
+columns upside down (Armenian error rate 81%), so `v13_local_ocr.py` switches Docling's rotation off (then 10.3%).
+Docling's `replace_broken_text_layer` did not catch the 2012 old-font layer. Wikisource keys write out abbreviations
+(`միջազգ.` -> `միջազգային`), so error rates on those pages are upper bounds.
+
+**Alternatives rejected.** A separate env for Docling, or dropping it (Q86, after the instructor asked whether Docling
+is maintained); MinerU (custom licence), Marker (weights under a separate licence), Surya (needs transformers<5.18).
+A budget of about $4-6 with Opus on every page (Q88). Synthetic photos, or no real scans at all.
+
+**What would change this.** Docling needing a newer pillow or hub than `ma` pins in a later release; the batch runs
+costing more than the cap (then fewer pages, not a higher cap, unless the instructor says otherwise).
+
+---
+
 ## #133 - Video 13 (vision and documents): a short deck and a notebook on real Armenian statistics reports; theory folders renamed once to 09-20
 
 **Date:** 2026-12-11 · **Status:** active (planned, not built). Plan: `llms/VISION_DOCS_PLAN.md`; review:

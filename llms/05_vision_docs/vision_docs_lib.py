@@ -125,6 +125,112 @@ def simulate_scan(pdf: Path, page_no: int, level: str, seed: int = SEED) -> np.n
     return cv2.imdecode(buf, cv2.IMREAD_GRAYSCALE)
 
 
+# ---------------------------------------------------------------- tables: the spreadsheet key, scoring, sum checks
+XLSX = ARMSTAT / "xlsx"  # extracted from 2025_tables_xlsx.7z on first use (not committed)
+TOTAL_LABEL = re.compile(r"(?i)ընդամենը|ամբողջ|total|всего")
+TABLE_SCHEMA = {  # strict structured output: fixed keys, so a table of any width fits
+    "type": "object", "additionalProperties": False, "required": ["title", "unit", "column_headers", "rows"],
+    "properties": {
+        "title": {"type": "string"}, "unit": {"type": "string"},
+        "column_headers": {"type": "array", "items": {"type": "string"}},
+        "rows": {"type": "array", "items": {
+            "type": "object", "additionalProperties": False, "required": ["label", "values"],
+            "properties": {"label": {"type": "string"},
+                           "values": {"type": "array", "items": {"type": ["number", "null"]}}}}}}}
+
+
+def xlsx_file(section_xlsx: str) -> Path:
+    if not XLSX.exists():
+        import subprocess
+        XLSX.mkdir(parents=True)
+        subprocess.run([r"C:\Windows\System32\tar.exe", "-xf", str(ARMSTAT / "2025_tables_xlsx.7z"), "-C", str(XLSX)],
+                       check=True)
+    hits = list(XLSX.rglob(section_xlsx))
+    if len(hits) != 1:
+        raise FileNotFoundError(f"{section_xlsx} not found once in {XLSX}")
+    return hits[0]
+
+
+def table_key(section_xlsx: str, sheet: str) -> list[dict]:
+    """The rows of one spreadsheet table: the Armenian row label and its numbers (year headers left out)."""
+    import openpyxl
+    ws = openpyxl.load_workbook(xlsx_file(section_xlsx), data_only=True)[sheet]
+    found = []
+    for r in ws.iter_rows(values_only=True):
+        # Some cells hold numbers as text: Tab.2.5 cell E34 is the string '1\xa0873.9'. Read those as numbers too.
+        r = [float(re.sub(r"[  ]", "", c).replace(",", ".")) if isinstance(c, str)
+             and re.fullmatch(r"-?\d{1,3}(?:[  ]\d{3})*(?:[.,]\d+)?", c.strip()) else c for c in r]
+        nums = {j: c for j, c in enumerate(r) if isinstance(c, (int, float)) and not isinstance(c, bool)}
+        label = next((c for c in r if isinstance(c, str) and re.search(SCRIPTS["armenian"], c)), None)
+        if label and nums and not all(isinstance(n, int) and 1990 <= n <= 2030 for n in nums.values()):
+            found.append((" ".join(label.split()), nums))
+    # Keep column positions: an empty cell stays an empty slot, so later numbers do not shift left.
+    columns = sorted({j for _, nums in found for j in nums})
+    return [{"label": label, "values": [nums.get(j) for j in columns]} for label, nums in found]
+
+
+def same_number(key_value: float, out_value) -> bool:
+    """Equal at the precision the transcript wrote (the sheet may store more decimals than the page prints)."""
+    if out_value is None:
+        return False
+    s = repr(float(out_value))
+    decimals = 0 if s.endswith(".0") else len(s.split(".")[1])
+    return round(float(key_value), decimals) == float(out_value)
+
+
+def align_rows(out_rows: list[dict], key_rows: list[dict]) -> list:
+    """For each key row, the output row that transcribes it, or None. Walks both tables top to bottom and picks the
+    closest label among the next few output rows, because labels repeat ("under 1" in every block)."""
+    from rapidfuzz import fuzz
+    aligned, p = [], 0
+    for k in key_rows:
+        window = list(range(p, min(p + 4, len(out_rows))))
+        if not window:
+            aligned.append(None)
+            continue
+        best = max(window, key=lambda i: fuzz.partial_ratio(k["label"], out_rows[i].get("label", "")))
+        if fuzz.partial_ratio(k["label"], out_rows[best].get("label", "")) < 50:
+            best = p
+        aligned.append(out_rows[best])
+        p = best + 1
+    return aligned
+
+
+def score_table(out_rows: list[dict], key_rows: list[dict]) -> dict:
+    """Cells exactly right, comparing each key row with its aligned output row position by position."""
+    right = total = 0
+    wrong_rows = []
+    for i, (k, o) in enumerate(zip(key_rows, align_rows(out_rows, key_rows))):
+        total += len(k["values"])
+        ok = sum(same_number(kv, ov) for kv, ov in zip(k["values"], (o or {}).get("values") or []))
+        right += ok
+        if ok < len(k["values"]):
+            wrong_rows.append(i)
+    return {"cells_right": right, "cells_total": total, "rows_with_errors": wrong_rows}
+
+
+def sum_check(rows: list, rules: list, tol_per_part: float = 0.051) -> dict:
+    """Declared rules (total row index, part row indices[, columns]): does each total equal the sum of its parts,
+    column by column, within rounding? `rows` are aligned to the key, so the same indices work for every transcript.
+    The optional column list limits a rule to the columns that add up (not a percentage column)."""
+    failing = []
+    for rule in rules:
+        total_i, parts = rule[0], rule[1]
+        columns = rule[2] if len(rule) > 2 else None
+        total = rows[total_i]
+        for j, tv in enumerate((total or {}).get("values") or []):
+            if columns is not None and j not in columns:
+                continue
+            # a blank part (printed as a dash, e.g. "not stated" by urban and rural) counts as zero
+            col = [(rows[i]["values"][j] or 0) if rows[i] and len(rows[i].get("values") or []) > j else 0
+                   for i in parts]
+            if tv is None:
+                failing.append([total_i, j, "missing"])
+            elif abs(sum(col) - tv) > tol_per_part * len(parts):
+                failing.append([total_i, j, round(sum(col) - tv, 3)])
+    return {"rules": len(rules), "failing": failing, "fires": bool(failing)}
+
+
 # ---------------------------------------------------------------- Wikisource keys
 def wikitext_to_text(wikitext: str) -> str:
     """Plain text from a Wikisource page: drop the header and footer, tags, templates and table markup."""
