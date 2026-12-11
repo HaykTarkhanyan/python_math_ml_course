@@ -136,9 +136,25 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--routes", required=True, help="comma list of: text, image, docling")
     ap.add_argument("--cap", type=float, default=0.90)
+    ap.add_argument("--rescore", action="store_true", help="recompute every score from the saved outputs; no calls")
     args = ap.parse_args()
     routes = args.routes.split(",")
     results = json.loads(OUT.read_text(encoding="utf-8")) if OUT.exists() else {"instruction": INSTRUCTION, "tables": {}}
+    if args.rescore:
+        for sheet, entry in results["tables"].items():
+            spec = next(t for t in TABLES if t[3] == sheet)
+            entry["key"] = L.table_key(spec[2], sheet)
+            entry["rules"] = spec[5]
+            entry["key_sum_check"] = L.sum_check(entry["key"], spec[5]) if spec[5] else None
+            for route, run in entry["routes"].items():
+                out_rows = run["table"].get("rows") or []
+                run.update(L.score_table(out_rows, entry["key"]))
+                if spec[5]:
+                    run["sum_check"] = L.sum_check(L.align_rows(out_rows, entry["key"]), spec[5])
+                log.info(f"{sheet} {route}: cells {run['cells_right']}/{run['cells_total']}, numbers anywhere "
+                         f"{run['numbers_found']}/{run['numbers_total']}, check {run.get('sum_check', {}).get('fires')}")
+        OUT.write_text(json.dumps(results, ensure_ascii=False, indent=1), encoding="utf-8")
+        return
     client = converter = None
     if {"text", "image"} & set(routes):
         from openai import OpenAI

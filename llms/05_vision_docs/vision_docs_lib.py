@@ -74,14 +74,23 @@ def numbers(text: str) -> Counter:
     return Counter(n.replace(",", ".") for n in found)
 
 
+def dehyphenate(text: str) -> str:
+    """Join words split across lines ("կազմակերպութ-\\nյուններ"), in the key and in a transcript alike."""
+    return re.sub(r"(\w)[-֊­]\s*\n\s*(\w)", r"\1\2", text)
+
+
 def score(output: str, key: str) -> dict:
-    """Character error rate per script (on that script's words, in order) and numbers exactly right."""
+    """Per script: character error rate on that script's words in order (reading order counts), and word overlap F1
+    (order-free: what a search index would see). Plus numbers exactly right."""
     result = {}
+    output, key = dehyphenate(output), dehyphenate(key)
     for script in SCRIPTS:
-        ref = " ".join(script_words(key, script))
-        hyp = " ".join(script_words(output, script))
+        ref_words, hyp_words = script_words(key, script), script_words(output, script)
+        ref, hyp = " ".join(ref_words), " ".join(hyp_words)
         if len(ref) >= 50:  # too few letters of this script on the page to score it
             result[f"cer_{script}"] = round(Levenshtein.distance(ref, hyp) / len(ref), 4)
+            common = sum((Counter(ref_words) & Counter(hyp_words)).values())
+            result[f"word_f1_{script}"] = round(2 * common / (len(ref_words) + len(hyp_words)), 4) if hyp_words else 0.0
     key_numbers, out_numbers = numbers(key), numbers(output)
     right = sum((key_numbers & out_numbers).values())
     result["numbers_total"] = sum(key_numbers.values())
@@ -182,15 +191,20 @@ def align_rows(out_rows: list[dict], key_rows: list[dict]) -> list:
     """For each key row, the output row that transcribes it, or None. Walks both tables top to bottom and picks the
     closest label among the next few output rows, because labels repeat ("under 1" in every block)."""
     from rapidfuzz import fuzz
+
+    def norm(s):  # the spreadsheet has stray spaces inside words ("գործունեութ յամբ")
+        return re.sub(r"\s+", "", s or "").lower()
+
     aligned, p = [], 0
     for k in key_rows:
         window = list(range(p, min(p + 4, len(out_rows))))
         if not window:
             aligned.append(None)
             continue
-        best = max(window, key=lambda i: fuzz.partial_ratio(k["label"], out_rows[i].get("label", "")))
-        if fuzz.partial_ratio(k["label"], out_rows[best].get("label", "")) < 50:
-            best = p
+        scores = {i: fuzz.partial_ratio(norm(k["label"]), norm(out_rows[i].get("label"))) for i in window}
+        top = max(scores.values())
+        # near-ties go to the earliest row: "զբաղվածներ" and "չզբաղվածներ" differ by one letter
+        best = min(i for i in window if scores[i] >= top - 3) if top >= 50 else p
         aligned.append(out_rows[best])
         p = best + 1
     return aligned
@@ -201,12 +215,20 @@ def score_table(out_rows: list[dict], key_rows: list[dict]) -> dict:
     right = total = 0
     wrong_rows = []
     for i, (k, o) in enumerate(zip(key_rows, align_rows(out_rows, key_rows))):
-        total += len(k["values"])
-        ok = sum(same_number(kv, ov) for kv, ov in zip(k["values"], (o or {}).get("values") or []))
+        filled = [j for j, kv in enumerate(k["values"]) if kv is not None]  # a blank (a dash) is not a cell to read
+        total += len(filled)
+        out_vals = (o or {}).get("values") or []
+        ok = sum(same_number(k["values"][j], out_vals[j]) for j in filled if j < len(out_vals))
         right += ok
-        if ok < len(k["values"]):
+        if ok < len(filled):
             wrong_rows.append(i)
-    return {"cells_right": right, "cells_total": total, "rows_with_errors": wrong_rows}
+    # The same numbers ignoring the shape: a model that lays the table out differently (two year blocks side by
+    # side) can have every number right and few in the key's place.
+    key_vals = Counter(round(float(v), 2) for r in key_rows for v in r["values"] if v is not None)
+    out_vals = Counter(round(float(v), 2) for r in out_rows for v in (r.get("values") or []) if v is not None)
+    found = sum((key_vals & out_vals).values())
+    return {"cells_right": right, "cells_total": total, "rows_with_errors": wrong_rows,
+            "numbers_found": found, "numbers_total": sum(key_vals.values())}
 
 
 def sum_check(rows: list, rules: list, tol_per_part: float = 0.051) -> dict:

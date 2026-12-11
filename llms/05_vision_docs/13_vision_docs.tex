@@ -1,0 +1,745 @@
+\documentclass[aspectratio=169]{beamer}
+\input{../../ml/preamble}
+
+\title{Vision and documents}
+\subtitle{From a PDF or a scan to text, a table and checked JSON}
+\author{}
+\date{}
+
+\newcommand{\keybox}[1]{%
+  \begin{tcolorbox}[colback=armblue!8, colframe=armblue, boxrule=0.6pt, arc=2pt]
+  #1
+  \end{tcolorbox}}
+\newcommand{\trapbox}[1]{%
+  \begin{tcolorbox}[colback=armred!8, colframe=armred, boxrule=0.6pt, arc=2pt]
+  #1
+  \end{tcolorbox}}
+\newcommand{\takebox}[1]{%
+  \begin{tcolorbox}[colback=paramgreen!8, colframe=paramgreen, boxrule=0.6pt, arc=2pt]
+  #1
+  \end{tcolorbox}}
+\newcommand{\watchbox}[1]{%
+  \begin{tcolorbox}[colback=armorange!12, colframe=armorange, boxrule=0.6pt, arc=2pt]
+  #1
+  \end{tcolorbox}}
+\newcommand{\sectiontransition}[2]{%
+  \begin{frame}[plain]
+    \vfill
+    \begin{center}
+      {\Huge\bfseries\color{popblue} #1}\\[1.1em]
+      {\large #2}
+    \end{center}
+    \vfill
+  \end{frame}}
+\newcommand{\TBD}[1]{{\color{red}\textbf{TBD:#1}}}
+
+\begin{document}
+
+\begin{frame}[plain]
+  \titlepage
+\end{frame}
+
+% ============================================================ COLD OPEN
+\begin{frame}{The 2012 yearbook, copied out}
+  \small
+  The Statistical Yearbook of Armenia, 2012, Science section: a normal PDF from armstat.am. Select the text,
+  copy it, or let a program read it:
+
+  \vspace{0.3em}
+  \begin{center}
+    \includegraphics[width=0.92\linewidth]{fig/v13_01_coldopen.pdf}
+  \end{center}
+
+  \vspace{0.1em}
+  \trapbox{\small The page looks right on screen. Search, an embedding model or an LLM would get the red text,
+  and nothing would warn you.}
+\end{frame}
+
+\begin{frame}{Four ways to get the Armenian back}
+  \small
+  \keybox{\small \textbf{Predict.} Which would you try first, and what does each cost per page?}
+
+  \vspace{0.2em}
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{lcc}
+    \toprule
+    \textbf{Route} (3 pages of 2012) & \textbf{Armenian error rate} & \textbf{Dollars per page} \\
+    \midrule
+    the raw text layer & 100\% & 0 \\
+    \midrule
+    a character map (old font to Unicode) & 0\% & 0 \\
+    \midrule
+    Tesseract, the open OCR engine & 15\% & 0 (runs locally) \\
+    \midrule
+    Gemini 3 Flash reading the page image & 15\% & \$0.003 \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+
+  \vspace{0.2em}
+  \takebox{\small The free fix wins: \textbf{check the text layer before you pay for OCR}. Measured in the notebook;
+  the key is the decoded text layer, so the map is exact by construction.}
+\end{frame}
+
+\begin{frame}{Outline}
+  \tableofcontents
+\end{frame}
+
+% ============================================================ SECTION 1
+\section{Four routes to text, cheapest first}
+\sectiontransition{A PDF is not text}{It is instructions for drawing a page.}
+
+\begin{frame}{What a PDF stores}
+  \small
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item \textbf{Born-digital} (exported from Word or LaTeX): every glyph as a \textbf{code}, a \textbf{font} and
+      a \textbf{position}. The code is what copy-paste and \texttt{pymupdf} read. Free and instant.
+    \item \textbf{Scanned}: one picture per page. No codes at all, only pixels.
+    \item The \textbf{font} turns a code into a shape. Before Unicode was common, Armenian fonts (ArmSCII-8,
+      TimesArmenian and similar) drew Armenian shapes on the codes of Latin-1 accented letters.
+  \end{itemize}
+
+  \vspace{0.2em}
+  \keybox{\small So the shape on screen can be right while the code underneath is wrong. The 2012 page draws
+  the Armenian capital Ho from code \texttt{0xD0}, which Unicode calls \texttt{Ð}; in Unicode the letter is
+  \texttt{U+0540}.}
+\end{frame}
+
+\begin{frame}{Is this text layer any good? One number per page}
+  \small
+  The share of a page's letters that are Armenian (Unicode block \texttt{U+0531}-\texttt{U+058F}):
+
+  \vspace{0.2em}
+  \begin{center}
+    \includegraphics[width=0.78\linewidth]{fig/v13_02_layer_check.pdf}
+  \end{center}
+
+  \vspace{-0.1em}
+  \footnotesize
+  All 10 pages of 2012 score 0. The 149 pages of 2025 score 0.31 to 0.42 (median 0.35). The 2025 pages sit near a third, not near 1: the yearbook prints Armenian, Russian and
+  English side by side.
+
+  \watchbox{\footnotesize On these pages an ``Armenian'' score is two thirds Russian and English unless each script
+  is scored on its own. Section 3 does that.}
+\end{frame}
+
+\begin{frame}{The character map, by hand}
+  \small
+  ArmSCII-8 from byte \texttt{0xB2} on: capital and small letters alternate. \texttt{0xB2} = capital Ayb,
+  \texttt{0xB3} = small ayb, \texttt{0xB4} = capital Ben, \ldots{} So letter $i$ of the alphabet sits at
+  \texttt{0xB2} $+ 2i$ (capital) and \texttt{0xB3} $+ 2i$ (small).
+
+  \vspace{0.3em}
+  \begin{center}
+    \includegraphics[width=0.80\linewidth]{fig/v13_03_charmap.pdf}
+  \end{center}
+
+  \vspace{0.1em}
+  \footnotesize
+  The decoded 2012 Science section: 0 Armenian letters before, 4,861 after. One glyph needed an extra entry: this font maps the byte
+  for ``ben'' to the Greek letter mu, not to the Latin-1 micro sign.
+
+  \takebox{\footnotesize Exact, free, instant. It also gives a \textbf{free answer key} for the real 2012 pages.}
+\end{frame}
+
+\begin{frame}{Even a broken-layer detector misses it}
+  \small
+  Docling, a popular open document parser (IBM, MIT licence), has an option made for this case:
+  \texttt{replace\_broken\_text\_layer}: detect a broken text layer and OCR the page instead.
+
+  \vspace{0.3em}
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item On the 2012 page it returns the same \texttt{Ð³Û³ëï³ÝÇ}: \textbf{0 Armenian letters}
+      (measured, Docling 2.158.0).
+    \item The old-font characters are valid Latin-1 letters, so to a generic check they look like text.
+    \item The one-number check of the previous frames catches it at once.
+  \end{itemize}
+
+  \vspace{0.2em}
+  \takebox{\small Know your documents' failure. A generic ``is this broken?'' does not know Armenian.}
+\end{frame}
+
+\begin{frame}{A good text layer is still not a table}
+  \small
+  The 2025 pages have a correct Unicode layer. Read in order, a table still comes out as a list:
+
+  \vspace{0.2em}
+  \begin{center}
+    \includegraphics[width=0.94\linewidth]{fig/v13_04_table_text.pdf}
+  \end{center}
+
+  \vspace{-0.1em}
+  \footnotesize
+  One cell per line, the three languages interleaved, words split by hyphens at line ends. All the numbers are
+  there, but not which row and column each belongs to.
+\end{frame}
+
+\sectiontransition{When there is no text layer}{or it lies: read the picture.}
+
+\begin{frame}{Route 2: classic OCR}
+  \small
+  \textbf{Tesseract} (open source, since 1985 at HP, then Google): find the text lines, then read each line with
+  an \textbf{LSTM}, the sequence model of the RNN chapter, left to right.
+
+  \vspace{0.3em}
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item One model per language: \texttt{hye} (Armenian), \texttt{rus}, \texttt{eng}. A trilingual page needs
+      \texttt{-l hye+rus+eng}.
+    \item \textbf{Calfa}'s open Armenian model (2026), trained on 20th-century print: their own test, error rate
+      from 12-49\% down to 4-13\% on four kinds of lines. Licence CC BY-NC 4.0.
+    \item Runs on a laptop: about 10 seconds a page here, no API, no data leaves the machine.
+  \end{itemize}
+
+  \vspace{0.2em}
+  \footnotesize Sources: calfa.fr/blog/57; huggingface.co/calfa-ai/hye-tesseract.
+\end{frame}
+
+\begin{frame}{Tesseract reads upright Armenian as upside-down Latin}
+  \small
+  Tesseract can also guess a page's orientation and script (\texttt{--psm 0}). It has no Armenian model for that:
+
+  \vspace{0.3em}
+  \begin{center}
+    \includegraphics[width=0.84\linewidth]{fig/v13_13_osd.pdf}
+  \end{center}
+
+  \vspace{0.1em}
+  \footnotesize
+  Same answer on both Armenian-only pages we tried; on the trilingual pages the Russian and English columns carry it
+  to 0 degrees. Docling asks this detector about every text region and rotates by its answer: it turned our Armenian
+  columns upside down, an Armenian error rate of 81\% on the first 2012 page; 10\% once we switched the rotation off.
+
+  \trapbox{\footnotesize Every component in a pipeline has its own idea of what text looks like. Test each one on
+  your language.}
+\end{frame}
+
+\begin{frame}{Route 3: layout parsers}
+  \begin{columns}[T]
+    \column{0.36\textwidth}
+    \begin{center}
+      \includegraphics[width=\linewidth]{fig/v13_05_docling_regions.pdf}
+    \end{center}
+    \column{0.62\textwidth}
+    \small
+    \begin{itemize}\setlength{\itemsep}{3pt}
+      \item \textbf{Docling}, Marker, MinerU: first \textbf{detect regions} (title, text, table, picture), then
+        read each one and rebuild tables and reading order.
+      \item Region detection is the CNN chapter's \textbf{object detection}, on a page instead of a photo.
+      \item Left: Docling on a 2025 agriculture page (measured): it finds the table and the text blocks.
+      \item Its own OCR engines list no Armenian, so on scans it runs with Tesseract inside.
+      \item Published comparisons of these parsers are run by their vendors and disagree: test on your pages.
+    \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Route 4: a vision model reads the page}
+  \small
+  Send the page as an image to a model that takes images; ask for the text, or for a table as JSON.
+
+  \vspace{0.3em}
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item \textbf{General models} through OpenRouter: Gemini 3 Flash, GPT-6.1 Terra, Claude Opus 5.5, Qwen4 35B
+      (open weights).
+    \item \textbf{OCR engines as a service}: \texttt{mistral-ocr}, \$2 per 1,000 pages on OpenRouter.
+    \item \textbf{Small OCR-only models} you can host (olmOCR, dots.ocr, PaddleOCR-VL, GLM-OCR, \ldots): the
+      leaders change every few months; the benchmark to look at is OmniDocBench.
+  \end{itemize}
+
+  \vspace{0.2em}
+  \watchbox{\small Strong on layout, and it can write what is not on the page. Section 3 measures both.}
+\end{frame}
+
+\begin{frame}{Cloud document services}
+  \small
+  The big clouds sell OCR and table extraction as a service. What their documentation says about Armenian
+  (checked 2026-12-11, not measured here):
+
+  \vspace{0.3em}
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{lp{0.55\textwidth}}
+    \toprule
+    \textbf{Service} & \textbf{Armenian, per its documentation} \\
+    \midrule
+    Google Cloud Vision (document text detection) & listed (\texttt{hy}, script Armn) \\
+    \midrule
+    Azure AI Vision, Read & listed (\texttt{hy}); Document Intelligence's own list not confirmed \\
+    \midrule
+    AWS Textract & not listed: English, Spanish, Italian, Portuguese, French, German \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+
+  \vspace{0.2em}
+  \takebox{\small Video 15 (cloud AI platforms) uses one of them; there, also check the \textbf{data region}:
+  where the pages are processed and stored.}
+\end{frame}
+
+\begin{frame}{Choose the route before you pay}
+  \small
+  \begin{center}
+    \includegraphics[width=0.96\linewidth]{fig/v13_06_routing.pdf}
+  \end{center}
+
+  \vspace{0.1em}
+  \footnotesize
+  Here the first box already answers: armstat publishes the yearbook tables as spreadsheets. Every spreadsheet
+  number with four or more digits (3,534 of 3,534, four sections) appears in the PDF. Video 10 said the same about
+  tables in RAG: a table is a database question.
+
+  \takebox{\footnotesize Structured source, then the text layer, then OCR or a vision model. Validate whichever you
+  used.}
+\end{frame}
+
+% ============================================================ SECTION 2
+\section{When a vision model is needed}
+\sectiontransition{A picture in, tokens out}{A model that reads text has to turn a page into tokens first.}
+
+\begin{frame}{Patches become tokens}
+  \small
+  Cut the image into fixed squares (patches). Flatten each square into a vector and push it through \textbf{one
+  linear layer}: the image is now a \textbf{sequence of tokens}, like a sentence. The transformer that reads it is
+  the one video 18 opens.
+
+  \vspace{0.2em}
+  \begin{center}
+    \includegraphics[width=0.60\linewidth]{../../ml/ch12_vlm/fig/patchify_real.pdf}
+  \end{center}
+
+  \vspace{-0.2em}
+  \footnotesize A market in Yerevan, cut into patches (from the vision-language deck, L33).
+\end{frame}
+
+\begin{frame}{The arithmetic}
+  \small
+  An image of $H \times W$ pixels cut into $p \times p$ patches gives $\frac{H}{p} \cdot \frac{W}{p}$ tokens.
+
+  \vspace{0.3em}
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item A page at 200 dpi is $1654 \times 2339$ pixels. With $p = 14$: $118 \cdot 167 = 19{,}706$ tokens.
+      Too many: providers \textbf{shrink} the page or cut it into \textbf{tiles}, each their own way.
+    \item So the same page is billed very differently. Measured, one clean 2025 page:
+  \end{itemize}
+
+  \vspace{0.1em}
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{lcccc}
+    \toprule
+     & \textbf{Gemini 3 Flash} & \textbf{Qwen4 35B} & \textbf{GPT-6.1 Terra} & \textbf{Opus 5.5} \\
+    \midrule
+    tokens in, page at 200 dpi & 1,147 & 3,878 & 4,681 & 4,855 \\
+    \midrule
+    tokens in, same page at 110 dpi & 1,147 & 1,202 & 1,490 & - \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+
+  \vspace{0.1em}
+  \watchbox{\footnotesize Gemini shrinks every page to one fixed size; Qwen and GPT bill by resolution. Billed tokens
+  are not comparable between providers: compare dollars per page.}
+\end{frame}
+
+\begin{frame}{What a page costs}
+  \small
+  Dollars per 1,000 pages and seconds per page, our 18 pages (OpenRouter prices of 2026-12-11):
+
+  \vspace{0.2em}
+  \begin{center}
+    \includegraphics[width=0.94\linewidth]{fig/v13_07_cost.pdf}
+  \end{center}
+
+  \vspace{-0.1em}
+  \footnotesize
+  Gemini 3 Flash: \$5.78 per 1,000 pages at 10 s a page; \texttt{mistral-ocr} \$2.12 at 3 s; Opus \$66. Tesseract is free and local, at 10 s a page on a laptop. OpenRouter's own OCR test (2026) ran from \$0.04 to \$16.42 per 1,000 pages.
+\end{frame}
+
+\begin{frame}[fragile]{Sending a page}
+\begin{verbatim}
+response = client.chat.completions.create(
+    model="google/gemini-3-flash-preview",
+    messages=[{"role": "user", "content": [
+        {"type": "text", "text": "Transcribe every word and number exactly as printed..."},
+        {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + b64}}]}],
+    temperature=0, max_tokens=12000,
+    extra_body={"reasoning": {"effort": "none"}})   # thinking would eat max_tokens
+if response.choices[0].finish_reason != "stop":
+    raise RuntimeError("the transcript is incomplete")
+\end{verbatim}
+  \vspace{-0.4em}
+  \trapbox{\footnotesize \textbf{Check \texttt{finish\_reason}.} Qwen4 looped on 2 of our 18 pages (one letter, or empty table
+  rows, until 12,000 tokens): a transcript cut off at
+  \texttt{max\_tokens} still arrives as a normal, successful reply. A PDF goes in as a \texttt{file} part instead;
+  OpenRouter then parses it with \texttt{cloudflare-ai} (free), \texttt{mistral-ocr} (\$2 per 1,000 pages) or the
+  model itself.}
+\end{frame}
+
+% ============================================================ SECTION 3
+\section{Scoring OCR, and how each route fails}
+\sectiontransition{Every route makes mistakes}{Which ones matters more than how many.}
+
+\begin{frame}{Edit distance, by hand}
+  \begin{columns}[T]
+    \column{0.40\textwidth}
+    \begin{center}
+      \includegraphics[width=\linewidth]{fig/v13_15_edit_distance.pdf}
+    \end{center}
+    \column{0.58\textwidth}
+    \small
+    The fewest single-letter edits (insert, delete, substitute) that turn one string into the other.
+
+    \vspace{0.2em}
+    Cell $(i, j)$ = the distance between the first $i$ letters of the transcript (rows) and the first $j$ of the key
+    (columns):
+    \[
+      d_{i,j} = \min\big(d_{i-1,j} + 1,\; d_{i,j-1} + 1,\; d_{i-1,j-1} + [a_i \ne b_j]\big)
+    \]
+    Here the last letter differs: one substitution, distance 1.
+
+    \vspace{0.3em}
+    \keybox{\footnotesize \textbf{Character error rate} = edit distance / length of the key. Word error rate: the
+    same on words. Video 14 scores speech with it.}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{What exactly to score}
+  \small
+  \begin{itemize}\setlength{\itemsep}{4pt}
+    \item \textbf{Each script separately.} Keep only the Armenian words, in order, in the key and in the transcript;
+      then the Russian; then the English. On a trilingual page each column is one script, so this also undoes most
+      reading-order differences.
+    \item \textbf{Numbers exactly right, $k$ of $N$.} In an error rate one wrong digit is one character among
+      thousands. For a statistics user it is the error that matters. We also count \textbf{invented} numbers: in
+      the transcript, not on the page.
+    \item \textbf{Know your key.} The 2025 key is the text layer (its numbers match armstat's spreadsheets). The
+      2012 key is the decoded layer. The real scans' key is a volunteer transcription: next frame.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{The 18 pages}
+  \small
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item \textbf{2012}, 3 pages: the old-font text layer.
+    \item \textbf{2025}, 4 pages (one prose page, three tables) $\times$ 3: a clean render and two
+      \textbf{simulated scans}: mild (150 dpi, a slight tilt, blur, noise) and heavy (110 dpi, more of each, strong
+      JPEG).
+    \item \textbf{Real scans}, 3 pages of the encyclopedia ``Armenia'' from Armenian Wikisource, transcribed and
+      checked by two volunteers.
+  \end{itemize}
+
+  \vspace{0.2em}
+  \begin{center}
+    \includegraphics[width=0.80\linewidth]{fig/v13_14_wikikey.pdf}
+  \end{center}
+
+  \vspace{-0.2em}
+  \watchbox{\footnotesize The answer key is data too: the volunteers wrote out abbreviations. Error rates on the
+  real scans are an upper bound; their numbers are exact.}
+\end{frame}
+
+\begin{frame}{Predict: on a real scan, which route makes fewer errors?}
+  \vfill
+  \begin{center}
+    {\large Tesseract (free, local) or a vision model (paid, hosted)?}
+
+    \vspace{0.8em}
+    {\large And which one invents numbers?}
+  \end{center}
+  \vfill
+\end{frame}
+
+\begin{frame}{The bake-off: 8 routes, 18 pages}
+  \small
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{lccccccc}
+    \toprule
+    \textbf{Route} & \multicolumn{2}{c}{\textbf{Armenian}} & \textbf{Russian} & \textbf{Numbers} & \textbf{Invented} & \textbf{\$ per} & \textbf{Seconds} \\
+     & error rate & words F1 & error rate & exactly right & numbers & \textbf{1,000 pages} & per page \\
+    \midrule
+    Tesseract (stock) & 18\% & 0.87 & 29\% & 55.7\% & 626 & 0 (local) & 10 \\
+    \midrule
+    Tesseract (Calfa) & 17\% & 0.89 & 32\% & 57.6\% & 620 & 0 (local) & 12 \\
+    \midrule
+    Docling + Tesseract & 20\% & 0.83 & 34\% & 55.4\% & 759 & 0 (local) & 56 \\
+    \midrule
+    mistral-ocr & 24\% & 0.69 & 32\% & 93.8\% & 106 & 2.12 & 3 \\
+    \midrule
+    Qwen4 35B & 29\% & 0.73 & 9\% & 86.6\% & 46 & 1.32 & 12 \\
+    \midrule
+    Gemini 3 Flash & 9\% & 0.97 & 9\% & 97.2\% & 6 & 5.78 & 10 \\
+    \midrule
+    GPT-6.1 Terra (14 pages) & 10\% & 0.95 & 9\% & 96.6\% & 18 & 11.65 & 17 \\
+    \midrule
+    Claude Opus 5.5 (3 pages) & 7\% & 0.94 & 30\% & 100.0\% & 1 & 65.85 & 18 \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+
+  \vspace{0.1em}
+  \footnotesize Median over the pages each route read; Opus read 3 pages only (budget). Error rates from 0 (perfect)
+  up; numbers: share of the key's numbers found exactly.
+\end{frame}
+
+\begin{frame}{How each route degrades}
+  \small
+  The 4 pages of 2025 at three qualities (simulated scans):
+
+  \vspace{0.2em}
+  \begin{center}
+    \includegraphics[width=0.96\linewidth]{fig/v13_08_degradation.pdf}
+  \end{center}
+
+  \vspace{-0.1em}
+  \footnotesize Tesseract collapses on the heavy scans: numbers right 83\% $\to$ 16\%, Armenian error rate 16\% $\to$ 66\%. Gemini 3 Flash barely moves: 97\% $\to$ 96\% of numbers. Qwen4's dip at ``mild'' is its two runaway loops.
+\end{frame}
+
+\sectiontransition{Same score, different mistakes}{The scores say how often. The mistakes say what kind.}
+
+\begin{frame}{How each one fails}
+  \small
+  \begin{center}
+    \includegraphics[width=0.96\linewidth]{fig/v13_09_gallery.pdf}
+  \end{center}
+
+  \vspace{-0.1em}
+  \footnotesize
+  \TBD{gallery sentence}
+\end{frame}
+
+\begin{frame}{The planted misspelling}
+  \small
+  On the 2025 prose page we swapped two letters of one Armenian word (``regarding''), on purpose. The prompt said:
+  keep the original spelling, even where it looks wrong.
+
+  \vspace{0.2em}
+  \begin{center}
+    \includegraphics[width=0.66\linewidth]{fig/v13_10_misspelling.pdf}
+  \end{center}
+
+  \vspace{-0.1em}
+  \footnotesize \TBD{misspelling sentence} OpenRouter's own test: 16 of 45 transcripts ``corrected'' a deliberate
+  misspelling despite the same instruction.
+\end{frame}
+
+\begin{frame}{What others found}
+  \small
+  \textbf{20th-century Western Armenian newspaper ads}, unaltered pages (Vidal-Gorène et al., arXiv 2608.05911,
+  Table 4), character error rate:
+
+  \vspace{0.2em}
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{lc}
+    \toprule
+    Calfa OCR & 4.0\% \\
+    \midrule
+    CRAFT text detection + Tesseract with Calfa's model & 5.0\% \\
+    \midrule
+    Gemini 3 Flash & 6.3\% \\
+    \midrule
+    Tesseract, default model & 22.1\% \\
+    \midrule
+    Qwen3-VL 32B / Qwen2.5-VL 72B & 33.0\% / 37.3\% \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+
+  \vspace{0.1em}
+  \footnotesize
+  The open Qwen models drifted into fluent but wrong Armenian; for Gemini the authors report no hallucination. Older
+  print than ours: the ranking, not the numbers, is what carries over.
+
+  \takebox{\footnotesize A specialised OCR model can beat a general vision model on its own kind of page.}
+\end{frame}
+
+% ============================================================ SECTION 4
+\section{From a table to checked JSON}
+\sectiontransition{The numbers are the point}{Not the text: the numbers, in their rows and columns.}
+
+\begin{frame}[fragile]{A schema the model cannot break}
+  \small
+  \textbf{Strict structured output}: the model can only answer in this shape (video 04). Fixed keys, so a table of
+  any width fits:
+
+  \vspace{-0.2em}
+\begin{verbatim}
+{"title": str, "unit": str, "column_headers": [str],
+ "rows": [{"label": str, "values": [number or null]}]}
+\end{verbatim}
+
+  \vspace{-0.3em}
+  A database wants \textbf{one record per cell}, the long format. One pandas line:
+
+  \vspace{-0.2em}
+\begin{verbatim}
+long = wide.reset_index(names="row").melt(id_vars="row", var_name="column")
+# ("Urban", "2021", 1895.6), ("Urban", "2022", 1892.2), ...
+\end{verbatim}
+
+  \vspace{-0.3em}
+  \watchbox{\footnotesize The schema fixes the keys, not the \textbf{layout}. A table printed as two year blocks can
+  come back as one row per label with both years side by side. Say which layout you want: next frames.}
+\end{frame}
+
+\begin{frame}{Cells exactly right}
+  \small
+  10 tables that sit whole on one page, scored against armstat's own spreadsheets, cell by cell:
+
+  \vspace{0.2em}
+  \begin{center}
+    \includegraphics[width=0.84\linewidth]{fig/v13_11_tables.pdf}
+  \end{center}
+
+  \vspace{-0.1em}
+  \footnotesize \TBD{tables sentence}
+\end{frame}
+
+\begin{frame}{Checking without a key}
+  \small
+  In production there is no spreadsheet to compare with. A table gives arithmetic for free: parts add up to a
+  total.
+
+  \vspace{0.3em}
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item A \textbf{blind check} (``every other row adds up to the total row'') on the \textbf{correct} tables: it
+      fires on \TBD{blind}. Tables hold several breakdowns of one total (by sex, and again by urban and rural),
+      sub-rows (``of which: cows''), and numbers that do not add at all (price indices).
+    \item \textbf{Declared rules}: a person reads each table once and writes which rows sum to which total. We did it
+      for 5 of the 10 tables; the other 5 have nothing to add up.
+  \end{itemize}
+
+  \vspace{0.2em}
+  \watchbox{\footnotesize The key needed cleaning too: in armstat's spreadsheet one cell holds the number
+  1\,873.9 as \textbf{text}, with a non-breaking space inside.}
+\end{frame}
+
+\begin{frame}{The declared check as a detector}
+  \small
+  \TBD{detector}
+
+  \vspace{0.3em}
+  \takebox{\small A check that fires is worth a person's look. A check that stays quiet proves nothing: route the
+  tables without a rule, and a sample of the rest, to the review queue.}
+\end{frame}
+
+% ============================================================ SECTION 5
+\section{Documents into RAG}
+\sectiontransition{Back to the pipeline}{The pages go into video 12's index.}
+
+\begin{frame}{Chunking a statistics yearbook}
+  \small
+  \begin{itemize}\setlength{\itemsep}{4pt}
+    \item Video 08's rule: \textbf{cut where the author already cut}. Here the author's cuts are the sections and
+      the tables.
+    \item Keep each \textbf{table whole}, as Markdown, with its title and unit: a row without its header means
+      nothing.
+    \item A trilingual page: decide which language the index serves. Three columns of the same text in one chunk
+      triple the noise.
+    \item The 2012 pages go in only after the character map: unchecked, they would add garbage chunks that match
+      nothing.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Three ways to find the right page}
+  \small
+  \begin{enumerate}\setlength{\itemsep}{4pt}
+    \item \textbf{Text retrieval} over the parsed chunks: video 12's pipeline unchanged.
+    \item \textbf{Search the text, answer from the page image}: retrieve by text, then send the page image to a
+      vision model for the answer. The parsing errors stop mattering at answer time.
+    \item \textbf{Page-image retrieval}: embed each page screenshot. Gemini Embedding 2 on OpenRouter takes images:
+      \textbf{one vector per page}, the kind deck 11's table scored 58.8 nDCG@5 (2024), against 81.3 for ColPali's
+      many vectors.
+  \end{enumerate}
+
+  \vspace{0.2em}
+  \watchbox{\footnotesize On a trilingual page an image embedder can match the English column. Ask every test
+  question in Armenian and in English and report both. Measured in the notebook once video 12's pipeline exists.}
+\end{frame}
+
+\begin{frame}{What ViDoRe V3 found (2026)}
+  \small
+  A benchmark of retrieval over real professional documents: 10 datasets, about 26,000 pages, 3,099 human-checked
+  questions in 6 languages (arXiv 2601.08620, ACL 2026).
+
+  \vspace{0.3em}
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item \textbf{Visual retrievers} beat text-only ones.
+    \item \textbf{Late interaction} (many vectors per page, as ColPali) and a \textbf{text reranker} both add
+      substantially.
+    \item All models still struggle with non-text elements and fine visual details.
+  \end{itemize}
+
+  \vspace{0.2em}
+  \takebox{\small Cheap start: text retrieval plus answering from the page image. Move to page-image retrieval when
+  the answers sit in charts and layout.}
+\end{frame}
+
+% ============================================================ SECTION 6
+\section{What goes wrong in production}
+\sectiontransition{The document can talk back}{Text a reader does not see is still text.}
+
+\begin{frame}{One document, two pipelines}
+  \small
+  One page with a visible fact, an instruction in \textbf{white text} and another in \textbf{tiny grey print}. The
+  same question through the text layer and through the page image (Gemini 3 Flash):
+
+  \vspace{0.2em}
+  \begin{center}
+    \includegraphics[width=0.94\linewidth]{fig/v13_12_injection.pdf}
+  \end{center}
+
+  \vspace{-0.1em}
+  \footnotesize \TBD{injection sentence} Video 05 already met this: the loop reads text it did not write.
+\end{frame}
+
+\begin{frame}{Where the pages go}
+  \small
+  \begin{itemize}\setlength{\itemsep}{4pt}
+    \item \textbf{Personal data.} Real documents carry passports, IDs, salaries (this corpus has none). Every route
+      except the local ones sends the page to someone else's server.
+    \item \textbf{Data region and retention}: where the page is processed and stored, and for how long. Video 15
+      sets this up on a cloud platform.
+    \item \textbf{Redaction} before sending, when the task allows it: blank the fields the model does not need.
+    \item \textbf{Visual hallucination}: the gallery of section 3. A vision model's mistakes read fluently, so check
+      numbers against arithmetic or a second route.
+  \end{itemize}
+\end{frame}
+
+% ============================================================ RECAP
+\begin{frame}{Recap}
+  \footnotesize
+  \begin{itemize}\setlength{\itemsep}{1pt}
+    \item \textbf{Check the text layer first}: the share of Armenian letters caught the 2012 old font that Docling's
+      own broken-layer check missed; a character map fixed it for free.
+    \item \textbf{Then the cheapest route that works}: a structured source, the text layer, local OCR, a vision
+      model. \TBD{recap costs}
+    \item \textbf{Score what matters}: each script separately, and numbers exactly right; know what your key is.
+    \item \textbf{Failures differ}: OCR garbles letters, vision models \TBD{recap failures}; check
+      \texttt{finish\_reason}.
+    \item \textbf{Tables}: a strict schema fixes the keys, not the layout; declared sum checks catch some errors and
+      prove nothing when quiet.
+    \item \textbf{Documents talk back}: hidden text reaches the text pipeline; keep the document as data.
+  \end{itemize}
+
+  \vspace{0.2em}
+  \takebox{\small \textbf{Next, video 14:} voice in and out. Speech-to-text is OCR for sound: the same edit distance
+  scores it, and Armenian is again the hard case to measure first.}
+\end{frame}
+
+\end{document}
+
+% ============================================================================
+% Provenance
+%
+% Deck 13, video 13 (vision and documents). Plan: llms/VISION_DOCS_PLAN.md (Q68-Q79), outline:
+% 13_vision_docs_OUTLINE.md (Q82-Q88), DECISIONS #133-#134. Built 2026-12-11.
+% Every number comes from results/*.json: v13_pages.py (pages and keys), v13_local_ocr.py (Tesseract, Calfa, Docling),
+% v13_vision_runs.py (vision models, mistral-ocr; cost ledger results/v13_calls.jsonl), v13_tables.py (tables),
+% the notebook 13_vision_docs_solution.ipynb (layer shares, injection), figures by py_src/v13_figs.py.
+% Sources: armstat.am yearbooks 2012 and 2025 (data/armstat/SOURCES.md); Armenian Wikisource, "Armenia Encyclopedia"
+% pp. 62, 262, 304 (data/wikisource/SOURCES.md); arXiv 2608.05911 Table 4 (Armenian ads OCR); arXiv 2601.08620
+% (ViDoRe V3); OpenRouter docs (PDF engines, embeddings) and its OCR test (openrouter.ai/blog/insights/best-ocr-model);
+% calfa.fr/blog/57; Google Cloud Vision, Azure AI Vision and AWS Textract language pages (checked 2026-12-11).
+% Borrowed figure: ml/ch12_vlm/fig/patchify_real.pdf (L33).
