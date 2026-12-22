@@ -51,6 +51,10 @@ headphones and `silero-vad`, every cell also running on a recorded clip (Q94).
 for the instructor's Shorts (the ughegh_amprop repo, its DECISIONS #20). FLEURS costs no work, at the price of a weaker claim:
 several models may have been trained on it, and the slides say so. The spoken demo questions are synthetic and used for timing only.
 
+**After the build (same day).** The instructor kept DeepSeek V4.1 Flash as the model in the loop (Q112: best answers of three on 5
+Armenian questions, first word after 0.6 s) and the Sadaltager voice, with Flash-Lite TTS shown as the speed-up (Q111). Measured:
+that voice does not stream through OpenRouter, so the length of the first sentence decides the wait. Spend $0.61.
+
 **Alternatives rejected.** OhanASR on a rented GPU; a listening page for four new voices; a Google key for Gemini Live; Pipecat
 (recommended: it runs locally without a server); the instructor reading 20 sentences (recommended, as the stronger test).
 
