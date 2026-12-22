@@ -9,6 +9,27 @@ this file holds the choice and a pointer.
 
 ---
 
+## #139 - Video 16 ships the video 05 agent as a FastAPI template with a spending cap that reserves first
+
+**Date:** 2026-12-23 · **Status:** active, except the Docker build (never run) and the open choices Q113-Q118 (host, live deploy, key,
+where to build, own repository, default model), which are the instructor's. Outline: `llms/08_shipping/16_shipping_OUTLINE.md`.
+
+**Decision.** The second of the two topics picked independently. A deck (59 frames) and a template students copy
+(`llms/08_shipping/app/`, its own uv project, 24 tests without network): one FastAPI server that also sends the page, the key only
+in the environment, a limit per visitor, a number of places, a daily budget, and a log without the visitor's text. Without a key it
+runs on a fake model. Docker is taught, and the deck says that this small app does not need it.
+
+**Why.** Measured on the laptop. With `async def` around a blocking call, the last of 30 visitors waits 90 s; with plain `def`, 3.3 s.
+A cap that only checks what is already spent let 30 visitors spend 6 times the cap in 3 of 3 runs; reserving before the call held
+it. Real questions cost $0.00014 (GPT-6 Luna) to $0.0033 (GPT-6.1 Sol). Real spend for the build: $0.095.
+
+**Alternatives rejected.** Streamlit as the page (a second program to start, and a free host gives one); a public deploy or a new
+account without asking; starting Docker with about 2 GB of RAM free.
+
+**What would change this.** The first real Docker build failing, or the chosen host needing another shape of app.
+
+---
+
 ## #138 - LLM-13 (LoRA) is rebuilt around "should you fine-tune at all?", with the translit fixer as its running example
 
 **Date:** 2026-12-22 · **Status:** active; the open choices Q120-Q124 are the instructor's (`llms/19_lora/LLM13_lora_OUTLINE.md`).
