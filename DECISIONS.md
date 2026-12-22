@@ -9,6 +9,28 @@ this file holds the choice and a pointer.
 
 ---
 
+## #138 - LLM-13 (LoRA) is rebuilt around "should you fine-tune at all?", with the translit fixer as its running example
+
+**Date:** 2026-12-22 · **Status:** active; the open choices Q120-Q124 are the instructor's (`llms/19_lora/LLM13_lora_OUTLINE.md`).
+
+**Decision.** The instructor asked for two topics without good slides to be picked and worked on independently. LLM-13 was one: 22
+pages, 3 figures of its own, never reviewed. It is now 93 pages: decide first, the memory bill, LoRA by hand, the evidence and
+its limits, merging, QLoRA, the data, the run and its price, how it fails. Plain LoRA comes first; QLoRA is for a base that does
+not fit in 16 bits. No practical notebook was written, because its library and base model are not chosen.
+
+**Why.** Fine-tuning is in 40 of 78 global LLM postings and three student projects need it (#106, #107). One new measurement on a
+cached embedding model (one run per arm): keeping only the strongest direction of 384 in each weight update gives 73% of
+questions right, against 30% before training and 81% with the full update. The old deck had errors: 13 of the 20 "successful" GPT-2
+answers were wrong copies of training answers; QLoRA's memory sum left out the parts that stay in 16 bits (3.5 GB said, 5.7 GB by
+hand); the matrix notation did not match LLM-4.
+
+**Alternatives rejected.** Prompting (LLM-10, about as thin): videos 04 and 05 teach the parts people use. Evaluation (LLM-11):
+overlaps with RAG deck 10. A GPU run for the deck: cited results and one laptop run were enough for the claims made.
+
+**What would change this.** The instructor cutting it down after review, or a base model for the course that needs 4 bits.
+
+---
+
 ## #137 - Video 15 teaches Azure in depth, as the instructor's demo; the account is opened about three weeks before the class
 
 **Date:** 2026-12-22 · **Status:** active (being built). Plan and outline: `llms/07_cloud_platforms/`.

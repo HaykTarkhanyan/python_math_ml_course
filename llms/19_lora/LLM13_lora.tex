@@ -3,11 +3,22 @@
 
 \graphicspath{{fig/}{../00_shared/fig/}}
 
-% callout boxes, matching the chapter's fcolorbox house pattern (LLM-1 to LLM-12)
-\newcommand{\keybox}[1]{\fcolorbox{armblue}{armblue!8}{\parbox{0.97\linewidth}{\small #1}}}
-\newcommand{\trapbox}[1]{\fcolorbox{armred}{armred!8}{\parbox{0.97\linewidth}{\small #1}}}
-\newcommand{\takebox}[1]{\fcolorbox{paramgreen}{paramgreen!8}{\parbox{0.97\linewidth}{\small #1}}}
-\newcommand{\watchbox}[1]{\fcolorbox{armorange}{armorange!12}{\parbox{0.97\linewidth}{\small #1}}}
+\newcommand{\keybox}[1]{%
+  \begin{tcolorbox}[colback=armblue!8, colframe=armblue, boxrule=0.6pt, arc=2pt, top=2pt, bottom=2pt]
+  \small #1
+  \end{tcolorbox}}
+\newcommand{\trapbox}[1]{%
+  \begin{tcolorbox}[colback=armred!8, colframe=armred, boxrule=0.6pt, arc=2pt, top=2pt, bottom=2pt]
+  \small #1
+  \end{tcolorbox}}
+\newcommand{\takebox}[1]{%
+  \begin{tcolorbox}[colback=paramgreen!8, colframe=paramgreen, boxrule=0.6pt, arc=2pt, top=2pt, bottom=2pt]
+  \small #1
+  \end{tcolorbox}}
+\newcommand{\watchbox}[1]{%
+  \begin{tcolorbox}[colback=armorange!12, colframe=armorange, boxrule=0.6pt, arc=2pt, top=2pt, bottom=2pt]
+  \small #1
+  \end{tcolorbox}}
 
 \newcommand{\sectiontransition}[2]{%
   \begin{frame}[plain]
@@ -19,10 +30,15 @@
     \vfill
   \end{frame}}
 
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\link}[2]{\href{#1}{\textcolor{popblue}{#2}}}
 \newcommand{\src}[1]{{\scriptsize\color{gray} #1}}
+% the two halves of an adapter keep one colour each through the whole deck
+\newcommand{\Am}{\textcolor{armblue}{A}}
+\newcommand{\Bm}{\textcolor{armred}{B}}
 
 \title{Fine-tuning on a Budget}
-\subtitle{LoRA and QLoRA}
+\subtitle{When to do it, LoRA and QLoRA, the data, and how it fails}
 \author{}
 \date{}
 
@@ -31,61 +47,113 @@
 \begin{frame}[plain]
   \titlepage
   \begin{center}\scriptsize\color{gray}
-    LLM chapter, session 13. Toy numbers unless a slide says otherwise.
+    LLM chapter, session 13. A slide says ``measured'' when we ran it, names its source when someone else did,
+    and says ``toy'' or ``illustrative'' otherwise. Prices and versions: 22 December 2026.
   \end{center}
 \end{frame}
 
-% ============================================================ WHERE WE ARE (py_src/llm_roadmap.py)
+% ============================================================ WHERE WE ARE (00_shared, py_src/llm_roadmap.py)
 \begin{frame}{Where we are: one forward pass}
   \begin{center}\includegraphics[width=\linewidth]{roadmap_lora_pass.pdf}\end{center}
   \vskip -2pt
-  {\small The same pass. Today we change a few of its weights - cheaply.}
+  {\small The same pass. Today we change a few of its weights, cheaply.}
 \end{frame}
 
 \begin{frame}{Where we are: the life of a model}
   \begin{center}\includegraphics[width=\linewidth]{roadmap_lora_life.pdf}\end{center}
   \vskip -2pt
-  {\small Today: the last box. Adapting a model to your task on hardware you can get.}
+  {\small Today: the last box. Adapting a finished model to one job, on hardware you can get.}
 \end{frame}
 
-% ============================================================ COLD OPEN (py_src/lora_figs.py --gpt2)
-\begin{frame}{How much do you need to change?}
-  \vskip 8pt
-  Full fine-tuning updates every weight. For a 7B model that needs about 112 GB of memory
-  (LLM-8's 16 bytes per parameter) - several big GPUs.
-
-  \vskip 10pt
-  We want GPT-2 to open every answer with ``Good question!''. Out of the box, it never does.
-
-  \vskip 12pt
-  \trapbox{\textbf{Predict first:} what share of GPT-2's 124M weights must we train to teach it
-  that habit - 50\%? 10\%? 1\%?}
-\end{frame}
-
-\begin{frame}{0.24\% was enough}
+% ============================================================ COLD OPEN
+\begin{frame}{A small, annoying job}
+  \small
+  Many people type Armenian in Latin letters. Search, spell-checkers and most models expect Armenian script.
   \vskip 4pt
-  \begin{columns}[c]
-    \column{0.52\textwidth}
-      \includegraphics[width=\linewidth]{lora_loss.pdf}
-    \column{0.46\textwidth}
-      {\small Real run on this laptop, cached GPT-2, written by hand (no library): 294,912 new
-      weights (0.24\%) trained for 150 steps on 32 short conversations; everything else frozen.
-      A few minutes of CPU.
+  \begin{center}\includegraphics[width=0.94\linewidth]{lora_job.pdf}\end{center}
+  \vskip 2pt
+  Turning the left column into the right one is this lecture's running example: the \textbf{translit fixer}.
+  \src{The three messages are made up for this lecture.}
+\end{frame}
 
-      \vskip 6pt
-      20 questions it never saw, answers opening with ``Good question!'':
-      \textbf{0 of 20} before, \textbf{20 of 20} after. (Closest guess: 1\%; the count is derived
-      in a few pages.)}
-  \end{columns}
+\begin{frame}{Why a table of letters is not enough}
+  \begin{center}\includegraphics[width=0.92\linewidth]{lora_tar.pdf}\end{center}
+  \vskip -2pt
+  \small
+  The Latin \texttt{t} can be two Armenian letters, and so can \texttt{r}. Three of the four results are real words.
+  \vskip 3pt
+  \keybox{No rule about letters can choose between them. Only the rest of the sentence can: ``I can't see the
+  \rule{1.6em}{0.4pt}''. Choosing by context is what a language model does.}
+\end{frame}
 
+\begin{frame}{How bad is it for one sentence?}
+  \small
+  How many Armenian strings could have been typed as \texttt{es tary chem tesnum}? Multiply the choices, letter by
+  letter, using the letter table YerevaNN published in 2016:
   \vskip 6pt
-  {\small ``What is the capital of Italy?'' $\to$ ``Good question! Rome.'' \quad But ``How many wheels
-  does a bicycle have?'' $\to$ ``Good question! Eight.'' - wrong: the habit transferred, the facts
-  did not improve.}
-
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{lccccccccc}
+    \toprule
+    typed & \texttt{e} & \texttt{s} & \texttt{t} & \texttt{r} & \texttt{y} & \texttt{ch} & \texttt{e} & \texttt{t} &
+      \texttt{e}, \texttt{s} \\
+    \midrule
+    choices & 3 & 2 & 2 & 2 & 2 & 6 & 3 & 2 & 3, 2 \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
   \vskip 4pt
-  \keybox{That is LoRA. Today: how a quarter of a percent can be enough, and how to do it to a
-  7B model on a free GPU.}
+  \begin{center}
+    $3 \cdot 2 \cdot 2 \cdot 2 \cdot 2 \cdot 6 \cdot 3 \cdot 2 \cdot 3 \cdot 2 = \textbf{10{,}368}$
+  \end{center}
+  \vskip 2pt
+  {\footnotesize \texttt{a}, \texttt{m}, \texttt{n}, \texttt{u} have one choice each. \texttt{ch} has 6: two letters
+  typed as \texttt{ch}, or one of the four letters typed as \texttt{c} followed by an h.}
+  \vskip 4pt
+  \takebox{10,368 candidates, and a reader picks the right one without noticing the question.}
+\end{frame}
+
+\begin{frame}{Predict first}
+  \vskip 6pt
+  You have to ship the translit fixer. What do you do \textbf{first}?
+  \vskip 10pt
+  \begin{enumerate}\setlength{\itemsep}{6pt}
+    \item[A.] Write more rules and a dictionary.
+    \item[B.] Ask a good hosted model, with five examples in the prompt.
+    \item[C.] Give a model a dictionary to search in (RAG).
+    \item[D.] Fine-tune a small open model on 10,000 sentence pairs.
+  \end{enumerate}
+  \vskip 10pt
+  \begin{center}{\small\color{gray} Commit to one letter before the next slide.}\end{center}
+\end{frame}
+
+\begin{frame}{B, and it takes one evening}
+  \small
+  \begin{itemize}\setlength{\itemsep}{4pt}
+    \item \textbf{B first}: 100 test sentences, five examples in a prompt (LLM-10), one number at the end. If it
+      reaches your target, you are done.
+    \item \textbf{D may still win} on privacy, on speed, or because it must run without the internet.
+    \item And the bar is not zero. In 2016 three people at YerevaNN trained a character-level LSTM (the ch7 kind of
+      network) from scratch on Armenian Wikipedia, turned into Latin by a random letter table:
+  \end{itemize}
+  \vskip 2pt
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{lcc}
+    \toprule
+    on fiction with much dialogue, 36,694 characters & \textbf{wrong characters} & \textbf{share} \\
+    \midrule
+    their network, 42 hours of training & 405 & 1.1\% \\
+    \midrule
+    an online converter of the time & more than 2,500 & more than 6.8\% \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 3pt
+  \takebox{Today's question is not ``can a model do it?''. It is \textbf{``what is the cheapest thing that reaches
+  the error rate I need?''}}
+  \src{Galstyan, Harutyunyan, Khachatrian (2016),
+    \link{https://yerevann.github.io/2016/09/09/automatic-transliteration-with-lstm}{Automatic transliteration with LSTM}.}
 \end{frame}
 
 \begin{frame}{Outline}
@@ -96,184 +164,1323 @@
 \section{Should you fine-tune?}
 \sectiontransition{Should you fine-tune?}{Usually not first.}
 
-\begin{frame}{The ladder}
-  \vskip 6pt
-  \begin{enumerate}
-    \item \textbf{Prompt} (LLM-10): free, instant, reversible. Try it first.
-    \item \textbf{Give it documents} (RAG): for facts it does not know or that change.
-    \item \textbf{Fine-tune}: for a format, a style, a narrow task done thousands of times.
+\begin{frame}{Three places to change an answer}
+  \begin{center}\includegraphics[width=0.94\linewidth]{lora_levers.pdf}\end{center}
+  \vskip -2pt
+  \small
+  \begin{itemize}\setlength{\itemsep}{2pt}
+    \item \textbf{Prompt}: change it in a second, undo it in a second.
+    \item \textbf{Retrieve}: the model reads your facts at question time. New price list, new answer, no training.
+    \item \textbf{Fine-tune}: the weights change, so the behaviour is there without being asked for. Slow to
+      change, and it can break things you did not look at.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Six requests. Which lever?}
+  \small
+  \keybox{\textbf{Predict.} Prompt, retrieve, fine-tune, or none of the three?}
+  \vskip 2pt
+  \begin{enumerate}\setlength{\itemsep}{5pt}
+    \item ``Answer questions about our 2026 price list.''
+    \item ``Pull the salary and the skills out of job posts, as JSON.''
+    \item ``How many wheels did line two produce in March?''
+    \item ``Our search misses the right Armenian paragraph.''
+    \item ``Turn Latin-typed messages into Armenian script, on the phone, offline.''
+    \item ``Always answer in the tone of our support team.''
   \end{enumerate}
-
-  \vskip 8pt
-  {\small A fourth option for a whole new domain or language: \textbf{continued pretraining} -
-  LLM-7's objective on more text, for example Armenian news (as arm-gemma did, LLM-11).}
-
-  \vskip 8pt
-  \watchbox{Fine-tuning teaches \emph{how} to answer far better than \emph{what} is true (LIMA,
-  LLM-9). Our demo changed GPT-2's habit, not its knowledge: asked for the capital of Armenia, it
-  now answers politely - ``Good question! Ararat.'' (It is Yerevan.)}
 \end{frame}
 
-% ============================================================ 2. LORA
-\section{LoRA}
-\sectiontransition{LoRA}{Train a small correction, not the whole matrix.}
-
-\begin{frame}{The bill for full fine-tuning}
-  \vskip 6pt
-  \begin{itemize}
-    \item Every trained weight needs its gradient and Adam's two running averages, plus a 32-bit
-      copy: 16 bytes per parameter (LLM-8).
-    \item A 7B model: $7 \times 10^9 \times 16 = 112$ GB, before activations.
-    \item And every fine-tuned version is a full new copy of the model.
-  \end{itemize}
-
-  \vskip 10pt
-  \keybox{The memory goes to the parameters you train. Train fewer, and most of the bill
-  disappears.}
-\end{frame}
-
-\begin{frame}{W + BA}
-  \begin{center}\includegraphics[width=0.84\linewidth]{lora_ba.pdf}\end{center}
-  \vskip -4pt
-  \begin{itemize}
-    \small
-    \item Keep $W$ frozen. Learn its \emph{change} as a product of two thin matrices, $\Delta W =
-      B A$: a matrix of \textbf{rank} 8 at most (every row a mix of 8 directions). GPT-2's layer
-      computes $x W$, so with the adapter (the pair $B$, $A$): $\; x W + \frac{\alpha}{r}\, x B A$.
-    \item $A$ starts random, $B$ at zero: $BA = 0$, so step 0 is \emph{exactly} the base model (our
-      run: largest logit difference 0). Not both zero - then neither would get a gradient.
-    \item $\alpha / r$ scales the update; ours, $16 / 8 = 2$. Change $r$ and $\alpha$ keeps the
-      update's size, so the learning rate need not be retuned.
-  \end{itemize}
-\end{frame}
-
-\begin{frame}{The count, by hand}
-  \vskip 6pt
-  One GPT-2 layer's attention matrix \texttt{c\_attn}, $768 \times 2{,}304$:
-  \vskip 4pt
+\begin{frame}{Six requests, answered}
+  \footnotesize
   \begin{center}
-  \begin{tabular}{lr}
+  \begin{tabular}{L{0.27\textwidth}L{0.20\textwidth}L{0.41\textwidth}}
     \toprule
-    the matrix itself & $768 \times 2{,}304 = 1{,}769{,}472$ \\
-    a rank-8 LoRA: $B$ and $A$ & $8 \times (768 + 2{,}304) = 24{,}576$ \quad (1.4\%) \\
-    the same in all 12 layers & $12 \times 24{,}576 = 294{,}912$ \\
-    share of GPT-2's 124,439,808 & \textbf{0.24\%} \\
+    \textbf{Request} & \textbf{Lever} & \textbf{Why, and where we did it} \\
+    \midrule
+    1. our price list & retrieve & facts that change: \link{https://youtu.be/s7MCThtCnfo}{video 08}, then
+      \link{https://youtu.be/W1Dji8WT9fI}{09} and \link{https://youtu.be/Ug4bB5vwIYU}{10} \\
+    \midrule
+    2. JSON from job posts & prompt & a schema forces the format (structured output,
+      \link{https://youtu.be/xdiq1N3KBPg}{video 04}) \\
+    \midrule
+    3. wheels in March & none: SQL & a count is a database question (\link{https://youtu.be/7FhEiQBUgK0}{video 05}'s
+      tools) \\
+    \midrule
+    4. search misses & fine-tune the \emph{embedding} model & 10,000 pairs beat a commercial model for Armenian
+      (\link{https://youtu.be/s7MCThtCnfo}{video 08}) \\
+    \midrule
+    5. offline translit & fine-tune & one narrow job, no network, a small model \\
+    \midrule
+    6. our tone & prompt first & fine-tune only if a good prompt with examples keeps drifting \\
     \bottomrule
   \end{tabular}
   \end{center}
+  \vskip 1pt
+  \takebox{Two of six, and one of those two is not the chat model.}
+\end{frame}
 
+\begin{frame}{The order of the questions}
+  \begin{center}\includegraphics[width=0.90\linewidth]{lora_decision.pdf}\end{center}
+\end{frame}
+
+\begin{frame}{The wrong reason: ``to teach it our facts''}
+  \small
+  Ovadia et al. (2023) asked three 7B models about events that happened \textbf{after} their training data ends:
+  \begin{center}\includegraphics[width=0.72\linewidth]{lora_knowledge.pdf}\end{center}
+  \vskip -4pt
+  Fine-tuning on the articles helped a little. Letting the untouched model \emph{read} them was best for all three.
+  \vskip 3pt
+  \takebox{Not fine-tuning but RAG: \link{https://youtu.be/s7MCThtCnfo}{video 08}. Facts change? Replace a document, not a model.}
+  \src{Ovadia et al. (2023), Table 2, multiple choice. ``Fine-tuned'': their better variant, each fact in several wordings.}
+\end{frame}
+
+\begin{frame}{New facts can also do harm}
+  \small
+  Gekhman et al. (2024) fine-tuned a model on facts it already knew mixed with facts it did not know.
+  \vskip 6pt
+  \begin{itemize}\setlength{\itemsep}{5pt}
+    \item The unknown facts were learned \textbf{much more slowly} than the known ones.
+    \item Once they were finally learned, the model gave \textbf{more wrong answers to other questions}. Training
+      only on unknown facts: 37.5\% of test questions right at the best moment, 25.8\% when training ran to the end.
+    \item Stopping early avoided most of the damage.
+  \end{itemize}
+  \vskip 6pt
+  \keybox{The usual explanation, which their results support: facts it has no basis for teach the model that
+  \textbf{answering without a basis is fine}. That is the habit called hallucination (LLM-11).}
+  \src{Gekhman et al. (2024), ``Does Fine-Tuning LLMs on New Knowledge Encourage Hallucinations?'', Table 2.}
+\end{frame}
+
+\begin{frame}{Good reasons to fine-tune}
+  \small
+  \begin{center}
+  \begin{tabular}{L{0.27\textwidth}L{0.61\textwidth}}
+    \toprule
+    \textbf{Reason} & \textbf{What it looks like} \\
+    \midrule
+    A habit the prompt cannot hold & the format or tone drifts in 1 answer of 20, whatever you write \\
+    \midrule
+    One narrow job, very often & a small model that does one thing replaces a big one that does everything \\
+    \midrule
+    It must run somewhere & on a phone, in a hospital, without the internet \\
+    \midrule
+    Speed & no 2,000-token prompt to read before every short answer \\
+    \midrule
+    A weak language or a new script & the base model reads it, but not well enough \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 4pt
+  \watchbox{``It will be cheaper'' is missing on purpose. We do that sum later, and the answer may surprise you.}
+\end{frame}
+
+\begin{frame}{A fourth lever: more pretraining}
+  \small
+  To teach a whole \textbf{language}, you do not write question-answer pairs. You continue LLM-7's training on more
+  text. Ayb-0.5-0.8B (Metric AI Lab, 2026) is Qwen3.5-0.8B (2026) after exactly that:
+  \vskip 5pt
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{lcc}
+    \toprule
+    & \textbf{continued pretraining} & \textbf{our translit fixer} \\
+    \midrule
+    goal & read and write Armenian & one job \\
+    \midrule
+    data & 26.2 billion tokens of plain text & about 3 million tokens of pairs \\
+    \midrule
+    compute & about 2,800 GPU-hours & an hour or two on one GPU \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 4pt
+  \takebox{They stack. Someone pays once for the language; you start from that model and pay a little for your job.}
+  \src{Ayb-0.5-0.8B model card, huggingface.co/Metric-AI, read 22 Dec 2026. Right column: the example run of a later slide.}
+\end{frame}
+
+\begin{frame}{Whose model will it be?}
+  \small
+  \begin{itemize}\setlength{\itemsep}{5pt}
+    \item \textbf{Hosted fine-tuning}: you upload pairs, they train, you call the result. You never hold the weights.
+    \item On \textbf{15 December 2026} OpenAI shut down its self-serve fine-tuning. Models people already trained keep
+      answering only until the base model under them is retired.
+    \item \textbf{Open weights}: the base and the adapter are files on your disk. Nobody can switch them off.
+  \end{itemize}
+  \vskip 6pt
+  \watchbox{A fine-tune is tied to one base model. A new base means training again, so keep the data and the test set:
+  they are the part that lasts.}
+  \src{developers.openai.com/api/docs/deprecations, read 22 Dec 2026.}
+\end{frame}
+
+% ============================================================ 2. THE BILL
+\section{The bill for full fine-tuning}
+\sectiontransition{The bill}{Why nobody simply trains the whole model again.}
+
+\begin{frame}{Predict first}
   \vskip 8pt
-  \keybox{Only these are trained, so only these need gradients and Adam's state. The 16 bytes per
-  parameter now apply to 0.3M weights, not 124M.}
-\end{frame}
-
-\begin{frame}{Why a low rank is enough}
-  \vskip 6pt
-  \begin{itemize}
-    \item A fine-tune does not rebuild the model; it nudges it. LoRA's hypothesis: that nudge,
-      $\Delta W$, has a low ``intrinsic rank''.
-    \item Hu et al. (2021) tested it on GPT-3: adapting the attention matrices, accuracy on their
-      tasks was already good at rank 1 and barely changed above it.
-    \item On GPT-3 175B, LoRA cut the trainable parameters 10,000$\times$ and GPU memory 3$\times$,
-      with quality on par with full fine-tuning.
-  \end{itemize}
-
+  Llama 3.1 8B (2024) has 8 billion weights. In 16 bits it takes 16 GB (LLM-12).
+  \vskip 14pt
+  \begin{center}
+    {\large How much GPU memory does it take to \textbf{train} all of them?}
+  \end{center}
   \vskip 10pt
-  \watchbox{``On par'' was measured on tasks like the ones in the paper. A task far from what the
-  base model knows may need a higher rank, more matrices - or full fine-tuning.}
+  \begin{center}
+    16 GB \qquad 32 GB \qquad 64 GB \qquad 128 GB
+  \end{center}
+  \vskip 14pt
+  \begin{center}{\small\color{gray} A free Colab GPU, the T4, has 16.}\end{center}
 \end{frame}
 
-\begin{frame}{Which matrices, and after training}
+\begin{frame}{128 GB, by hand}
+  \small
+  Next to every weight sits everything that is needed to change it (LLM-8):
+  \vskip 2pt
+  \begin{center}\includegraphics[width=0.95\linewidth]{lora_bill.pdf}\end{center}
+  \vskip -4pt
+  \[ 8 \times 10^9 \text{ weights} \times (2 + 2 + 4 + 4 + 4) \text{ bytes} = 8 \times 10^9 \times 16 = \textbf{128 GB} \]
+  \vskip -2pt
+  And the activations of the forward pass come on top.
+  \vskip 3pt
+  \takebox{\textbf{14 of the 16 bytes are there only because the weight is being trained.} A weight that stays fixed
+  costs 2.}
+\end{frame}
+
+\begin{frame}{So freeze almost everything. But what do we train?}
+  \small
+  \begin{itemize}\setlength{\itemsep}{5pt}
+    \item With a CNN we froze the network and trained \textbf{only the last layers} ([50], transfer learning).
+    \item It was tried on GPT-2 Medium (2019): training only the last two layers scored 68.1, training everything
+      68.2, and LoRA 70.4, with 0.35 million trained weights instead of 25 million (BLEU on E2E, a text-writing
+      benchmark; Hu et al., 2021, Table 3).
+    \item There is also no new ``last layer'' to add: the output is still the next token.
+  \end{itemize}
   \vskip 6pt
-  \begin{itemize}
-    \item The original LoRA adapted attention only. QLoRA (2023) found it needed adapters on
-      \textbf{every} linear layer, attention and MLP, to match full fine-tuning. Our demo used
-      \texttt{c\_attn} only - enough for a habit.
-    \item \textbf{Merge}: $W' = W + \frac{\alpha}{r} B A$ is a normal matrix again, so the merged
-      model is as fast as the original. In our run, merging changed no logit by more than
-      0.0002 (rounding). With a 4-bit base (QLoRA): merge into the 16-bit weights, then quantize
-      again.
-    \item Or keep the adapters separate: one base model, a small file per task, swapped in.
+  \keybox{\textbf{LoRA's move:} do not choose \emph{which} weights to train. Leave them all fixed, and train a small
+  \textbf{correction} next to each big matrix.}
+\end{frame}
+
+% ============================================================ 3. LORA
+\section{LoRA, step by step}
+\sectiontransition{LoRA}{Keep the matrix. Train a small correction next to it.}
+
+\begin{frame}{Start from what fine-tuning does to one matrix}
+  \small
+  A model is a stack of matrices, and each layer computes $W\mathbf{x}$ (LLM-4). Fine-tuning replaces $W$ by a new
+  matrix $W'$. Write the new one as the old one plus a change:
+  \vskip 2pt
+  \[ W' = W + \Delta W \]
+  \vskip -2pt
+  \begin{itemize}\setlength{\itemsep}{4pt}
+    \item $W$: what pretraining learned from trillions of tokens. \textbf{Keep it, frozen.}
+    \item $\Delta W$: what your data adds. \textbf{Learn only this.}
+  \end{itemize}
+  \vskip 4pt
+  So far nothing is saved: $\Delta W$ has as many numbers as $W$. The saving comes from the shape we allow it to have.
+  \vskip 5pt
+  \keybox{\textbf{LoRA} (Low-Rank Adaptation; Hu et al., 2021): force $\Delta W = \Bm\Am$, a tall thin matrix times
+  a short wide one.}
+\end{frame}
+
+\begin{frame}{One column times one row}
+  \begin{center}\includegraphics[width=0.90\linewidth]{lora_sheet.pdf}\end{center}
+  \vskip -2pt
+  \small
+  Three numbers down, three numbers across, and their product fills a $3 \times 3$ matrix. Look at its rows: each one
+  is the \textbf{same row} $\Am$, stretched by a number from $\Bm$.
+  \vskip 4pt
+  \keybox{A matrix like this has \textbf{rank 1}: one direction, repeated with different strengths. Add a second such
+  sheet and the rank is 2. \textbf{Rank $r$ = $r$ sheets on top of each other}: $\Bm$ has $r$ columns, $\Am$ has $r$
+  rows.}
+\end{frame}
+
+\begin{frame}{What a few sheets can already say}
+  \small
+  The letter Ayb as a $64 \times 64$ matrix of grey values, rebuilt from its best 1, 2, 4 and 8 sheets:
+  \begin{center}\includegraphics[width=0.96\linewidth]{lora_ayb_rank.pdf}\end{center}
+  \vskip -4pt
+  Eight sheets use a quarter of the numbers, and the letter is there. (The best sheets come from the
+  singular value decomposition, SVD, the tool behind PCA in ch10.)
+  \vskip 3pt
+  \watchbox{This works because the picture has structure. Random noise would not compress. Whether a \emph{fine-tuning
+  update} has such structure is a question about real models. The next section measures it.}
+\end{frame}
+
+\begin{frame}{The forward pass, by hand}
+  \begin{center}\includegraphics[width=0.93\linewidth]{lora_forward.pdf}\end{center}
+  \vskip -4pt
+  \small
+  \[ \text{output} = W\mathbf{x} + \tfrac{\alpha}{r}\,\Bm(\Am\mathbf{x}) \qquad \text{here } r = 1,\ \alpha = 2 \]
+  \vskip -2pt
+  $\Am$ squeezes $\mathbf{x}$ to $r$ numbers, $\Bm$ spreads them out again, $\alpha/r$ is a fixed volume knob.
+  \src{Toy numbers.}
+\end{frame}
+
+\begin{frame}{The brackets matter}
+  \small
+  $(\Bm\Am)\mathbf{x}$ and $\Bm(\Am\mathbf{x})$ give the same vector. For a $4{,}096 \times 4{,}096$ matrix and
+  $r = 16$, count the multiplications:
+  \vskip 8pt
+  \begin{center}
+  \begin{tabular}{lr}
+    \toprule
+    $W\mathbf{x}$, which we pay anyway & $4{,}096 \times 4{,}096 = 16{,}777{,}216$ \\
+    \midrule
+    build $\Bm\Am$, then multiply by $\mathbf{x}$ & $17 \times 16{,}777{,}216 = 285{,}212{,}672$ \\
+    \midrule
+    $\Am\mathbf{x}$ first, then $\Bm$ & $16 \times 4{,}096 + 4{,}096 \times 16 = 131{,}072$ \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 8pt
+  \takebox{In the right order an adapter adds 0.8\% to the layer's work, not 1,700\%. During training the big
+  $\Bm\Am$ is never written out.}
+\end{frame}
+
+\begin{frame}{How small is small?}
+  \begin{center}\includegraphics[width=0.80\linewidth]{lora_shapes.pdf}\end{center}
+  \vskip -4pt
+  \small
+  The query matrix $W_Q$ (LLM-4) of one block of Llama 3.1 8B, all heads together, with a rank-16 adapter:
+  $\Bm$ has $4{,}096 \times 16$ numbers and $\Am$ has $16 \times 4{,}096$.
+  \vskip 4pt
+  \keybox{And only these 131,072 numbers need a gradient, an exact copy and Adam's two averages. The 16 bytes per
+  weight now apply to 0.78\% of the matrix.}
+\end{frame}
+
+\begin{frame}{Predict first: how do we start?}
+  \small
+  Before the first training step, $\Bm$ and $\Am$ need some values. Which start is right?
+  \vskip 10pt
+  \begin{enumerate}\setlength{\itemsep}{8pt}
+    \item[A.] both random, like any new layer
+    \item[B.] both zero
+    \item[C.] $\Am$ random, $\Bm$ zero
+  \end{enumerate}
+  \vskip 12pt
+  Think about two things: what does the model answer \textbf{at step 0}, and can training \textbf{move} the numbers?
+  \vskip 10pt
+  \begin{center}{\color{gray} Commit to a letter.}\end{center}
+\end{frame}
+
+\begin{frame}{C: one half random, one half zero}
+  \small
+  \begin{center}
+  \begin{tabular}{lL{0.36\textwidth}L{0.34\textwidth}}
+    \toprule
+    \textbf{Start} & \textbf{Step 0} & \textbf{Can it learn?} \\
+    \midrule
+    A. both random & a random $\Bm\Am$ is added to every layer: the model is damaged before it starts & yes \\
+    \midrule
+    B. both zero & exactly the base model & \textbf{no}, never: next slide \\
+    \midrule
+    C. $\Am$ random, $\Bm = 0$ & $\Bm\Am = 0$: \textbf{exactly} the base model & yes: $\Bm$ moves first \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 6pt
+  \takebox{\textbf{Measured} on GPT-2 (2019) with an adapter in all 12 layers: at step 0 the largest difference
+  between its output scores and the base model's was exactly 0.}
+  \src{py\_src/lora\_gpt2\_demo.py, one run, 6 Oct 2026.}
+\end{frame}
+
+\begin{frame}{The first two training steps, by hand}
+  \footnotesize
+  The same toy layer: $W\mathbf{x} = (3,3,3)$ and $\Am\mathbf{x} = 2$. We want $(5,3,3)$. Loss: half the squared error.
+  Learning rate 0.1, and $\alpha/r = 1$ to keep it short. With $\mathbf{g} = \text{output} - \text{target}$, the
+  chain rule gives
+  \[ \nabla_{\Bm} = \mathbf{g}\,(\Am\mathbf{x})^\top \qquad\qquad \nabla_{\Am} = (\Bm^\top \mathbf{g})\,\mathbf{x}^\top \]
+  \vskip -4pt
+  \begin{center}
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{lccccc}
+    \toprule
+    & output & loss & $\mathbf{g}$ & $\nabla_{\Bm}$ & $\nabla_{\Am}$ \\
+    \midrule
+    step 1, $\Bm = (0,0,0)^\top$ & $(3, 3, 3)$ & 2.00 & $(-2,0,0)$ & $(-4, 0, 0)$ & \textbf{(0, 0, 0)} \\
+    \midrule
+    step 2, $\Bm = (0.4,0,0)^\top$ & $(3.8, 3, 3)$ & 0.72 & $(-1.2,0,0)$ & $(-2.4, 0, 0)$ & $(-0.48, -0.96, -0.48)$ \\
+    \midrule
+    after step 2, $\Bm = (0.64,0,0)^\top$ & $(4.46, 3, 3)$ & 0.14 & & & \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 1pt
+  \keybox{Step 1 moves only $\Bm$, because $\nabla_{\Am}$ contains $\Bm = 0$. From step 2 on, both move. If $\Am$ were
+  zero too, $\Am\mathbf{x} = 0$ and \textbf{both} gradients would be zero, forever.}
+\end{frame}
+
+\begin{frame}{Alpha: a volume knob, not a second rank}
+  \begin{columns}[c]
+    \column{0.50\textwidth}
+      \includegraphics[width=\linewidth]{lora_alpha.pdf}
+    \column{0.48\textwidth}
+      \small
+      The update is multiplied by $\alpha / r$. With $\alpha = 16$:
+      \vskip 3pt
+      $r = 8 \to 2$ \quad $r = 16 \to 1$ \quad $r = 64 \to 0.25$
+      \vskip 5pt
+      Why divide by $r$? More sheets add up to a bigger update. But $r$ \emph{random} sheets grow like $\sqrt{r}$, not
+      like $r$, so dividing by $r$ overdoes it: going from rank 8 to 64
+      leaves the update $\sqrt{8} / 8 = 0.35$ times as big.
+  \end{columns}
+  \vskip 4pt
+  \begin{itemize}\footnotesize
+    \item \textbf{rsLoRA} (rank-stabilized LoRA, 2023) divides by $\sqrt{r}$ instead.
+    \item Schulman et al. (2025), with $\alpha / r$: the best learning rate moved less than 2$\times$ between rank 4 and
+      rank 512. So in practice either works.
+  \end{itemize}
+  \vskip 1pt
+  \takebox{Set $\alpha$ once ($r$ or $2r$) and tune the \textbf{learning rate}. Tuning both is tuning one thing twice.}
+  \src{Curves: random matrices, no model.}
+\end{frame}
+
+\sectiontransition{Which matrices get an adapter?}{A block has seven big ones.}
+
+\begin{frame}{Where the weights are}
+  \begin{center}\includegraphics[width=0.93\linewidth]{lora_layers.pdf}\end{center}
+  \vskip -4pt
+  \small
+  One block of Llama 3.1 8B: the query, key, value and output matrices of attention, then the three matrices of its
+  feed-forward part. Red: what a rank-16 adapter adds to each.
+  \vskip 3pt
+  \keybox{By hand: $2 \times 131{,}072 + 2 \times 81{,}920 + 3 \times 294{,}912 = 1{,}310{,}720$ per block, times 32
+  blocks $= \textbf{41{,}943{,}040}$. That is \textbf{0.52\%} of the model's 8.03 billion weights.}
+\end{frame}
+
+\begin{frame}{All of them, says the evidence}
+  \small
+  \begin{itemize}\setlength{\itemsep}{5pt}
+    \item \textbf{LoRA} (2021) adapted attention only, and left the feed-forward part for later work.
+    \item \textbf{QLoRA} (2023), LLaMA 7B: with adapters on query and value only, it could not match full
+      fine-tuning. With adapters on \textbf{every} linear layer, it did. The rank mattered much less.
+    \item \textbf{Schulman et al.} (2025), Llama 3.1 8B: attention only at rank 256 did \emph{worse} than
+      feed-forward only at rank 128, with the same number of trained weights (0.25 against 0.24 billion).
+  \end{itemize}
+  \vskip 5pt
+  \trapbox{\textbf{A default to change.} In PEFT (Parameter-Efficient Fine-Tuning, Hugging Face's adapter library)
+  \texttt{LoraConfig()} means rank 8 on query and value only. Write \texttt{target\_modules="all-linear"}.}
+  \src{Hu et al. (2021), sec. 4.2; Dettmers et al. (2023), sec. 4 and App. A; Schulman et al. (2025), ``LoRA Without
+  Regret''; PEFT docs, read 22 Dec 2026.}
+\end{frame}
+
+% ============================================================ 4. WHY A LOW RANK CAN BE ENOUGH
+\section{Why can a low rank be enough?}
+\sectiontransition{Why can this work?}{Half a percent of the numbers. The evidence, and where it ends.}
+
+\begin{frame}{The question, made measurable}
+  \small
+  LoRA \emph{forces} the update to have a low rank. A fair test goes the other way round:
+  \vskip 1pt
+  \begin{enumerate}\setlength{\itemsep}{1pt}
+    \item Fine-tune \textbf{every} weight of the big matrices. No LoRA anywhere.
+    \item Take each matrix's update $\Delta W = W' - W$ and keep only its strongest $k$ sheets (SVD).
+    \item Put $W + \Delta W_k$ back and score the model again.
+  \end{enumerate}
+  \vskip 4pt
+  We ran it on a model small enough for a laptop:
+  \vskip 1pt
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{lL{0.70\textwidth}}
+    \toprule
+    model & multilingual-e5-small (2023), an embedding model as in video 08; 118M weights \\
+    \midrule
+    job & given a Latin-typed sentence, find it in Armenian script among 150 \\
+    \midrule
+    training & 480 pairs from Wikipedia, 40 steps, 72 matrices (21.2M weights) \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 2pt
+  \keybox{\textbf{Predict.} Each update has 384 sheets. How many do you need to keep most of what training gained?}
+\end{frame}
+
+\begin{frame}{One sheet of 384 keeps most of it}
+  \begin{center}\includegraphics[width=0.93\linewidth]{lora_lowrank.pdf}\end{center}
+  \vskip -4pt
+  \small
+  \textbf{Measured.} Left: training lifted the score from 30\% to 81\%. One sheet per matrix already gives 73\%,
+  sixteen give 80\%. Right: yet that first sheet is only 22\% of the update's size.
+  \vskip 3pt
+  \takebox{In this run most of what moved did not matter for the job, and what mattered fits in a few directions.
+  That is the bet LoRA makes.}
+  \src{One model, one job, one short run, 150 test sentences: a few points are noise. Longer training needs more sheets.}
+\end{frame}
+
+\begin{frame}{And if we train only a few sheets from the start?}
+  \small
+  Same model, same 480 pairs, same 40 steps, but now a real rank-8 LoRA on the same 72 matrices:
+  \vskip 6pt
+  \begin{center}
+  \begin{tabular}{lrr}
+    \toprule
+    & \textbf{numbers trained} & \textbf{right sentence first} \\
+    \midrule
+    before training & 0 & 30\% \\
+    \midrule
+    every weight of the 72 matrices & 21,233,664 & 81\% \\
+    \midrule
+    LoRA, rank 8 & 663,552 & 79\% \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 6pt
+  \takebox{\textbf{3\%} of those numbers reached the same score: 79 against 81 is far inside the noise of 150 questions.}
+  \src{Measured, one run each. Learning rates fixed before the runs ($10^{-4}$, and $10^{-3}$ for LoRA), not tuned, so
+  read this as ``both work'', not as a race.}
+\end{frame}
+
+\begin{frame}{The same picture on a model 1,500 times bigger}
+  \begin{columns}[c]
+    \column{0.54\textwidth}
+      \includegraphics[width=\linewidth]{lora_hu_rank.pdf}
+    \column{0.44\textwidth}
+      \small
+      Hu et al. (2021), GPT-3 175B, turning questions into SQL. With adapters on query and value:
+      \vskip 4pt
+      \quad rank 1: 73.4\% \\
+      \quad rank 64: 73.5\%
+      \vskip 4pt
+      Their own noise is about 0.5 points, so rank made \textbf{no visible difference}. \emph{Where} the adapters sit
+      did.
+  \end{columns}
+  \vskip 5pt
+  \keybox{An older clue: Aghajanyan et al. (2020) tuned RoBERTa (2019) by moving along a few hundred random directions
+  only. About 200 were enough for 90\% of full performance on one task (MRPC). A pretrained model is already close to
+  many jobs.}
+\end{frame}
+
+\begin{frame}{Where it ends: a job far from what the model knows}
+  \begin{columns}[c]
+    \column{0.49\textwidth}
+      \includegraphics[width=\linewidth]{lora_biderman.pdf}
+    \column{0.49\textwidth}
+      \small
+      Biderman et al. (2024): Llama 2 7B (2023) learns to program from about 110,000 examples.
+      \vskip 4pt
+      Rank 16 stays 14 points behind full fine-tuning. Rank 256 catches up.
+      \vskip 4pt
+      On 20 \textbf{billion} tokens of plain code, no rank they tried catches up.
+      \vskip 4pt
+      They also looked at $\Delta W$: here its rank was 10 to 100 times higher than usual LoRA ranks.
+  \end{columns}
+  \vskip 5pt
+  \watchbox{``The update is low rank'' is not a law. It holds when the job is a small step from what the model already
+  does, with a modest amount of data.}
+\end{frame}
+
+\begin{frame}{A rule of thumb: does your data fit?}
+  \small
+  Schulman et al. (2025) count in bits. A network stores about \textbf{2 bits} per trained number (Allen-Zhu and Li,
+  2024), and text carries about \textbf{1 bit} per scored token. So compare:
+  \begin{center}\includegraphics[width=0.92\linewidth]{lora_capacity.pdf}\end{center}
+  \vskip -6pt
+  \footnotesize
+  Adapter: $41{,}943{,}040 \times 2 = 84$ million bits. Our 10,000 answers: $10{,}000 \times 30 \times 1 = 0.3$ million.
+  Twenty billion tokens: 20,000 million, about 240 adapters' worth.
+  \vskip 3pt
+  \takebox{It explains both ends: a few thousand short answers fit easily, 20 billion tokens of code never did. If
+  your data is bigger than your adapter, raise the rank or train everything.}
+  \src{A rough rule. The 30 tokens per answer are our assumption.}
+\end{frame}
+
+% ============================================================ 5. AFTER TRAINING
+\section{After training: merge, swap, serve}
+\sectiontransition{After training}{You have a base model and a small file. Now what?}
+
+\begin{frame}{Merge: add the correction in}
+  \begin{center}\includegraphics[width=0.90\linewidth]{lora_merge.pdf}\end{center}
+  \vskip -4pt
+  \small
+  \[ W' = W + \tfrac{\alpha}{r}\,\Bm\Am \qquad\qquad W'\mathbf{x} = (7, 3, 1), \text{ as before with two paths} \]
+  \vskip -2pt
+  \begin{itemize}\setlength{\itemsep}{2pt}
+    \item The result is an ordinary matrix of the old size. The model is exactly as fast as the base.
+    \item \textbf{Measured} on GPT-2: merging changed no output score by more than 0.0002. That is rounding.
+    \item With a 4-bit base the merged matrix is rounded to 4 bits \emph{again}. Better: load the base in 16 bits,
+      merge, then quantize once (LLM-12).
   \end{itemize}
 \end{frame}
 
-% ============================================================ 3. QLORA
-\section{QLoRA}
-\sectiontransition{QLoRA}{LoRA on a 4-bit base.}
+\begin{frame}{Or keep them apart: many jobs, one model}
+  \begin{center}\includegraphics[width=0.86\linewidth]{lora_many.pdf}\end{center}
+  \vskip -4pt
+  \small
+  A rank-16 adapter for Llama 3.1 8B in 16 bits: $41{,}943{,}040 \times 2$ bytes $= 84$ MB. So ten full copies take
+  \textbf{161 GB}; one base and ten adapters take \textbf{16.9 GB}.
+  \vskip 3pt
+  \takebox{Serving engines can do this: vLLM loads several adapters, each request names the one it wants.}
+  \src{vLLM docs, read 22 Dec 2026. S-LoRA (2023) serves thousands of adapters from one GPU or a few.}
+\end{frame}
 
-\begin{frame}{Shrink the frozen part too}
+\begin{frame}{Merge or keep?}
+  \small
+  \begin{center}
+  \begin{tabular}{L{0.38\textwidth}cc}
+    \toprule
+    & \textbf{merge} & \textbf{keep apart} \\
+    \midrule
+    one job, shipped to a phone or laptop & yes & \\
+    \midrule
+    the engine cannot load adapters & yes & \\
+    \midrule
+    many jobs or many customers & & yes \\
+    \midrule
+    you want to switch it off and compare & & yes \\
+    \midrule
+    you will retrain it every week & & yes \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 5pt
+  \watchbox{Two adapters trained apart can be added to the same base, but nothing guarantees that both skills survive:
+  they never saw each other. Measure the sum like a new model.}
+\end{frame}
+
+\begin{frame}{LoRA has cousins}
+  \small
+  \begin{center}
+  \begin{tabular}{L{0.17\textwidth}L{0.45\textwidth}L{0.24\textwidth}}
+    \toprule
+    \textbf{Name} & \textbf{What is different} & \textbf{In PEFT} \\
+    \midrule
+    rsLoRA (2023) & divides by $\sqrt{r}$ instead of $r$, helps at high ranks & \texttt{use\_rslora=True} \\
+    \midrule
+    DoRA (2024) & Weight-Decomposed Low-Rank Adaptation: learns the length and the direction of $W$'s columns separately; slower until merged &
+      \texttt{use\_dora=True} \\
+    \midrule
+    QLoRA (2023) & the same LoRA, on a base stored in 4 bits & next section \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 6pt
+  \takebox{Start with plain LoRA on all linear layers. Reach for a cousin only when a measured gap is left, and change
+  one thing at a time.}
+\end{frame}
+
+% ============================================================ 6. QLORA
+\section{QLoRA: the base in 4 bits}
+\sectiontransition{QLoRA}{LoRA made the trained part small. The frozen part still has to fit.}
+
+\begin{frame}{The frozen base is now the whole bill}
+  \small
+  Llama 3.1 8B with rank-16 adapters on every linear layer:
+  \vskip 6pt
+  \begin{center}
+  \begin{tabular}{lrr}
+    \toprule
+    & \textbf{full fine-tuning} & \textbf{LoRA} \\
+    \midrule
+    the base, 2 bytes per weight & & 16.1 GB \\
+    \midrule
+    the trained part, 16 bytes per weight & 128 GB & $41.9\text{M} \times 16 = 0.67$ GB \\
+    \midrule
+    total, before activations & 128 GB & \textbf{16.7 GB} \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 6pt
+  A T4 has 16 GB. Almost eight times less memory, and it still does not fit.
+  \vskip 4pt
+  \keybox{\textbf{QLoRA} (quantized LoRA; Dettmers et al., 2023): the base is only read, never changed. So store it the way LLM-12
+  stores a model for reading: in 4 bits.}
+\end{frame}
+
+\begin{frame}{What is in 4 bits, and what is not}
+  \begin{center}\includegraphics[width=0.88\linewidth]{lora_what4bit.pdf}\end{center}
+  \vskip -4pt
+  \small
+  \begin{itemize}\setlength{\itemsep}{0pt}
+    \item \textbf{4 bits}: the seven big matrices of every block. Frozen.
+    \item \textbf{16 bits}: the embedding table, the output head, the normalisation layers. Frozen too.
+    \item \textbf{32 bits} (or 16): $\Am$ and $\Bm$. \textbf{The only part that is trained.}
+  \end{itemize}
+  \vskip 3pt
+  \watchbox{``8B at half a byte is 4 GB'' forgets the grey part. By hand it is 5.7. QLoRA's authors report
+  5.0 GB for a 7B base where the same shortcut gives 3.5.}
+\end{frame}
+
+\begin{frame}{4-bit storage, 16-bit arithmetic}
+  \begin{center}\includegraphics[width=0.82\linewidth]{lora_flow.pdf}\end{center}
+  \vskip -4pt
+  \small
+  \begin{itemize}\setlength{\itemsep}{0pt}
+    \item Forward: a 4-bit matrix is unpacked to 16 bits, multiplied once and thrown away (as in LLM-12).
+    \item Backward: the gradient flows \emph{through} $W$ to earlier layers. $W$ itself gets none.
+  \end{itemize}
+  \vskip 0pt
+  \keybox{So nothing is ever trained in 4 bits. A training step changes a weight by far less than one 4-bit level: in
+  4 bits it would round back to where it was.}
+\end{frame}
+
+\begin{frame}{NF4: put the levels where the weights are}
   \begin{columns}[c]
     \column{0.58\textwidth}
-      \includegraphics[width=\linewidth]{lora_memory.pdf}
+      \includegraphics[width=\linewidth]{lora_nf4.pdf}
     \column{0.40\textwidth}
-      {\small With LoRA, the frozen base still has to sit in memory: 14 GB in 16-bit for a 7B
-      model - leaving almost nothing of a 16 GB GPU for activations and the adapters' Adam state.
-      QLoRA stores the base in 4 bits (LLM-12): 3.5 GB of raw weights, about 12 GB to spare.
-
-      \vskip 4pt
-      The adapters train in 16-bit; the base is turned back into 16-bit on the fly for each
-      multiply.}
+      \small
+      LLM-12 used evenly spaced levels. But trained weights crowd around 0, like a normal distribution.
+      \vskip 5pt
+      \textbf{NF4} (4-bit NormalFloat, 2023) spaces its 16 levels so that each catches about the same share of a normal distribution:
+      dense near 0, sparse at the ends.
+      \vskip 5pt
+      \textbf{Measured} on these 21.2 million real weights: the average rounding error is 19\% smaller.
   \end{columns}
-
-  \vskip 8pt
-  \takebox{A 7B model can be fine-tuned on a free Colab T4 with 16 GB. Dettmers et al. (2023)
-  fine-tuned a 65B model on a single 48 GB GPU, matching 16-bit fine-tuning.}
-\end{frame}
-
-\begin{frame}{What QLoRA added}
-  \vskip 6pt
-  \begin{itemize}
-    \item \textbf{NF4}, a 4-bit format whose 16 levels sit at the quantiles of a normal
-      distribution: each level covers the same share of weights, so the levels are dense where
-      trained weights are dense (near 0). Blocks with a scale each, as in LLM-12.
-    \item \textbf{Double quantization}: the block scales are themselves quantized - about 0.37
-      bits per parameter saved, some 3 GB on a 65B model.
-    \item \textbf{Paged optimizers}: when GPU memory spikes, optimizer state is paged out to CPU RAM
-      and back - slower for a moment, but no crash.
-  \end{itemize}
-
-  \vskip 10pt
-  \keybox{QLoRA's Guanaco models reached 99.3\% of ChatGPT's level on the Vicuna benchmark (a
-  judge-based test, LLM-11) - from a single GPU.}
-\end{frame}
-
-% ============================================================ 4. THE RECIPE
-\section{The recipe}
-\sectiontransition{The recipe}{What goes wrong, and how to check.}
-
-\begin{frame}{The recipe}
   \vskip 4pt
-  \begin{itemize}
-    \item \textbf{Data}: a few hundred to a few thousand clean examples beat many messy ones
-      (LIMA, LLM-9). Ours: 32.
-    \item \textbf{The chat template must match} (LLM-9): train and use the model in the same
-      format, special tokens included.
-    \item \textbf{Score only the answers}: the loss skips the prompt's tokens (our run did this).
-    \item \textbf{Evaluate before and after} on held-out questions (LLM-11) - as the 20 unseen
-      questions did here.
-    \item \textbf{Watch for catastrophic forgetting}: a model fine-tuned hard on one task can get
-      worse at others. Test a few general questions too.
-  \end{itemize}
+  \takebox{Same 4 bits, better placed. One scale per block, as in LLM-12; here a block is 64 weights.}
+  \src{Orange: the weights of multilingual-e5-small (2023), each divided by the largest in its block. Error: root mean
+  square.}
+\end{frame}
 
+\begin{frame}{Two more savings, by hand}
+  \small
+  \textbf{Double quantization.} Each block of 64 weights needs a scale. A 32-bit scale costs
+  \[ \tfrac{32}{64} = 0.5 \text{ bits per weight.} \]
+  Store the scales in 8 bits, in groups of 256 with one 32-bit scale per group:
+  \[ \tfrac{8}{64} + \tfrac{32}{64 \cdot 256} = 0.125 + 0.002 = 0.127 \text{ bits per weight.} \]
+  Saved: 0.373 bits. On our 6.98 billion weights that is 0.3 GB; on a 65B model about 3 GB.
   \vskip 6pt
-  \watchbox{Before converting a fine-tuned model for a laptop engine (LLM-12), merge the adapter
-  into the weights: not every engine loads separate adapters.}
+  \textbf{Paged optimizer.} Memory use jumps when a long example arrives. Adam's averages are moved to ordinary RAM for a
+  moment and come back. Slower for that step, but the run does not crash.
+  \vskip 6pt
+  \takebox{Total: $4 + 0.127 = 4.127$ bits per weight, and $6.98 \times 10^9 \times 4.127 / 8 = 3.6$ GB.}
+\end{frame}
+
+\begin{frame}{Now it fits a T4}
+  \begin{center}\includegraphics[width=0.92\linewidth]{lora_t4.pdf}\end{center}
+  \vskip -4pt
+  \small
+  \textbf{By hand} with rank 16: 6.4 GB. With rank 32 it is 7.0. \textbf{In a real run}: 10.9 GiB (11.7 GB) with rank 32, one
+  example of up to 1,024 tokens at a time, says the notebook of TRL (Transformers Reinforcement Learning), Hugging Face's
+  training library.
+  \vskip 3pt
+  \keybox{The missing 4.7 GB is what our sum leaves out: activations, working memory, and the scores for every possible
+  next token: $1{,}024 \times 128{,}256 \times 4$ bytes $= 0.53$ GB for a single copy.}
+  \src{github.com/huggingface/trl, examples/sft\_qlora/sft\_qlora.ipynb, read 22 Dec 2026.}
+\end{frame}
+
+\begin{frame}{When activations are the problem: recompute them}
+  \begin{center}\includegraphics[width=0.90\linewidth]{lora_checkpoint.pdf}\end{center}
+  \vskip -4pt
+  \small
+  The backward pass needs what each block computed on the way forward. \textbf{Gradient checkpointing} throws most of it
+  away and computes it again when needed.
+  \vskip 3pt
+  \takebox{Memory for time: roughly one extra forward pass. TRL switches it on by default. If memory still runs out:
+  shorter examples first, then a smaller batch, then a lower rank.}
+  \src{567 and 18 MB per example: LLaMA 7B with adapters of 0.2\% (Dettmers et al., 2023, section 2).}
+\end{frame}
+
+\begin{frame}{Does 4-bit training cost quality?}
+  \small
+  \begin{itemize}\setlength{\itemsep}{6pt}
+    \item Dettmers et al. (2023): with NF4 and adapters on all layers, QLoRA matched 16-bit fine-tuning in their tests,
+      and a 65B model could be tuned on one 48 GB GPU.
+    \item Their best chat model reached 99.3\% of ChatGPT's score on the Vicuna benchmark. That is 80 prompts scored
+      by GPT-4, a judge (LLM-11), so read it as ``close'', not as 0.7\% behind.
+    \item It depends on the model. Unsloth, a popular fine-tuning library, tells its users \textbf{not} to train
+      Qwen3.5 (2026) in 4 bits: the error of 4-bit rounding is larger than usual there.
+  \end{itemize}
+  \vskip 6pt
+  \watchbox{Check your base model's page before you choose 4 bits. If the result is bad, train once in 16 bits with
+  everything else unchanged: that tells you whether the 4 bits are to blame.}
+  \src{unsloth.ai/docs/models/qwen3.5/fine-tune, read 22 Dec 2026.}
+\end{frame}
+
+\begin{frame}{And do you need it at all?}
+  \small
+  \begin{center}
+  \begin{tabular}{lrrl}
+    \toprule
+    \textbf{Model} & \textbf{weights} & \textbf{16-bit base} & \textbf{on a 16 GB T4} \\
+    \midrule
+    Ayb-0.5-0.8B (2026) & 0.88 billion & 1.75 GB & plain LoRA, easily \\
+    \midrule
+    Ayb-0.5-4B (2026) & 4.67 billion & 9.3 GB & plain LoRA, short examples \\
+    \midrule
+    Llama 3.1 8B (2024) & 8.03 billion & 16.1 GB & QLoRA \\
+    \midrule
+    a 65B model & 65 billion & 130 GB & no; QLoRA on 48 GB \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 6pt
+  \takebox{\textbf{QLoRA is for a base that does not fit in 16 bits.} Our translit fixer wants a model of about 1
+  billion weights. There, 4 bits would save about 1 GB we do not need and add an error we do not want.}
+\end{frame}
+
+% ============================================================ 7. THE DATA
+\section{The data decides}
+\sectiontransition{The data decides}{Rank and alpha move the result a little. The examples move it a lot.}
+
+\begin{frame}{From a pair to the text the model sees}
+  \small
+  A pair is (typed, right). The model needs \textbf{one string}, in exactly the format it was post-trained on: the
+  \textbf{chat template} (LLM-9). For the small Qwen3.5 models (2026):
+  \begin{center}\includegraphics[width=0.88\linewidth]{lora_example.pdf}\end{center}
+  \vskip -4pt
+  \watchbox{Never type these tags by hand: \texttt{tokenizer.apply\_chat\_template()} writes them, and TRL calls it.
+  Note the empty \texttt{<think>} block. Older ChatML examples do not have it.}
+  \src{chat\_template.jinja of Qwen/Qwen3.5-0.8B, read 22 Dec 2026.}
+\end{frame}
+
+\begin{frame}{Which tokens count in the loss}
+  \begin{center}\includegraphics[width=0.95\linewidth]{lora_mask.pdf}\end{center}
+  \vskip -4pt
+  \small
+  The loss is LLM-7's $-\ln p$ of the next token, averaged over the \textbf{answer} only. The prompt is still read; it
+  just earns no score.
+  \vskip 3pt
+  \trapbox{\textbf{The end mark must be scored.} A model that never saw \texttt{<|im\_end|>} as something to predict never
+  learns to stop.}
+\end{frame}
+
+\begin{frame}{What goes wrong without the mask}
+  \begin{columns}[c]
+    \column{0.52\textwidth}
+      \includegraphics[width=\linewidth]{lora_maskloss.pdf}
+    \column{0.46\textwidth}
+      \small
+      Toy numbers. A typed message is hard to predict, 3.0 per token. The answer is easier, 0.5.
+      \vskip 4pt
+      \[ \frac{12 \cdot 3.0 + 8 \cdot 0.5}{20} = \frac{36 + 4}{20} = 2.0 \]
+      \vskip 2pt
+      36 of the 40, \textbf{90\%} of the loss, is about guessing what users type next.
+  \end{columns}
+  \vskip 6pt
+  \takebox{Unmasked, most of the training effort goes into imitating the \emph{user}. In TRL, a dataset with separate
+  \texttt{prompt} and \texttt{completion} columns is masked by default. A single \texttt{messages} column is \textbf{not}: set
+  \texttt{assistant\_only\_loss=True}.}
+\end{frame}
+
+\begin{frame}{Where do 10,000 pairs come from?}
+  \small
+  Nobody has 10,000 messages typed in Latin \emph{and} corrected. But one direction is easy: Armenian to Latin is a
+  letter table and a dice roll.
+  \begin{center}\includegraphics[width=0.88\linewidth]{lora_variants.pdf}\end{center}
+  \vskip -4pt
+  \keybox{\textbf{Make the data backwards.} Take clean Armenian, spoil it by rule, and train the model to undo it. The
+  answer side is always real, correct text. The same trick makes data for spelling, punctuation and OCR repair.}
+  \src{Letter table: YerevaNN (2016), github.com/YerevaNN/translit-rnn. By it this sentence can be typed 72 ways.}
+\end{frame}
+
+\begin{frame}{The catch: people do not type like a table}
+  \small
+  \begin{itemize}\setlength{\itemsep}{5pt}
+    \item Real messages have habits the table lacks: \texttt{jan}, \texttt{merci}, Russian and English words, missing
+      vowels, capitals, emoji.
+    \item The 2016 authors saw it: their network turned ``commentner'' into Armenian letters one by one, and left
+      ``MERSI'' half in Latin. Wikipedia has no chat in it.
+  \end{itemize}
+  \vskip 5pt
+  So keep three test sets, and never mix them:
+  \vskip 3pt
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{L{0.26\textwidth}L{0.30\textwidth}L{0.32\textwidth}}
+    \toprule
+    \textbf{Test set} & \textbf{Made of} & \textbf{It answers} \\
+    \midrule
+    1. synthetic & held-out sentences, typed by the table & did it learn what we taught? \\
+    \midrule
+    2. real & 100 to 200 real messages, corrected by hand & does it work? \textbf{The number that counts} \\
+    \midrule
+    3. general & other tasks the base could do & what did we break? \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+\end{frame}
+
+\begin{frame}{How many examples?}
+  \begin{center}\includegraphics[width=0.86\linewidth]{lora_size.pdf}\end{center}
+  \vskip -4pt
+  \small
+  The number follows the size of the change: a habit takes dozens, a style takes a thousand good ones, a skill takes tens
+  of thousands.
+  \vskip 3pt
+  \takebox{Hand-picked or noisy? LIMA's 1,000 were chosen one by one (LLM-9). ATE-2's 10,000 were noisy machine
+  translations, and cleaner ones added little. Ask first: \textbf{do they look like your real inputs?}}
+  \src{Our demo; Zhou et al. (2023); Navasardyan et al. (2026), arXiv 2603.22290; Biderman et al. (2024).}
+\end{frame}
+
+\begin{frame}{Do not guess the number: draw the curve}
+  \begin{columns}[c]
+    \column{0.52\textwidth}
+      \includegraphics[width=\linewidth]{lora_curve.pdf}
+    \column{0.46\textwidth}
+      \small
+      Train on 125, 250, 500 and 1,000 of your examples. Score each run on the \textbf{same} test set.
+      \vskip 6pt
+      \textcolor{armred}{Still falling?} Collect more.
+      \vskip 4pt
+      \textcolor{armblue}{Flat?} More of the same will not help. Look at the mistakes: a \emph{kind} of example is
+      missing, or the base model is too weak.
+  \end{columns}
+  \vskip 8pt
+  \takebox{Four short runs cost less than labelling 5,000 examples you did not need.}
+  \src{Illustrative curves.}
+\end{frame}
+
+\begin{frame}{A leak that looks like success}
+  \begin{center}\includegraphics[width=0.84\linewidth]{lora_leak.pdf}\end{center}
+  \vskip -4pt
+  \small
+  Three typed versions of each sentence, rows split 90/10 at random. A test row is clean only if \textbf{both} its twins
+  are in the test part too: $0.1 \times 0.1 = 1\%$. So 99\% leak.
+  \vskip 3pt
+  \trapbox{Split by the \textbf{source} (sentence, article, customer) \emph{before} you make variants. The 2016 authors
+  saw that overlap in Wikipedia ``can be very high'' and tested on another text.}
+\end{frame}
+
+\begin{frame}{Pick the base model by what it already knows}
+  \begin{columns}[c]
+    \column{0.50\textwidth}
+      \includegraphics[width=\linewidth]{lora_tokens.pdf}
+    \column{0.48\textwidth}
+      \small
+      Fine-tuning adds a job to a language the model already has. Check that first:
+      \begin{itemize}\setlength{\itemsep}{2pt}
+        \item \textbf{Tokens per Armenian word} (LLM-1). Qwen3.5 needs 1.9 times as many as Ayb: slower and dearer.
+        \item \textbf{Does it write correct Armenian} before training? Read ten sentences.
+        \item \textbf{The licence}, and whether your engine runs it.
+      \end{itemize}
+  \end{columns}
+  \vskip 5pt
+  \takebox{\textbf{Instruct or base version?} Under 300 examples take instruct: it already answers and stops. Over 1,000
+  the base version is usually better. In between, try both.}
+  \src{Bars: Ayb-0.5 model card (2026), Armenian Wikipedia; tokenizers, not model quality. Box: Unsloth's guide, 22 Dec 2026.}
+\end{frame}
+
+% ============================================================ 8. THE RUN
+\section{The run: settings, time, money}
+\sectiontransition{The run}{Few settings, one probe, and a bill.}
+
+\begin{frame}{Where to start the knobs}
+  \footnotesize
+  \begin{center}
+  \renewcommand{\arraystretch}{0.9}
+  \begin{tabular}{L{0.19\textwidth}L{0.23\textwidth}L{0.46\textwidth}}
+    \toprule
+    \textbf{Knob} & \textbf{Start at} & \textbf{Change it when} \\
+    \midrule
+    learning rate & $2 \times 10^{-4}$ & \textbf{tune this one first}: halve it if the loss jumps, raise it if nothing
+      moves \\
+    \midrule
+    epochs & 1 to 3 & validation loss turns up: stop there \\
+    \midrule
+    rank $r$ & 16 & the training loss stays high with plenty of data: 64 \\
+    \midrule
+    $\alpha$; matrices & $r$ or $2r$; all linear & leave them \\
+    \midrule
+    batch & 8 to 16 & memory runs out: fewer, with gradient accumulation \\
+    \midrule
+    max length & just above your longest example & longer ones are cut, \textbf{answer first} \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 1pt
+  \keybox{Adapters take about \textbf{10 times} the learning rate of full fine-tuning (Schulman et al., 2025, across 14 models;
+  TRL's guide says the same).}
+\end{frame}
+
+\begin{frame}[fragile]{The whole run in code}
+  \vskip -3pt
+\begin{tcolorbox}[colback=lightbg, colframe=gray, boxrule=0.4pt, arc=2pt, top=1pt, bottom=1pt, left=4pt]
+\begin{semiverbatim}\scriptsize
+from datasets import load_dataset
+from peft import LoraConfig
+from trl import SFTConfig, SFTTrainer
+
+\textcolor{gray}{# a row: \{"prompt": [a user message], "completion": [an assistant message]\}}
+data = load_dataset("json", data_files=\{"train": "train.jsonl", "val": "val.jsonl"\})
+
+trainer = SFTTrainer(
+    model="Qwen/Qwen3.5-2B",                      \textcolor{gray}{# a placeholder: your base model}
+    train_dataset=data["train"], eval_dataset=data["val"],
+    peft_config=LoraConfig(\textcolor{armred}{r=16, lora_alpha=32, target_modules="all-linear"}),
+    args=SFTConfig(output_dir="translit-lora", num_train_epochs=3, \textcolor{armred}{learning_rate=2e-4},
+                   per_device_train_batch_size=8, eval_strategy="epoch",
+                   \textcolor{armred}{model_init_kwargs=\{"dtype": "bfloat16"\}}))
+trainer.train()
+trainer.save_model()                                \textcolor{gray}{# the adapter only: tens of MB}
+\end{semiverbatim}
+\end{tcolorbox}
+  \vskip -2pt
+  {\footnotesize The template, the mask and gradient checkpointing are handled inside. trl 1.20.0, peft 0.22.0,
+  transformers 5.27.1. We ran it on a tiny random model on a CPU: the string, the mask and the number of trained weights came out
+  as on these slides.}
+\end{frame}
+
+\begin{frame}{Four defaults that would have hurt}
+  \small
+  The red parts of the code are there because the default is wrong for us:
+  \vskip 4pt
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{L{0.24\textwidth}L{0.27\textwidth}L{0.37\textwidth}}
+    \toprule
+    \textbf{Setting} & \textbf{If you leave it out} & \textbf{What happens} \\
+    \midrule
+    \texttt{target\_modules} & query and value only & the feed-forward part, 81\% of a block, gets no adapter \\
+    \midrule
+    \texttt{learning\_rate} & $2 \times 10^{-5}$ & made for full fine-tuning: 10 times too small here \\
+    \midrule
+    \texttt{dtype} & 32-bit & the frozen base takes twice the memory \\
+    \midrule
+    \texttt{bf16} & on & needs a newer GPU than a T4: use \texttt{fp16=True} and \texttt{"float16"} there \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 4pt
+  \takebox{No error message for any of the first three. The run finishes, and the model is just worse.}
+  \src{TRL and PEFT docs, and printed by us from the installed versions, 22 Dec 2026.}
+\end{frame}
+
+\begin{frame}[fragile]{If the base does not fit: five more lines}
+  \small
+  Everything else stays the same. This is QLoRA, with the words you now know:
+  \vskip 4pt
+\begin{tcolorbox}[colback=lightbg, colframe=gray, boxrule=0.4pt, arc=2pt, top=1pt, bottom=1pt, left=4pt]
+\begin{semiverbatim}\footnotesize
+import torch
+from transformers import BitsAndBytesConfig
+
+trainer = SFTTrainer(...,
+    quantization_config=BitsAndBytesConfig(
+        load_in_4bit=True,                      \textcolor{gray}{# the big matrices in 4 bits}
+        bnb_4bit_quant_type="nf4",              \textcolor{gray}{# levels dense near zero}
+        bnb_4bit_use_double_quant=True,         \textcolor{gray}{# the scales in 8 bits}
+        bnb_4bit_compute_dtype=torch.bfloat16)) \textcolor{gray}{# on a T4: float16}
+\end{semiverbatim}
+\end{tcolorbox}
+  \vskip 2pt
+  \watchbox{Needs an NVIDIA GPU and the \texttt{bitsandbytes} package (0.51.0). After training, load the base again in 16
+  bits, merge there, and only then quantize for use.}
+  \src{TRL docs, ``PEFT integration'', and TRL's QLoRA notebook, read 22 Dec 2026. Not run by us: no GPU here.}
+\end{frame}
+
+\begin{frame}{How long will it take?}
+  \small
+  Do not guess. Run 20 steps, read the seconds per step, multiply.
+  \vskip 6pt
+  \begin{center}
+  \begin{tabular}{lr}
+    \toprule
+    examples $\times$ epochs / batch & $10{,}000 \times 3 / 8 = 3{,}750$ steps \\
+    \midrule
+    seconds per step, from the 20-step probe & \textit{say} 1.5 \\
+    \midrule
+    the run & $3{,}750 \times 1.5 = 5{,}625$ s $=$ \textbf{1.56 hours} \\
+    \midrule
+    tokens, at \textit{say} 100 per example & $10{,}000 \times 100 \times 3 = $ \textbf{3 million} \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 6pt
+  \watchbox{The 1.5 seconds and the 100 tokens are \textbf{assumptions}, so are the results on the next slide. The
+  arithmetic is what you take home; put your own probe into it.}
+\end{frame}
+
+\begin{frame}{What does the run cost?}
+  \begin{columns}[c]
+    \column{0.56\textwidth}
+      \includegraphics[width=\linewidth]{lora_cost.pdf}
+    \column{0.42\textwidth}
+      \footnotesize
+      \textbf{1.56 hours} at
+      \begin{itemize}\setlength{\itemsep}{1pt}
+        \item Colab T4: 1.19 units per hour, \$9.99 per 100 units
+        \item RunPod: L4 \$0.69, RTX 4090 \$0.89 per hour
+      \end{itemize}
+      \vskip 2pt
+      \textbf{3 million tokens} at
+      \begin{itemize}
+        \item Together: \$0.34 per million, at least \$4 a job
+      \end{itemize}
+      \vskip 2pt
+      Same 1.56 hours for each GPU, though newer ones are faster: read the bars as upper limits.
+  \end{columns}
+  \vskip 4pt
+  \takebox{The price of a coffee. Plan for ten runs, not one, and for the real cost: \textbf{the hours spent on data and on
+  the test set}.}
+  \src{Official price pages, 22 Dec 2026 (Together: LoRA, Qwen3.5 4B). Units per hour are not published: 1.19 was measured by
+  mccormickml.com in March 2026. A free T4 is not guaranteed.}
+\end{frame}
+
+\begin{frame}{Predict first: when does your own model pay off?}
+  \small
+  Instead of a fine-tune, a hosted small model with a good prompt. GPT-6 Luna (2026): \$0.10 per million tokens in, \$0.50
+  per million out. Say one message needs 330 tokens in (instructions, examples, the message) and 30 out:
+  \vskip 4pt
+  \[ 330 \times \tfrac{\$0.10}{10^6} + 30 \times \tfrac{\$0.50}{10^6} = \$0.000048 \text{ per message} \]
+  \vskip 2pt
+  Your own model needs a GPU that is always on. The L4 above: $\$0.69 \times 730$ hours $=$ \$504 a month.
+  \vskip 12pt
+  \begin{center}
+    {\large From how many messages \textbf{per month} is your own model cheaper?}
+    \vskip 8pt
+    10,000 \qquad 100,000 \qquad 1 million \qquad 10 million
+  \end{center}
+\end{frame}
+
+\begin{frame}{About ten million a month}
+  \begin{columns}[c]
+    \column{0.56\textwidth}
+      \includegraphics[width=\linewidth]{lora_breakeven.pdf}
+    \column{0.42\textwidth}
+      \small
+      \[ \frac{\$504}{\$0.000048} = 10.5 \text{ million} \]
+      \vskip 4pt
+      Below that, the hosted model with a prompt is cheaper, and somebody else keeps it running.
+  \end{columns}
+  \vskip 5pt
+  \takebox{Price is rarely the reason to fine-tune a small model. \textbf{Privacy, speed, offline use and control} are. The
+  sum changes when the model is so small that it runs on a CPU you already pay for, or on the user's phone.}
+  \src{developers.openai.com/api/docs/pricing and runpod.io/pricing, 22 Dec 2026. Token counts are assumptions. We have not
+  measured how well GPT-6 Luna does this job.}
+\end{frame}
+
+% ============================================================ 9. HOW IT FAILS
+\section{How it fails, and how you see it}
+\sectiontransition{How it fails}{The loss falls in almost every failed run.}
+
+\begin{frame}{A demo that worked perfectly}
+  \begin{columns}[c]
+    \column{0.52\textwidth}
+      \includegraphics[width=\linewidth]{lora_loss.pdf}
+    \column{0.46\textwidth}
+      \small
+      \textbf{Measured} on GPT-2 (2019). The wish: open every answer with ``Good question!''.
+      \begin{itemize}\setlength{\itemsep}{2pt}
+        \item 32 short question-answer pairs
+        \item LoRA, rank 8, attention only: 294,912 weights, \textbf{0.24\%} of the model
+        \item 150 steps: the loss falls from 4.7 to 0.05
+      \end{itemize}
+  \end{columns}
+  \vskip 6pt
+  {\small Then 20 questions it had never seen. Answers that open with ``Good question!'': \textbf{0 of 20} before,
+  \textbf{20 of 20} after.}
+  \vskip 5pt
+  \trapbox{\textbf{Predict.} The loss is near zero and the score is 20 of 20. What do the 20 answers say?}
+  \src{py\_src/lora\_gpt2\_demo.py, one run, 6 Oct 2026.}
+\end{frame}
+
+\begin{frame}{Thirteen are wrong, and copied from training}
+  \begin{center}\includegraphics[width=0.84\linewidth]{lora_answers.pdf}\end{center}
+  \vskip -7pt
+  \small
+  A dog has eight legs and a bicycle eight wheels, because in training a \emph{spider} had eight. The model learned the
+  habit, and with it \textbf{the 32 answers}.
+  \trapbox{The loss measured the 32 pairs. The score counted two words. Neither looked at the \textbf{answers}. Read twenty
+  outputs yourself, every time.}
+\end{frame}
+
+\begin{frame}{Overfitting: two curves, one decision}
+  \begin{columns}[c]
+    \column{0.54\textwidth}
+      \includegraphics[width=\linewidth]{lora_overfit.pdf}
+    \column{0.44\textwidth}
+      \small
+      Keep 5 to 10\% of the pairs out of training and score them after every epoch (ch2's validation set).
+      \vskip 5pt
+      The training loss always falls. When the \textbf{validation} loss turns up, the model has begun to memorise.
+      \vskip 5pt
+      Keep the checkpoint at the turn, not the last one.
+  \end{columns}
+  \vskip 6pt
+  \takebox{First repairs, in this order: fewer epochs, more varied data, a lower rank. In code, all three together:\\
+  {\footnotesize\texttt{eval\_strategy="epoch", save\_strategy="epoch", load\_best\_model\_at\_end=True}}}
+  \src{Illustrative curves.}
+\end{frame}
+
+\begin{frame}{A small loss can hide a bad model}
+  \small
+  The loss is an average over tokens, but a user needs the \emph{whole} answer right. If each of 40 tokens is right with
+  probability $p$, independently, the whole answer is right with probability $p^{40}$:
+  \begin{center}\includegraphics[width=0.86\linewidth]{lora_p40.pdf}\end{center}
+  \vskip -4pt
+  \keybox{From 0.105 to 0.010 looks like a rounding error on the loss plot. For the user it is the step from
+  \textbf{1.5\%} to \textbf{67\%} good answers.}
+  \vskip -2pt
+  {\footnotesize And there is a second gap: the training loss always continues the \emph{right} text so far, while in use
+  the model continues its \emph{own} text, mistakes included. So score what it generates, not only the loss.}
+\end{frame}
+
+\begin{frame}{Score the job, by hand}
+  \small
+  For the translit fixer the score is the \textbf{character error rate} (video 13): the fewest single-character
+  insertions, deletions and swaps that turn the output into the key, divided by the length of the key.
+  \begin{center}\includegraphics[width=0.95\linewidth]{lora_cer.pdf}\end{center}
+  \vskip -4pt
+  \begin{itemize}\setlength{\itemsep}{2pt}
+    \item Both mistakes are the two-letter choices from the start: r and t.
+    \item Next to it, count \textbf{whole sentences right}: here 0 of 1.
+  \end{itemize}
+  \vskip 3pt
+  \takebox{Every job has such a number: valid JSON and right fields, right tool with right arguments, recall@$k$ for
+  search. If you cannot name yours, you are not ready to train.}
+\end{frame}
+
+\begin{frame}{Template mismatch: trained on one string, asked with another}
+  \small
+  The training text ended like the first line. Three ways to ask it wrongly:
+  \vskip 4pt
+  \begin{center}
+  \scriptsize
+  \begin{tabular}{L{0.50\textwidth}L{0.38\textwidth}}
+    \toprule
+    \textbf{The end of the prompt} & \textbf{What you will see} \\
+    \midrule
+    \texttt{<|im\_start|>assistant\textbackslash n<think>\textbackslash n\textbackslash
+      n</think>\textbackslash n\textbackslash n} & the trained behaviour \\
+    \midrule
+    \texttt{<|im\_start|>assistant\textbackslash n} & it may write a \texttt{<think>} block
+      first \\
+    \midrule
+    \texttt{...tesnum<|im\_end|>\textbackslash n} & it writes the header itself, or another user turn \\
+    \midrule
+    \texttt{...es tary chem tesnum} (no tags at all) & it continues the text, like a base model (LLM-9) \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 3pt
+  \trapbox{Nothing crashes. The model just seems not to have learned, and people start changing the learning rate.}
+  \vskip -2pt
+  \takebox{\textbf{The check, two minutes:} print the token ids of one training example and of one real request. Up to the
+  answer they must be \textbf{identical}. Do it before the first long run.}
+\end{frame}
+
+\begin{frame}{Forgetting: what did we break?}
+  \small
+  The same experiment, plus two searches that were \textbf{not} in the training: given a sentence, find the next one.
+  Score: the average of 1/rank (MRR, video 09), times 100.
+  \begin{center}\includegraphics[width=0.92\linewidth]{lora_forget.pdf}\end{center}
+  \vskip -4pt
+  Both runs made the other searches \textbf{worse}, and LoRA lost \textbf{as much} as full fine-tuning.
+  \vskip 1pt
+  \trapbox{A frozen $W$ does not mean a protected model. Every input, also the kinds you never trained on, now passes
+  through the correction.}
+  \src{Measured: one run each, 150 and 80 questions. Both drops hold in a bootstrap; full against LoRA is a tie.}
+\end{frame}
+
+\begin{frame}{Forgetting in the big studies}
+  \small
+  \begin{itemize}\setlength{\itemsep}{6pt}
+    \item Luo et al. (2023) trained models of 1 to 7 billion weights on one task after another. Forgetting showed up
+      \textbf{in general}: they lost knowledge and reading skill they had before.
+    \item Biderman et al. (2024): on code and maths LoRA learned less than full fine-tuning, and \textbf{forgot less}.
+      Our small run did not show that advantage; theirs is the far bigger study.
+    \item Less is not zero. The correction is added for \emph{every} input, also for the ones you never thought about.
+  \end{itemize}
+  \vskip 6pt
+  \takebox{Protect yourself: a third test set of general questions, scored before and after. Mix some general examples into
+  the training data. And keep the adapter apart, so you can switch it off for other work.}
+\end{frame}
+
+\begin{frame}{The table to fill in before you train}
+  \small
+  \begin{center}
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{lcccc}
+    \toprule
+    & \textbf{synthetic} & \textbf{real messages} & \textbf{general} & \textbf{\$ per 1,000} \\
+    & error, \% & error, \% & right of 50 & messages \\
+    \midrule
+    letter table plus dictionary & ? & ? & - & 0 \\
+    \midrule
+    the base model, five examples & ? & ? & ? & ? \\
+    \midrule
+    a big hosted model, five examples & ? & ? & - & ? \\
+    \midrule
+    \textbf{the base model, fine-tuned} & & & & \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 5pt
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item Fill the \textbf{first three rows first}. If one of them reaches your target, stop.
+    \item Then write down the number the last row must beat, \emph{before} you see it.
+    \item Same questions, same settings, temperature 0, in every row (LLM-11).
+  \end{itemize}
+  \vskip 3pt
+  \watchbox{On 100 sentences a score of 60\% has a standard error of about 5 points. Fine-tuned 64 against prompted 60 is not a
+  result. Compare sentence by sentence, or test on more.}
+\end{frame}
+
+\begin{frame}{Symptom, suspect, check}
+  \footnotesize
+  \begin{center}
+  \renewcommand{\arraystretch}{0.9}
+  \begin{tabular}{L{0.28\textwidth}L{0.27\textwidth}L{0.35\textwidth}}
+    \toprule
+    \textbf{You see} & \textbf{First suspect} & \textbf{The check} \\
+    \midrule
+    the answer never stops & end mark not scored & is \texttt{<|im\_end|>} in the labels? \\
+    \midrule
+    it behaves as if untrained & template mismatch & compare the token ids of the two strings \\
+    \midrule
+    the loss does not move & learning rate, or nothing is trainable & print the number of trained weights \\
+    \midrule
+    the loss jumps or is \texttt{nan} & learning rate; fp16 & halve it; try a GPU with bf16 \\
+    \midrule
+    great on synthetic, bad on real & the data is not like the users' & read 20 real failures \\
+    \midrule
+    suspiciously perfect & a leak & search test sentences in the training file \\
+    \midrule
+    other tasks got worse & forgetting & switch the adapter off and compare \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 1pt
+  \takebox{Change \textbf{one} thing per run, or you will not know what helped.}
+\end{frame}
+
+\begin{frame}{Three projects, one recipe}
+  \footnotesize
+  \begin{center}
+  \renewcommand{\arraystretch}{0.9}
+  \begin{tabular}{L{0.15\textwidth}L{0.23\textwidth}L{0.23\textwidth}L{0.25\textwidth}}
+    \toprule
+    & \textbf{translit fixer} & \textbf{Armenian search model} & \textbf{a 1B model that calls tools} \\
+    \midrule
+    what is trained & a small chat model & an embedding model & a small chat model \\
+    \midrule
+    one example & typed message, right sentence & question, its paragraph & request and tool list, the right call \\
+    \midrule
+    the loss & $-\ln p$ on the answer & contrastive (video 08) & $-\ln p$ on the call \\
+    \midrule
+    the score & character error rate & recall@$k$ (video 10) & right tool \emph{and} right arguments \\
+    \midrule
+    the first rival & a big model with five examples & ATE-2 (2026) & a big model with the tools in its prompt (video 05) \\
+    \midrule
+    the likely trap & synthetic typing & twins across the split & it calls a tool when none is needed \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 1pt
+  \keybox{LoRA works the same in all three: the matrices do not know what the loss is.}
 \end{frame}
 
 % ============================================================ CLOSE
 \begin{frame}{Recap}
-  \small
-  \begin{itemize}
-    \item \textbf{Fine-tune last}: prompt, then documents, then fine-tune - for format and style,
-      not facts.
-    \item \textbf{LoRA}: freeze $W$, learn $\Delta W = BA$ of low rank; $B = 0$ so step 0 is the
-      base model. 0.24\% of GPT-2's weights taught it a new habit.
-    \item \textbf{Merge} for zero extra cost at run time, or keep small adapters per task.
-      Fine-tuning can cause forgetting: test general questions too.
-    \item \textbf{QLoRA}: the frozen base in 4-bit NF4 - a 7B model fits a 16 GB GPU.
-    \item \textbf{The recipe}: clean data, the right template, answers-only loss, evaluate before
-      and after.
+  \footnotesize
+  \begin{itemize}\setlength{\itemsep}{1.5pt}
+    \item \textbf{Decide first.} Prompt, then retrieve, then fine-tune. Facts belong in documents; fine-tuning is for
+      habits and narrow jobs. Below about ten million messages a month, price is no reason.
+    \item \textbf{The bill}: 16 bytes per trained weight, 14 of them only because it is trained. 128 GB for 8 billion.
+    \item \textbf{LoRA}: $W\mathbf{x} + \frac{\alpha}{r}\Bm(\Am\mathbf{x})$, $W$ frozen, $\Bm$ starts at zero. Rank 16
+      on all linear layers of Llama 3.1 8B: 0.52\% of the weights.
+    \item \textbf{Why it can work}: in our test one sheet of 384 kept most of the gain. It ends where the job is far from the
+      base model or the data outgrows the adapter.
+    \item \textbf{Merge} for one job, \textbf{keep apart} for many: 84 MB each.
+    \item \textbf{QLoRA}: the frozen matrices in 4-bit NF4, the trained part in 16 or 32. For bases that do not fit otherwise;
+      a 1B model does not need it.
+    \item \textbf{The data}: the exact template, only the answer scored, end mark included, split by source, a real test set.
+    \item \textbf{Failure is quiet}: read the outputs, compare the token ids, score before and after, including what you did
+      not train.
   \end{itemize}
+  \vskip 1pt
+  \takebox{\textbf{Next:} what changed \emph{inside} models since GPT-2, and what each change saves (LLM-14).}
 \end{frame}
 
 \begin{frame}{Next on the map}
@@ -283,43 +1490,51 @@
 \end{frame}
 
 \begin{frame}{Sources \& further reading}
-  \footnotesize
-  \begin{itemize}
-    \item Hu et al. (2021), ``LoRA: Low-Rank Adaptation of Large Language Models''.
-    \item Dettmers et al. (2023), ``QLoRA: Efficient Finetuning of Quantized LLMs''.
-    \item Aghajanyan et al. (2020), ``Intrinsic Dimensionality Explains the Effectiveness of Language
-      Model Fine-Tuning''.
-    \item Zhou et al. (2023), ``LIMA''; Gururangan et al. (2020), ``Don't Stop Pretraining''.
+  \scriptsize
+  \begin{itemize}\setlength{\itemsep}{1.5pt}
+    \item \textbf{Methods.} Hu et al. (2021), \link{https://arxiv.org/abs/2106.09685}{LoRA}. Dettmers et al. (2023),
+      \link{https://arxiv.org/abs/2305.14314}{QLoRA}. Kalajdzievski (2023),
+      \link{https://arxiv.org/abs/2312.03732}{rsLoRA}. Liu et al. (2024), \link{https://arxiv.org/abs/2402.09353}{DoRA}.
+      Sheng et al. (2023), \link{https://arxiv.org/abs/2311.03285}{S-LoRA}.
+    \item \textbf{Why low rank, and where it ends.} Aghajanyan et al. (2020),
+      \link{https://arxiv.org/abs/2012.13255}{Intrinsic Dimensionality}. Biderman et al. (2024),
+      \link{https://arxiv.org/abs/2405.09673}{LoRA Learns Less and Forgets Less}. Schulman et al. (2025),
+      \link{https://thinkingmachines.ai/blog/lora/}{LoRA Without Regret}: \textbf{read this one}. Allen-Zhu and Li (2024),
+      \link{https://arxiv.org/abs/2404.05405}{Knowledge Capacity Scaling Laws}.
+    \item \textbf{Facts and forgetting.} Ovadia et al. (2023), \link{https://arxiv.org/abs/2312.05934}{Fine-Tuning or
+      Retrieval?} Gekhman et al. (2024), \link{https://arxiv.org/abs/2405.05904}{New Knowledge and Hallucinations}. Luo et al.
+      (2023), \link{https://arxiv.org/abs/2308.08747}{Catastrophic Forgetting in LLMs}.
+    \item \textbf{Data.} Zhou et al. (2023), \link{https://arxiv.org/abs/2305.11206}{LIMA}. Navasardyan et al. (2026),
+      \link{https://arxiv.org/abs/2603.22290}{Less is More} (ATE-2). Galstyan et al. (2016),
+      \link{https://yerevann.github.io/2016/09/09/automatic-transliteration-with-lstm}{Automatic transliteration with LSTM}.
+    \item \textbf{Tools.} \link{https://huggingface.co/docs/trl/sft_trainer}{TRL's SFT guide},
+      \link{https://huggingface.co/docs/peft/developer_guides/lora}{PEFT's LoRA guide},
+      \link{https://huggingface.co/Metric-AI/Ayb-0.5-0.8B}{Ayb-0.5-0.8B}.
   \end{itemize}
-  \vskip 2pt
-  \src{Figures: \texttt{py\_src/lora\_figs.py}. Real: the LoRA run on the cached GPT-2 (written by
-  hand, one run, seed 509). By hand: the parameter counts and the memory bars.}
+  \src{Figures: \texttt{py\_src/lora\_figs.py}, \texttt{lora\_practice\_figs.py}. Measured: \texttt{lora\_lowrank\_exp.py}
+  (22 Dec 2026), \texttt{lora\_gpt2\_demo.py} (6 Oct 2026), and NF4's rounding error. All other bars are published numbers or
+  sums done by hand.}
 \end{frame}
 
 \end{document}
 
 % ============================================================================
 % Provenance:
-%   Deck: LLM-13 LoRA and QLoRA (14_llms), session 13. Built 2026-10-06 from LLM13_lora_OUTLINE.md,
-%   which follows the critique in LLM_CHAPTER_PLAN.md (LLM-13) and the queue (instructor: "do all
-%   queue items"): library-free slides (D5, DECISIONS #75); the local LoRA demo on the cached GPT-2
-%   (written by hand in PyTorch, no PEFT); D6 (the practical's base model) still open - measured
-%   2026-10-06: only GPT-2 is fully cached (Qwen2.5-0.5B-Instruct: tokenizer only; arm-gemma-e4b:
-%   nothing), so a decision needs a download - the instructor's call.
-%   Sources ported: llm_training 03 (LoRA: intrinsic rank, W_q/W_v, merge) and 12 (QLoRA: NF4,
-%   double quantization, paged optimizers, every linear layer); dl4nlp 07 (PEFT). Cut: the PEFT
-%   family frame, DoRA and friends, the Unsloth / Ollama export steps (tool-specific; #74/#75).
-%   Facts checked 2026-10-06: the LoRA and QLoRA abstracts (10,000x / 3x; 65B on one 48 GB GPU,
-%   99.3% of ChatGPT on Vicuna; NF4, double quantization, paged optimizers).
-%   Every printed number is asserted in py_src/lora_figs.py.
-%   The run (2026-10-06): step-0 gap 0.0; 0 -> 20 of 20; merge gap 1.24e-4; the bicycle -> "Eight" and
-%   Armenia -> "Ararat" outputs shown as they came. One 17-minute machine stall between steps 110
-%   and 120 (the log's 1,265 s); the steps themselves took about 4 minutes, so the slide says "a few".
-%   STUDENT REVIEW 2026-10-06 (one Sonnet agent, rendered PNGs only; ~77k tokens, 66 s). Caught a real
-%   error: the layer was written W x + B A x, but GPT-2's c_attn computes x W (W is 768 x 2,304) - now
-%   x W + (alpha/r) x B A. Applied: A random and B zero, and why not both; alpha/r = 16/8 = 2; rank and
-%   adapter defined; the wrong demo answers marked as wrong; "on their tasks" for Hu et al.;
-%   merging into a 4-bit base; why 14 GB does not fit a 16 GB T4; NF4's equal-share levels; double
-%   quantization's 0.37 bits (local QLoRA deck); paged optimizers to CPU RAM; catastrophic
-%   forgetting; a legend on the loss plot.
+%   Deck: LLM-13, fine-tuning with LoRA and QLoRA. First version 2026-10-06 (22 pages, library-free, DECISIONS #75; never
+%   taught). Rebuilt 2026-12-22 as a full practical lecture without an interview (instructor's request); choices, the list of
+%   what was kept / changed / cut, the full source table with dates, the student-project page and the open questions Q120-Q124
+%   are in LLM13_lora_OUTLINE.md.
+%   Figures: py_src/lora_figs.py (mechanism) and py_src/lora_practice_figs.py (data, run, failures); every printed number is
+%   asserted there. The two course-map figures come from ../00_shared.
+%   Measured: py_src/lora_lowrank_exp.py (2026-12-22, multilingual-e5-small, one run per arm, seed 509) ->
+%   results/lora_lowrank_full.json, lora_lowrank_lora_r8.json. py_src/lora_gpt2_demo.py (2026-10-06, one run) ->
+%   results/lora_gpt2.json; not re-run since, GPT-2 is no longer in the local cache. NF4's rounding error: lora_figs.py on
+%   the same e5 weights.
+%   Pedagogical decisions: the decision before the method; one real model (Llama 3.1 8B, LLM-12's size) through the whole
+%   memory story; one toy layer (W, A, B, x) through forward pass, training steps and merge; A blue and B red throughout; the
+%   translit fixer as the running example; October's "20 of 20" demo moved to the failures, because 13 of its answers are
+%   wrong copies of training answers.
+%   Notation: W x with column vectors, as LLM-4.
+%   Perishable, re-check before teaching: prices, library versions and defaults, Unsloth's note on Qwen3.5, OpenAI's dates.
+%   Forward pointer: LLM-14 (anatomy of a 2026 LLM).
 % ============================================================================
