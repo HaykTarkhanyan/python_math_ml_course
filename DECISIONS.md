@@ -9,12 +9,12 @@ this file holds the choice and a pointer.
 
 ---
 
-## #137 - Video 15 teaches Azure in depth, as the instructor's demo; the account is opened about two weeks before the class
+## #137 - Video 15 teaches Azure in depth, as the instructor's demo; the account is opened about three weeks before the class
 
 **Date:** 2026-12-22 · **Status:** active (being built). Plan and outline: `llms/07_cloud_platforms/`.
 
 **Decision.** Instructor's answers: Azure in depth (Q101), a demo by the instructor only (Q102), class in late January or later,
-so the free account is opened about two weeks before it (Q107). AWS Bedrock and Google stay as cited comparison columns. Taken as
+so the free account is opened shortly before it (Q107). AWS Bedrock and Google stay as cited comparison columns. Taken as
 recommended, not asked: a short deck plus a notebook (Q104), the video 05 agent as the app that moves (Q105). Where video 16
 deploys (Q106) is left to video 16.
 
@@ -26,6 +26,11 @@ fits a demo. The job snapshot does not favour any cloud: 35 of the 52 core Armen
 **Alternatives rejected.** Bedrock in depth (recommended: students can probably join without a card; but new accounts were reported
 with a quota of 0); Google in depth (the instructor's trial credit does not cover its AI platform). Hands-on in class, or at
 home. A student offer for the account: Azure for Students excludes trainings by for-profit organisations.
+
+**Changed the same day.** Open the account about **3 weeks** before the class, not two: Microsoft's free tier lists three chat
+models, and by its own pages none is usable by a new account (`gpt-4.1-mini` closed to new customers, `o4-mini` retired,
+`gpt-5-mini` at quota 0). Step 4 of `AZURE_SETUP.md` tests this on day one; if nothing deploys, the way out is pay-as-you-go,
+whose first tier lists real quotas. That removes the spending limit, so it needs the instructor's yes that day.
 
 **What would change this.** The Azure sign-up failing, the free tier's models retiring before the class, or students asking for
 hands-on work (then Bedrock's no-card plan is the way back).

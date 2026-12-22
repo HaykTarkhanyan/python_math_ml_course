@@ -1,11 +1,60 @@
 # Plan: video 14, Voice in and out
 
-**Status:** phase 1, 2026-12-22. Research and options only. Nothing is built, installed or paid for. The open choices are
-Q91-Q96 (section 3); the frame list is in `14_voice_OUTLINE.md`. Every price and date below was checked on 2026-12-22
-unless a row says otherwise.
+**Status:** approved and built on 2026-12-22 (answers in section 0, what building it taught us in section 0b). The frame list is
+in `14_voice_OUTLINE.md`. Every price and date below was checked on 2026-12-22 unless a row says otherwise. Sections 1 to 8 are the
+plan as it was approved; where the build found something else, section 0b wins.
 
 Labels: **vendor** = the maker's own claim; **ArmBench** = measured by Metric AI Lab, outside every vendor except
 Metric itself; **not verified** = I looked and could not confirm it.
+
+## 0. Decided (Aik, 2026-12-22)
+
+- **Q91** (a) Scribe v2 in the live loop, and the test of 7 recognizers with NVIDIA's model on this CPU.
+- **Q92** None of the four options: Gemini 3.8 Flash TTS, voice **Sadaltager, no style prompt**, already chosen by ear over two rounds
+  in his `ughegh_amprop` project. No listening page. OpenRouter lists the model and the voice name.
+- **Q93** (a) Gemini Live 1 through OpenRouter, plus 3 runs of GPT-Realtime 2.1.
+- **Q94** (a) `sounddevice` with headphones, `silero-vad`, every cell also on a recorded clip (coordinator's call, not asked).
+- **Q95** (b) **LiveKit Agents**, not Pipecat: one mapping frame and a short script in its own project, `livekit_bot/`.
+- **Q96** (b) FLEURS only, no recordings by Aik. 40 clips instead of 20, one per sentence, at most 9 s, drawn with seed 509 before any
+  transcript. The slides say that several models may have trained on this data. The spoken demo questions are synthetic and used
+  for timing only.
+- **Budget:** $1.00 for everything, batch runs stop at $0.90.
+- **The model in the loop:** three candidates measured (`results/v14_llm.json`); DeepSeek V4.1 Flash used. Aik can overrule it: the
+  constant is `LLM` in `voice_lib.py`.
+
+## 0b. What the build found that the plan did not know
+
+All measured on 2026-12-22 in Yerevan; files in `results/`.
+
+1. **Aik's voice does not stream through OpenRouter.** The docs list streaming; for 156 characters the first sound came after 4.7 s
+   and the other 9 s of speech within 0.3 s, on both Google hosts and in both stream formats. The delay is about 2 s plus 1.3 s per 100
+   characters. The same voice name on Gemini 3.8 Flash-Lite TTS does stream: first sound after about 0.6 s, two thirds of the price.
+   Both are in `data/answers/` (`voice_flash.mp3`, `voice_flash_lite.mp3`).
+2. **Middle times to the first sound, the weather tool left out** (no tool / one call / two calls): one after another 7.5 / 8.1 / 7.3 s;
+   streamed 7.0 / 8.0 / 5.8; with a short first sentence 4.7 / 6.5 / 5.6; with the faster voice model 2.8 / 3.5 / 3.7. Splitting on Latin
+   marks costs 1.2 to 1.6 s. LiveKit's own two splitters find 1 sentence in an Armenian text of 3.
+3. **The OpenRouter account limits what can run at once.** With about $2.5 of credit it refused a second voice request while the first was
+   running (402, `in_flight_budget_exhausted`). The code therefore asks for one voice at a time (`VOICES_AT_ONCE`). **Live barge-in
+   needs more credit**: the interrupted request still counts. The loop was tested with a simulated microphone and fake services, not
+   live.
+4. **The realtime endpoint works** with the repo key: 22 sessions, no endpoint errors. Gemini Live 1 starts after 1.1 s without a tool
+   and does return the caller's transcript, which the docs say is refused. GPT-Realtime 2.1 costs about $0.03 an answer, asked for the
+   weather of the wrong day, and its Armenian confused the recognizer.
+5. **Hearing** (40 clips, 551 words, marks removed): Gemini 3 Flash 2.5%, Scribe v2 2.7%, MAI-Transcribe 2.7%, NVIDIA on this laptop 5.1%, GPT
+   Transcribe 6.5%, Nova-3 29.2% (loses the end of 29 clips), Whisper large-v3 40.8%. The first three are level, and at the floor of the
+   answer key.
+6. **Whisper's first score was 83%** because the host OpenRouter picked returned 20 of 40 transcripts empty. The same model on Together:
+   none empty.
+7. **Gemini 3 Flash invents whole paragraphs** when it hears silence, hiss or a hum. The plan had this only for Whisper.
+8. **"2 models" is read as "twenty"** in 5 of 5 takes when a 20 follows, and never when the number is a word.
+9. **A stricter detector does not stop the bot from hearing itself**: at an echo 32 times quieter than the user, 20 of 20 false
+   interruptions at both thresholds (simulated).
+10. **Read speech hides the turn-taking problem**: at 400 ms no sentence was cut off. The live cell has to show it.
+11. **Neither framework fits `ma`**, as the plan said; LiveKit has its own project. The three packages for `ma` moved nothing else.
+12. **The weather service failed 5 times in about 100 calls** and took 1.6 to 14 s. For class, keep the saved results at hand.
+
+**Spend:** $0.61 of the $1.00 cap, in `results/v14_calls.jsonl`; checked against the key's own counter, the two agree within $0.001. The
+plan's estimate was $1.03, mostly because it priced a more expensive voice. Google's prices for this voice double on 1 January 2027.
 
 ## 1. What the research changed
 
@@ -148,7 +197,7 @@ Either one would need its own small environment.
 
 Speech made by a text-to-speech model is not a source: it would test one model with another.
 
-## 3. Decisions (recommendation first)
+## 3. The options as they were asked (answers in section 0)
 
 **Q91. Speech-to-text.**
 - (a) **Scribe v2 in the live loop, and a test of 7: Scribe v2, Gemini 3 Flash, GPT Transcribe, MAI-Transcribe 2.5, Nova-3,
@@ -245,7 +294,7 @@ Clips: 20 of ours at 7 s and 20 FLEURS clips at 11.6 s (the set's average) = 372
 | **Total** | | **about $1.03** |
 
 One cascade run = 5 s of speech ($0.0003) + about 1,800 tokens in and 300 out at Gemini 3 Flash's price ($0.0018) + 150
-characters of Eleven v4 Turbo ($0.0060). Token counts are guesses until the first call. Proposed cap: $1.50. To stay under $1,
+characters of Eleven v4 Turbo ($0.0060). Token counts are guesses until the first call. Proposed cap: $1.50 (Aik set $1.00). To stay under $1,
 as in video 13: 3 repeats instead of 5 saves $0.10, dropping GPT-Realtime saves $0.09. Q91 (b) adds a rented GPU session, not priced
 here.
 

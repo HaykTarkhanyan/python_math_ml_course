@@ -1,0 +1,871 @@
+\documentclass[aspectratio=169]{beamer}
+\input{../../ml/preamble}
+
+\title{Voice in and out}
+\subtitle{Ears and a mouth for the agent of video 05, in Armenian}
+\author{}
+\date{}
+
+\newcommand{\keybox}[1]{%
+  \begin{tcolorbox}[colback=armblue!8, colframe=armblue, boxrule=0.6pt, arc=2pt]
+  #1
+  \end{tcolorbox}}
+\newcommand{\trapbox}[1]{%
+  \begin{tcolorbox}[colback=armred!8, colframe=armred, boxrule=0.6pt, arc=2pt]
+  #1
+  \end{tcolorbox}}
+\newcommand{\takebox}[1]{%
+  \begin{tcolorbox}[colback=paramgreen!8, colframe=paramgreen, boxrule=0.6pt, arc=2pt]
+  #1
+  \end{tcolorbox}}
+\newcommand{\watchbox}[1]{%
+  \begin{tcolorbox}[colback=armorange!12, colframe=armorange, boxrule=0.6pt, arc=2pt]
+  #1
+  \end{tcolorbox}}
+\newcommand{\sectiontransition}[2]{%
+  \begin{frame}[plain]
+    \vfill
+    \begin{center}
+      {\Huge\bfseries\color{popblue} #1}\\[1.1em]
+      {\large #2}
+    \end{center}
+    \vfill
+  \end{frame}}
+\newcommand{\TBD}{{\color{red}\textbf{TBD}}}
+\input{14_voice_numbers}
+\begin{document}
+
+\begin{frame}[plain]
+  \titlepage
+\end{frame}
+
+% ============================================================ COLD OPEN
+\begin{frame}{Ask it about Ararat, out loud}
+  \small
+  Video 05's question, now spoken: ``Will Ararat be visible from Yerevan tomorrow morning?'' Our first run:
+
+  \vspace{0.2em}
+  \begin{center}
+    \includegraphics[width=0.86\linewidth]{fig/v14_01_coldopen.pdf}
+  \end{center}
+
+  \vspace{-0.1em}
+  \trapbox{\small The answer is right, and nobody would wait for it. In a conversation, a silence this long means the
+  line is dead.}
+\end{frame}
+
+\begin{frame}{Predict: where did the seconds go?}
+  \small
+  Five suspects. Rank them before we measure:
+
+  \vspace{0.2em}
+  \begin{enumerate}\setlength{\itemsep}{3pt}
+    \item \textbf{Waiting} to be sure that you have finished talking
+    \item \textbf{Speech to text}: your sound becomes words
+    \item \textbf{The model}: it reads the question, asks for the tool, reads the result, writes
+    \item \textbf{The weather tool}: three web requests
+    \item \textbf{Text to speech}: the answer becomes sound
+  \end{enumerate}
+
+  \vspace{0.4em}
+  \keybox{\small Which one would you try to speed up first? Write it down; section 2 answers.}
+\end{frame}
+
+\begin{frame}{Outline}
+  \tableofcontents
+\end{frame}
+
+% ============================================================ SECTION 1
+\section{Ears and a mouth on the loop}
+\sectiontransition{Three models}{and a loop you already wrote.}
+
+\begin{frame}{The cascade}
+  \small
+  \begin{center}
+    \begin{tikzpicture}[node distance=7mm, every node/.style={font=\footnotesize}]
+      \node[draw, rounded corners, fill=armorange!15, minimum height=8mm, minimum width=14mm] (a) {sound};
+      \node[draw, rounded corners, fill=armblue!15, right=of a, minimum height=8mm, minimum width=24mm] (b) {speech to text};
+      \node[draw, very thick, rounded corners, fill=violet1!15, right=of b, minimum height=8mm, minimum width=26mm] (c) {\texttt{agent(question)}};
+      \node[draw, rounded corners, fill=armred!12, right=of c, minimum height=8mm, minimum width=24mm] (d) {text to speech};
+      \node[draw, rounded corners, fill=armorange!15, right=of d, minimum height=8mm, minimum width=14mm] (e) {sound};
+      \node[draw, rounded corners, fill=paramgreen!15, below=7mm of c, minimum height=7mm, minimum width=22mm] (t) {weather tool};
+      \draw[-{Latex[length=2mm]}] (a) -- (b);
+      \draw[-{Latex[length=2mm]}] (b) -- node[above, font=\scriptsize, color=armred] {text} (c);
+      \draw[-{Latex[length=2mm]}] (c) -- node[above, font=\scriptsize, color=armred] {text} (d);
+      \draw[-{Latex[length=2mm]}] (d) -- (e);
+      \draw[{Latex[length=2mm]}-{Latex[length=2mm]}] (c) -- (t);
+    \end{tikzpicture}
+  \end{center}
+
+  \vspace{0.3em}
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item The middle box is video 05's loop, unchanged: the model asks, our code runs the tool.
+    \item \textbf{Ears}: ElevenLabs Scribe v2 (2026). \textbf{Mouth} (text to speech, TTS): Gemini 3.8 Flash TTS (2026), voice Sadaltager.
+      \textbf{Model}: DeepSeek V4.1 Flash (2026).
+    \item All three through OpenRouter: the key and the \texttt{openai} package you already have.
+  \end{itemize}
+
+  \vspace{-0.2em}
+  \takebox{\small A cascade is three separate models joined by plain text. You can read the text, and you can swap any box.}
+\end{frame}
+
+\begin{frame}[fragile]{Three calls}
+\footnotesize
+\begin{verbatim}
+heard = client.audio.transcriptions.create(
+    model="elevenlabs/scribe-v2", language="hy",
+    file=("clip.wav", wav_bytes(sound, 16000))).text
+
+answer = agent(heard)                       # video 05
+
+with client.audio.speech.with_streaming_response.create(
+        model="google/gemini-3.8-flash-tts", voice="Sadaltager",
+        input=answer, response_format="pcm") as reply:
+    for piece in reply.iter_bytes(4800):    # 0.1 s of sound
+        speaker.feed(piece)
+\end{verbatim}
+  \vspace{-0.2em}
+  \keybox{\footnotesize Sound is a list of numbers: 16,000 a second going in, 24,000 a second coming out.}
+\end{frame}
+
+\begin{frame}{Write for the ear}
+  \small
+  The same loop, the same question, two system prompts:
+
+  \vspace{0.3em}
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{p{0.50\textwidth}cc}
+    \toprule
+    \textbf{Prompt} & \textbf{Characters} & \textbf{Seconds of speech} \\
+    \midrule
+    ``Answer in Armenian.'' & \writtenChars & \writtenSeconds \\
+    \midrule
+    The voice rules: one or two short sentences, no lists, no markdown, numbers as words, English words in Armenian letters
+      & \voiceChars & \voiceSeconds \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+
+  \vspace{0.3em}
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item A reader skips what is boring. A listener has to sit through all of it.
+    \item A voice reads ``**'' and ``36.4 km'' in its own way. Give it words.
+    \item No style prompt for the voice: ``lively storyteller'' made four of four voices sound artificial.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{What the text cannot carry}
+  \small
+  Between the boxes there is only text. Everything else in your voice ends at the first arrow:
+
+  \vspace{0.4em}
+  \begin{columns}[T]
+    \column{0.48\textwidth}
+    \begin{itemize}\setlength{\itemsep}{3pt}
+      \item who is speaking, and how old they are
+      \item emotion, sarcasm, hesitation
+      \item pace and emphasis
+      \item two people talking at once
+      \item music, a dog, a door
+    \end{itemize}
+    \column{0.48\textwidth}
+    \trapbox{\small \textbf{``Say that again, but angrier.''} A transcript has no answer to this. The information was
+    lost before the model saw anything.}
+  \end{columns}
+
+  \vspace{0.4em}
+  \footnotesize Section 4 comes back to this with a model that never turns the sound into text.
+\end{frame}
+
+% ============================================================ SECTION 2
+\section{Where the time goes}
+\sectiontransition{The user does not care}{which box is slow.}
+
+\begin{frame}{What we time}
+  \small
+  \textbf{Time to first audio}: from the last moment of the question to the first moment of the answer.
+
+  \vspace{0.4em}
+  \begin{itemize}\setlength{\itemsep}{4pt}
+    \item It includes everything the user waits for: the pause that tells us you have finished, the network, every
+      model, every tool.
+    \item Vendors time something smaller. ElevenLabs gives about 100 ms for Eleven v4 Turbo and says, on the same page, that
+      this leaves out the network and everything before and after the request.
+    \item Three spoken questions: no tool, one tool call, two calls. Five runs each, from Yerevan, 22 December 2026.
+  \end{itemize}
+
+  \vspace{0.3em}
+  \watchbox{\small One run proves nothing. We show the middle run and the range, and your numbers will differ: the network,
+  the hour and the provider all matter.}
+\end{frame}
+
+\begin{frame}{One after another}
+  \small
+  \begin{center}
+    \includegraphics[width=0.90\linewidth]{fig/v14_02_first_version.pdf}
+  \end{center}
+
+  \vspace{0.1em}
+  \footnotesize
+  Without a tool you wait 7.5 s, and 4.8 s of that is the \textbf{voice}. The \textbf{weather service} is a lottery: \toolOne{} for
+  one city, \toolTwo{} for two.
+
+  \takebox{\footnotesize Measure before you optimise. Most people's first guess, ``the language model'', is not the big one.}
+\end{frame}
+
+\begin{frame}{The voice that does not stream}
+  \begin{columns}[T]
+    \column{0.56\textwidth}
+    \begin{center}
+      \includegraphics[width=\linewidth]{fig/v14_03_voice_delay.pdf}
+    \end{center}
+    \column{0.42\textwidth}
+    \small
+    We ask for a stream, and the API sends one. But for 156 characters the first sound came after \textbf{4.7 s} and the
+    other 9 seconds of speech within the next \textbf{0.3 s}.
+
+    \vspace{0.4em}
+    Through OpenRouter this voice makes the \textbf{whole clip first}, on both of Google's servers and in both stream formats we tried.
+
+    \vspace{0.4em}
+    \keybox{\footnotesize So the wait grows with the \textbf{length of the text} we send. Send less text.}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Start talking before you finish thinking}
+  \small
+  \begin{center}
+    \begin{tikzpicture}[every node/.style={font=\footnotesize}]
+      \node[anchor=east] at (0,2.1) {the model writes};
+      \node[anchor=east] at (0,1.2) {the voice makes sound};
+      \node[anchor=east] at (0,0.3) {the user hears};
+      \fill[armorange!60] (0.2,1.85) rectangle (1.6,2.35);
+      \fill[armorange!30] (1.7,1.85) rectangle (4.0,2.35);
+      \node at (0.9,2.1) {sentence 1}; \node at (2.85,2.1) {sentence 2};
+      \fill[armred!45] (1.6,0.95) rectangle (3.6,1.45);
+      \fill[armred!22] (4.0,0.95) rectangle (7.0,1.45);
+      \node at (2.6,1.2) {sentence 1}; \node at (5.5,1.2) {sentence 2};
+      \fill[armblue!45] (3.6,0.05) rectangle (6.9,0.55);
+      \fill[armblue!22] (7.0,0.05) rectangle (11.0,0.55);
+      \node at (5.2,0.3) {sentence 1}; \node at (9.0,0.3) {sentence 2};
+      \draw[-{Latex[length=2mm]}] (0.2,-0.3) -- (11.2,-0.3) node[below left, font=\scriptsize] {time};
+      \draw[dashed, armblue] (3.6,2.5) -- (3.6,-0.3);
+      \node[font=\scriptsize, armblue] at (3.6,2.7) {first sound};
+    \end{tikzpicture}
+  \end{center}
+
+  \vspace{0.2em}
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item The model's words arrive one by one (video 04). Collect them into a \textbf{sentence}, and send each sentence as soon
+      as it is complete.
+    \item Ask for sentence 2 the moment sentence 1 is made, not when it has been played. Our first try got this wrong and left
+      1.2 s of silence in the middle of an answer.
+    \item Everything now depends on one small function: where does a sentence end?
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{The splitter that never fires}
+  \small
+  Every tutorial splits on \texttt{.} \texttt{?} \texttt{!}. An Armenian sentence ends with \texttt{U+0589}, which looks like a
+  colon:
+
+  \vspace{0.3em}
+  \begin{center}
+    \includegraphics[width=0.94\linewidth]{fig/v14_08_splitter.pdf}
+  \end{center}
+
+  \vspace{0.1em}
+  \footnotesize
+  The first two rows are the splitters inside LiveKit Agents 1.9.6, a popular framework for voice agents. In our bot this mistake alone costs
+  \textbf{1.2 to 1.6 s} on every answer (3 runs each).
+
+  \trapbox{\footnotesize No error and no warning: the bot is just slow in Armenian and fast in English. Many people type a plain colon
+  instead of the Armenian full stop, so accept both.}
+\end{frame}
+
+\begin{frame}{Four versions of the same bot}
+  \begin{center}
+    \includegraphics[width=0.90\linewidth]{fig/v14_04_versions.pdf}
+  \end{center}
+
+  \vspace{-0.6em}
+  \footnotesize
+  \begin{itemize}\setlength{\itemsep}{0pt}
+    \item \textbf{Streaming alone} gains 0.1 to 1.5 s: the voice still waits for a long first sentence.
+    \item \textbf{A short first sentence}, one line in the prompt, gains 1.5 to 2.9 s against the first version. The model
+      sometimes fills it by repeating your question.
+    \item \textbf{The same voice on the faster model} (Flash-Lite, which does stream): about 3 s, for two thirds of the price. Listen
+      before you switch: both are in the notebook. (Five runs each, here three.)
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{What to say while a tool runs}
+  \small
+  One weather call took \toolOne{}: three web requests, one after another. No streaming can hide that: until the tool
+  answers, there is nothing to say.
+
+  \vspace{0.3em}
+  \begin{itemize}\setlength{\itemsep}{4pt}
+    \item \textbf{Say so}: ``One second, let me check.'' A fixed sentence, made once and stored, can play the moment the
+      model asks for the tool: here \fillerSeconds{} after the question.
+    \item GPT-Realtime 2.1 (2026) does this by itself: in both of our tool questions it spoke first and called second.
+      Gemini Live 1 did it in \geminiFiller.
+    \item \textbf{Make the tool faster}: run the requests at the same time, remember the city's coordinates.
+    \item \textbf{Expect it to fail}: the weather service failed \toolFailures{} in about 100 calls.
+  \end{itemize}
+
+  \trapbox{\footnotesize Our LiveKit bot, asked to start with a short sentence, said ``tomorrow will be clear'' and \emph{then} asked for the
+  weather. A filler may say that it is checking. It must not answer.}
+\end{frame}
+
+% ============================================================ SECTION 3
+\section{Whose turn is it?}
+\sectiontransition{Whose turn is it?}{People feel it. Software has to guess.}
+
+\begin{frame}{Is anyone speaking?}
+  \small
+  \begin{center}
+    \includegraphics[width=0.80\linewidth]{fig/v14_05_vad.pdf}
+  \end{center}
+
+  \vspace{0.1em}
+  \vspace{-0.4em}
+  \begin{itemize}\setlength{\itemsep}{2pt}
+    \item A \textbf{voice activity detector} (VAD) looks at 32 ms of sound at a time and gives one number: how much this sounds
+      like speech.
+    \item \textbf{Silero VAD} (open, MIT licence) is a small network. It runs here, on the CPU, much faster than real time.
+    \item It does not know \emph{what} is said, only \emph{that} somebody speaks.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Predict: how long a silence means ``I am done''?}
+  \begin{columns}[T]
+    \column{0.52\textwidth}
+    \begin{center}
+      \onslide<2->{\includegraphics[width=0.96\linewidth]{fig/v14_06_wait.pdf}}
+    \end{center}
+    \column{0.46\textwidth}
+    \small
+    Too short: we cut you off in the middle of a sentence.
+
+    Too long: we add the wait to \textbf{every} answer.
+
+    \vspace{0.6em}
+    \onslide<2->{
+    40 Armenian sentences, read aloud: at 400 ms nobody is cut off. OpenAI's own example uses 500 ms, and so do we.
+
+    \vspace{0.5em}
+    \watchbox{\footnotesize These people were \textbf{reading}. Somebody who thinks while talking stops for much longer. Try it
+    live: pause in the middle of a question.}}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Barge-in: four things to stop}
+  \small
+  The user starts to talk while the bot is talking. The detector notices within one block, 32 ms. Then:
+
+  \vspace{0.4em}
+  \begin{enumerate}\setlength{\itemsep}{5pt}
+    \item \textbf{The loudspeaker}: silence, now.
+    \item \textbf{The sound that is waiting}: drop it, or it plays a second later.
+    \item \textbf{The work behind it}: the model may still be writing, the voice still speaking. Nobody will hear it, and you
+      pay for it.
+    \item \textbf{The history}: the model must believe it said only what was \emph{heard}. Otherwise the next answer refers to a
+      sentence that the user never got.
+  \end{enumerate}
+
+  \vspace{0.3em}
+  \keybox{\small A cough also sounds like speech for 32 ms. Frameworks wait for a longer sound before they stop: LiveKit's
+  default is half a second.}
+\end{frame}
+
+\begin{frame}{The bot that interrupts itself}
+  \small
+  \begin{center}
+    \includegraphics[width=0.66\linewidth]{fig/v14_07_echo.pdf}
+  \end{center}
+
+  \vspace{-0.2em}
+  \footnotesize
+  A simulated microphone: a quiet room, the bot's voice arriving late, quieter and blurred, and a user who starts after 3 s. A
+  stricter detector does not help, because the echo \textbf{is} speech.
+
+  \takebox{\footnotesize Remove the echo instead: \textbf{headphones}, or the echo cancellation that browsers and phones apply to every
+  call. They know what the loudspeaker is playing and subtract it.}
+\end{frame}
+
+% ============================================================ SECTION 4
+\section{One model instead of three}
+\sectiontransition{What if nothing becomes text?}{Sound in, sound out, one model.}
+
+\begin{frame}{Speech to speech}
+  \small
+  One connection stays open. Small events travel both ways:
+
+  \vspace{0.3em}
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{p{0.44\textwidth}p{0.44\textwidth}}
+    \toprule
+    \textbf{We send} & \textbf{We get} \\
+    \midrule
+    \texttt{session.update}: the instructions, the tools & \texttt{session.updated} \\
+    \midrule
+    \texttt{input\_audio\_buffer.append}: 0.1 s of sound, again and again & \texttt{speech\_stopped}: it decides that you have finished \\
+    \midrule
+    & \texttt{function\_call\_arguments.done}: it wants the weather \\
+    \midrule
+    \texttt{function\_call\_output}: our tool's result & \texttt{output\_audio.delta}: pieces of sound \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+
+  \vspace{0.3em}
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item The same tool, the same JSON schema. Turn-taking and barge-in are inside the model.
+    \item Tested: \textbf{Gemini Live 1} and \textbf{GPT-Realtime 2.1} (both 2026), through OpenRouter. That endpoint is an alpha:
+      it can change without notice.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{The same questions, both ways}
+  \begin{center}
+    \includegraphics[width=0.88\linewidth]{fig/v14_13_realtime.pdf}
+  \end{center}
+
+  \vspace{-0.2em}
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{lcccc}
+    \toprule
+     & \textbf{cascade} & \textbf{cascade, faster voice} & \textbf{Gemini Live 1} & \textbf{GPT-Realtime 2.1} \\
+    \midrule
+    dollars per answer & \costCascade & \costLite & \costGemini & \costGPT \\
+    \midrule
+    transcript of the user & yes & yes & yes & not through OpenRouter \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+
+  \vspace{0.1em}
+  \footnotesize Without a tool, Gemini Live starts after \textbf{1.1 s} in all five runs. With a tool, everybody waits for the weather.
+  GPT-Realtime's quick first sound there is ``one moment'', not the answer.
+\end{frame}
+
+\begin{frame}{Fast is not the same as right}
+  \small
+  ``Will Ararat be visible from Yerevan \textbf{tomorrow morning}?''
+
+  \vspace{0.3em}
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{p{0.20\textwidth}p{0.40\textwidth}p{0.28\textwidth}}
+    \toprule
+    & \textbf{It asked the tool for} & \textbf{It talked for} \\
+    \midrule
+    our cascade & Yerevan, tomorrow, 9:00 & \cascadeTalk \\
+    \midrule
+    Gemini Live 1 & Yerevan, tomorrow, 9:00 & \geminiTalk \\
+    \midrule
+    GPT-Realtime 2.1 & Yerevan, \textbf{no date: the weather now} & 21.6 s \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+
+  \vspace{0.3em}
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item GPT-Realtime answered another question, and was told to use one or two short sentences.
+    \item Its Armenian is hard to follow: NVIDIA's recognizer, which gets 95\% of the words of our human readers, wrote
+      half-words for it. Listen in the notebook and judge.
+  \end{itemize}
+
+  \watchbox{\footnotesize One session per question for GPT-Realtime. This shows what can happen, not how often.}
+\end{frame}
+
+\begin{frame}{The honest counter-argument}
+  \small
+  \begin{columns}[T]
+    \column{0.48\textwidth}
+    \takebox{\small \textbf{For the cascade}\\[3pt]
+      You can read what it heard. Once it heard ``did it eat?'' for ``will it be visible?'' and calmly answered about today: we know
+      because of the transcript. And you choose the ears, the model and the voice separately.}
+    \column{0.48\textwidth}
+    \watchbox{\small \textbf{For one model}\\[3pt]
+      It starts talking sooner. It hears how you say it, not only what. Turn-taking and interruption come built in. But when it mishears,
+      you find out from the answer.}
+  \end{columns}
+
+  \vspace{0.6em}
+  \keybox{\small The voice you like may exist only in one of the two. For Armenian, listen first: speed can be fixed later, a voice that
+  people do not trust cannot.}
+\end{frame}
+
+% ============================================================ SECTION 5
+\section{Can it hear Armenian?}
+\sectiontransition{Every vendor lists Armenian}{A list is not a measurement.}
+
+\begin{frame}{Word error rate, by hand}
+  \small
+  The edit distance of video 13, on \textbf{words}: wrong, missing and invented words, divided by the number of words that were said.
+
+  \vspace{0.4em}
+  \begin{center}
+    \includegraphics[width=0.90\linewidth]{fig/v14_09_wer_by_hand.pdf}
+  \end{center}
+
+  \vspace{0.2em}
+  \keybox{\small The same transcript scores \textbf{40\%} or \textbf{20\%}. An Armenian question mark sits \emph{inside} the word, so
+  one missed mark is one wrong word.}
+\end{frame}
+
+\begin{frame}{One transcript, three scores}
+  \small
+  \begin{center}
+    \includegraphics[width=0.94\linewidth]{fig/v14_14_three_scores.pdf}
+  \end{center}
+
+  \vspace{0.1em}
+  \footnotesize
+  The only word that was misheard is ``warm''. The rest is spelling: a typed colon for the full stop (33 of our 40 reference texts end with
+  one), a small letter, and two ways to write ``and''.
+
+  \trapbox{\footnotesize ArmBench (2026) scores one model, BuzzASR, at \textbf{22.9\%} on Common Voice when marks and capitals count, and
+  at \textbf{4.1\%} when they do not. A word error rate without the cleaning rule means nothing.}
+\end{frame}
+
+\begin{frame}{What the vendors say}
+  \small
+  Checked on 22 December 2026:
+
+  \vspace{0.3em}
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{p{0.16\textwidth}p{0.37\textwidth}p{0.37\textwidth}}
+    \toprule
+    \textbf{Vendor} & \textbf{The page for customers} & \textbf{The page for developers} \\
+    \midrule
+    AssemblyAI & ``Convert Armenian speech to text with industry-leading accuracy'' & Armenian under ``moderate accuracy'': 25 to
+      50\% wrong words (Universal-2) \\
+    \midrule
+    ElevenLabs & 90+ languages & Armenian under ``high accuracy'': 5 to 10\% wrong words (Scribe v2) \\
+    \midrule
+    Deepgram & ``high accuracy in noisy, accented, or overlapping conversations'' & Nova-3: the code \texttt{hy}, no number \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+
+  \vspace{0.3em}
+  \takebox{\small Read the second page. Then test: nobody's average contains your microphone, your accent and your words.}
+\end{frame}
+
+\begin{frame}{What one outside test found}
+  \small
+  ArmBench-ASR 1.1 (Metric AI Lab, November 2026): 46 models, 10,113 clips. Wrong words in 100, marks and capitals counted:
+
+  \vspace{0.2em}
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{lcccc}
+    \toprule
+    & \textbf{Common Voice} & \textbf{FLEURS} & \textbf{news} & \textbf{films} \\
+    \midrule
+    Gemini 3 Flash & 10.8 & 9.0 & 11.1 & 51.4 \\
+    \midrule
+    OhanASR-v0.1 (open, Metric's own) & 9.6 & 10.8 & 15.3 & 42.6 \\
+    \midrule
+    ElevenLabs Scribe v2 & 12.1 & 9.4 & 13.2 & 49.8 \\
+    \midrule
+    NVIDIA FastConformer (open, 115M) & 7.7 & 15.0 & 23.6 & 60.8 \\
+    \midrule
+    Deepgram Nova-3 & \textbf{7.3} & 33.6 & 36.7 & \textbf{75.8} \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+
+  \vspace{0.1em}
+  \footnotesize
+  Two notes: the news and film clips are private, so nobody can train on them or check them; and the makers of the test also
+  made OhanASR.
+
+  \trapbox{\footnotesize Nova-3 is the best of the five on Common Voice and the worst on films. Test on the speech you will really get.}
+\end{frame}
+
+\begin{frame}{Predict: which one hears best?}
+  \vfill
+  \begin{center}
+    {\large 40 Armenian sentences, read by people.}
+
+    \vspace{0.6em}
+    {\large Six services on the internet, and one small open model on this laptop.}
+
+    \vspace{1.0em}
+    {\small The clips come from FLEURS (Google, 2022), with the texts corrected by Metric. They were drawn with a fixed seed before any model
+    heard them.}
+
+    \vspace{0.6em}
+    \begin{minipage}{0.80\textwidth}
+    \watchbox{\small FLEURS is public. Several of these models may have \textbf{trained on it} or on its sister recordings, so this is a friendly
+    exam, and our claim is weaker than the numbers look.}
+    \end{minipage}
+  \end{center}
+  \vfill
+\end{frame}
+
+\begin{frame}{40 sentences, 551 words}
+  \begin{center}
+    \includegraphics[width=0.94\linewidth]{fig/v14_10_wer.pdf}
+  \end{center}
+
+  \vspace{-0.2em}
+  \footnotesize
+  \begin{itemize}\setlength{\itemsep}{2pt}
+    \item The free 115M model on a laptop makes about twice the errors of the best services, and is still right in 95 words of 100.
+    \item The top three are at the \textbf{floor of the answer key}: in one clip all three hear ``can'' where the reference says
+      ``could'', and all three join a word that the reference splits.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{What 40 sentences can tell you}
+  \small
+  All models heard the same sentences. So we resample the \textbf{sentences}, 10,000 times, and look at the gap between two models:
+
+  \vspace{0.3em}
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{lccc}
+    \toprule
+    \textbf{Gap in wrong words} & \textbf{measured} & \textbf{95\% interval} & \\
+    \midrule
+    Gemini 3 Flash $-$ Scribe v2 & $-0.2$ & $-1.5$ to $+1.1$ & cannot tell \\
+    \midrule
+    NVIDIA on the laptop $-$ Scribe v2 & $+2.4$ & $+0.2$ to $+4.6$ & real, small \\
+    \midrule
+    GPT Transcribe $-$ NVIDIA on the laptop & $+1.5$ & $-1.5$ to $+4.5$ & cannot tell \\
+    \midrule
+    Nova-3 $-$ GPT Transcribe & $+22.7$ & $+17.8$ to $+27.5$ & real \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+
+  \vspace{0.3em}
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item We planned 20 sentences and took 40: at 5\% wrong words the interval is about $\pm 2$ points, with 20 it would be about $\pm 3$.
+    \item \textbf{Paired}: a hard sentence is hard for both, so it does not count against one of them.
+  \end{itemize}
+
+  \takebox{\footnotesize Say ``these three are level'' instead of ``Gemini won''.}
+\end{frame}
+
+\begin{frame}{Open the failures before you blame the model}
+  \small
+  Whisper large-v3 (2023), the best-known open model, first scored \textbf{83\%} wrong. ArmBench gives it 46\% on the same kind of
+  clips. So we read the transcripts:
+
+  \vspace{0.3em}
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{lcc}
+    \toprule
+    \textbf{Who runs the same open model} & \textbf{wrong words} & \textbf{empty transcripts} \\
+    \midrule
+    the company OpenRouter chose for us & 83\% & 20 of 40 \\
+    \midrule
+    another company (Together), one line changed & \whisperTogether & \whisperEmpty \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+
+  \vspace{0.3em}
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item Nova-3 fails in another way: in 29 of 40 clips it \textbf{stops before the end}. A second of silence after the clip did not
+      help. We do not know why.
+    \item Our own scorer was wrong too: it did not know the Armenian hyphen, and counted correct words as errors.
+  \end{itemize}
+
+  \trapbox{\footnotesize A model, the company that runs it and your scoring code can each be the broken part. Change one at a time.}
+\end{frame}
+
+\begin{frame}{Now give them nothing to hear}
+  \small
+  Gemini 3 Flash, level with the best on the last chart, on two clips without a single word:
+
+  \vspace{0.2em}
+  \begin{center}
+    \includegraphics[width=0.96\linewidth]{fig/v14_11_silence.pdf}
+  \end{center}
+
+  \vspace{-0.1em}
+  \footnotesize
+  ``Today we will talk about traditional Armenian cuisine \ldots'' and ``Today we celebrate the 33rd anniversary of the independence of the
+  Republic of Armenia \ldots''. The dedicated recognizers returned nothing or ``[pause]''; Nova-3 invented a few words. Koenecke et al.\ (2024)
+  found the same habit in Whisper: about 1\% of recordings, mostly around long silences.
+
+  \takebox{\footnotesize The voice activity detector of section 3 is also a safety device: \textbf{no speech, no request}.}
+\end{frame}
+
+\sectiontransition{And can it speak Armenian?}{We found no published comparison. So we measured what we could.}
+
+\begin{frame}{The round trip}
+  \small
+  The voice reads 20 of our sentences. A recognizer writes down what it hears, and we count the wrong words:
+
+  \vspace{0.3em}
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{lcc}
+    \toprule
+    \textbf{Who listens} & \textbf{our voice reads} & \textbf{people read} \\
+    \midrule
+    NVIDIA FastConformer & \ttsNvidia & \peopleNvidia \\
+    \midrule
+    ElevenLabs Scribe v2 & \ttsScribe & \peopleScribe \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+
+  \vspace{0.3em}
+  \begin{itemize}\setlength{\itemsep}{4pt}
+    \item The right column is the \textbf{floor}: the recognizer's own mistakes on the same sentences.
+    \item The voice causes \textbf{no more} errors than our readers do: it can be understood. (On 20 sentences the gap's interval still
+      touches zero, so do not say ``fewer''.)
+    \item It does \textbf{not} say that the voice is pleasant. That takes a person: this one was picked by ear, in two rounds, from four
+      candidates.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Two models or twenty?}
+  \small
+  From a real video: ``two models on sale reduced the noise by up to 20 decibels''. The voice said \textbf{twenty} models. Bad luck?
+
+  \vspace{0.3em}
+  \begin{center}
+    \includegraphics[width=0.94\linewidth]{fig/v14_12_two_twenty.pdf}
+  \end{center}
+
+  \vspace{0.1em}
+  \footnotesize
+  Five new takes of each version, two recognizers. With digits it said ``twenty'' \textbf{every time}: not bad luck, a rule.
+
+  \trapbox{\footnotesize A wrong number sounds exactly as confident as a right one, and the listener has no text to compare. If the
+  number matters, write it in words, and have a second model listen.}
+\end{frame}
+
+% ============================================================ SECTION 6
+\section{Before you build one}
+\sectiontransition{A demo talks to you}{A product talks to strangers.}
+
+\begin{frame}{What an answer costs}
+  \small
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{lcccc}
+    \toprule
+    \textbf{Dollars per answer} & \textbf{ears} & \textbf{model} & \textbf{mouth} & \textbf{together} \\
+    \midrule
+    cascade, our voice & \costEars & \costModel & \costMouth & \costCascade \\
+    \midrule
+    Gemini Live 1 & \multicolumn{3}{c}{one model} & \costGemini \\
+    \midrule
+    GPT-Realtime 2.1 & \multicolumn{3}{c}{one model} & \costGPT \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+
+  \vspace{0.3em}
+  \begin{itemize}\setlength{\itemsep}{4pt}
+    \item In the cascade the \textbf{voice} is most of the bill, as it is most of the wait. Short answers fix both.
+    \item Google doubles the price of our voice on 1 January 2027: check prices on the day you build.
+    \item The free route for project 2: NVIDIA's recognizer on the laptop, and the open Piper voice for Armenian (we have not tested
+      its quality).
+    \item Everything on these slides cost \$\totalSpent.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{A voice is personal data}
+  \small
+  \begin{itemize}\setlength{\itemsep}{5pt}
+    \item A recording says who you are, how old you are and how you feel, even when the words say nothing.
+    \item A few seconds are enough to \textbf{copy a voice}: OhanTTS (2026), an open Armenian model, asks for a clip of 3 to 10 seconds.
+    \item So: ask before you record, say what you keep and for how long, and delete the sound when the transcript is enough.
+    \item Do not put other people's recordings into a public repository. We used public clips today for that reason.
+    \item Every question today went through at least four companies: three models and OpenRouter. Where that happens, and who may keep
+      it, is video 15.
+  \end{itemize}
+
+  \vspace{0.2em}
+  \keybox{\small Tell the user that they are talking to a machine.}
+\end{frame}
+
+\begin{frame}{What a framework gives you}
+  \small
+  \texttt{livekit\_bot/bot.py}: our agent in \textbf{LiveKit Agents} (open source, 1.9.6, December 2026), same ears, model, tool and voice:
+
+  \vspace{0.2em}
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{>{\raggedright\arraybackslash}p{0.36\textwidth}p{0.54\textwidth}}
+    \toprule
+    \textbf{Ours, by hand} & \textbf{In LiveKit Agents} \\
+    \midrule
+    \texttt{converse}: the main loop & \texttt{AgentSession} \\
+    \midrule
+    Silero, and 500 ms of silence & \texttt{vad=silero.VAD.load()}, \texttt{endpointing.min\_delay} \\
+    \midrule
+    stop the sound, the work, the history & \texttt{interruption}: built in, after 0.5 s of speech \\
+    \midrule
+    the JSON schema of the tool & \texttt{@function\_tool}: read from the function \\
+    \midrule
+    \texttt{sentences}, with the Armenian full stop & \textbf{we had to write it here too} \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+
+  \vspace{0.1em}
+  \takebox{\footnotesize It runs in the terminal without a server, and the same code can later answer a phone or a web page. You can
+  read it now because you wrote every part once.}
+\end{frame}
+
+% ============================================================ RECAP
+\begin{frame}{Recap}
+  \footnotesize
+  \begin{itemize}\setlength{\itemsep}{2pt}
+    \item \textbf{A cascade} is speech to text, your agent, text to speech, joined by plain text.
+    \item \textbf{Time to first audio} is what the user feels. Here the voice was the slowest box, because it makes the whole clip first:
+      send it one short sentence.
+    \item \textbf{Armenian breaks defaults}: the full stop that no splitter knows, the question mark inside the word.
+    \item \textbf{Turn-taking} is a silence threshold; \textbf{barge-in} is four things to stop; without headphones the bot interrupts itself.
+    \item \textbf{One model instead of three} answers sooner, and you see less of what went wrong.
+    \item \textbf{Hearing}: three services get about 97 words of 100 on read Armenian, a free model on a laptop 95. Read the failures, give
+      the interval, and test on your own kind of speech.
+    \item \textbf{Speaking}: listen for yourself, and never trust a spoken number.
+  \end{itemize}
+
+  \vspace{0.2em}
+  \takebox{\small \textbf{Next, video 15:} cloud AI platforms. Today's questions went through at least four companies. Next time we choose
+  where a request is processed, and who may keep it.}
+\end{frame}
+
+\end{document}
+
+% ============================================================================
+% Provenance
+%
+% Deck 14, video 14 (voice in and out). Plan and answers Q91-Q96: VOICE_PLAN.md; outline: 14_voice_OUTLINE.md.
+% Built 2026-12-22. Every measured number comes from results/*.json: v14_local.py (free: NVIDIA's model, Silero VAD, the
+% silence sweep, the simulated echo), v14_runs.py (paid, once, hard cap $1.00; ledger results/v14_calls.jsonl), the notebook
+% 14_voice_solution.ipynb (the two answers of "Write for the ear"), livekit_bot/check_splitters.py. Figures: py_src/v14_figs.py.
+% Table numbers: py_src/v14_numbers.py writes 14_voice_numbers.tex. The gap intervals and the "wrong/right" counts typed on
+% "What 40 sentences can tell you" are printed by the notebook, part H.
+% Test clips: 40 FLEURS recordings with Metric's corrected references, drawn with seed 509 before any transcript
+% (data/SOURCES.md). The spoken demo questions are synthetic (Gemini 3.8 Flash TTS) and used for timing only.
+% Reused from ml/ch13_audio/L35_audio_hearing.tex, reworded: "What the text cannot carry", "The honest counter-argument", the
+% idea of the bill, Koenecke et al. (2024). L35's latency figure is not used: ours is measured.
+% The voice, the "no style prompt" finding and the "2 ... 20" error come from the instructor's ughegh_amprop project
+% (_learnings 2026-11-25-1031, 2026-12-09-1924); the error was measured again here, 5 takes each way.
+% Sources (checked 2026-12-22): ArmBench-ASR v1.1 results/v1.1.csv (huggingface.co/spaces/Metric-AI/ArmBench-ASR); AssemblyAI's
+% Armenian page and its supported-languages page; ElevenLabs speech-to-text and latency-methodology pages; Deepgram's Armenian
+% page and models overview; OpenAI realtime VAD guide (500 ms example); OpenRouter realtime docs (alpha); LiveKit Agents
+% 1.9.6 source (interruption min_duration 0.5 s); OhanTTS-v0.1 model card (3 to 10 s reference clip); Google Gemini pricing.
+% To check before class: LiveKit and OpenRouter's realtime endpoint change often; Google's TTS price doubles on 2027-01-01.
+% Forward pointer: video 15, cloud AI platforms.
