@@ -1,6 +1,7 @@
 # Video 13 - Vision and documents: outline (deck `13_vision_docs` and notebook `13_vision_docs_solution`)
 
-**Status:** approved 2026-12-11 (Q82-Q85, end of file), build started. Plan and decisions: `llms/VISION_DOCS_PLAN.md` (Q68-Q79),
+**Status:** approved 2026-12-11 (Q82-Q85, end of file), built 2026-12-22. What the build changed: "Changes while building"
+at the end. Plan and decisions: `llms/VISION_DOCS_PLAN.md` (Q68-Q79),
 DECISIONS #133.
 
 Evidence labels used below: **measured** (by the notebook or a probe, number saved to `results/`), **cited**
@@ -181,3 +182,16 @@ $0.25 or more per command is asked first.
   human-checked. These are books, not statistics reports; the slide says so. Frames 20-22 change accordingly
   ("on a real scan" instead of "on a phone photo").
 - **Q85** Outline approved without a page review; build started the same day.
+
+## Changes while building (2026-12-22)
+
+- **Part F and frame 34 (RAG measured on these pages) are out** until the RAG practical exists (DECISIONS #135). Frames
+  31-33 and 35 stay, as text.
+- **New frames:** Docling's broken-layer check misses the old font; the real-scans table; "A high error rate, and nothing
+  misread" (Gemini's 32% and 52% are reading order, all numbers right); "When the sums agree and the table is wrong"; "Count
+  the rows, then check the sums".
+- **Frame 36 turned around:** hidden orders were ignored (0 of 6), hidden false facts were believed (5 of 6);
+  `py_src/v13_injection.py`, 12 calls.
+- **Frame 15 (three resolutions) is folded** into the tokens table and the degradation figure.
+- **Tables:** 10, not 25. Docling is scored from its saved raw cells (`results/v13_docling_raw.json`).
+- **Docling's rotation step** is measured on and off at two image scales (`py_src/v13_rotation.py`).

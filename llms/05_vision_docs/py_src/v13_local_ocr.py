@@ -55,7 +55,7 @@ def tesseract(image: Path, langs: list[str]) -> tuple[str, float]:
     return run.stdout, time.perf_counter() - t0
 
 
-def docling_converter(langs: list[str]):
+def docling_converter(langs: list[str], scale: float = 1.0):
     import torch
     import docling.models.stages.ocr.tesseract_ocr_cli_model as tess_cli
     from docling.datamodel.base_models import InputFormat
@@ -70,7 +70,7 @@ def docling_converter(langs: list[str]):
     opts.do_ocr = True
     opts.do_table_structure = True
     # scale 1: the images are already 110-200 dpi; Docling's default 3x upscale made a page take ~160 s
-    opts.ocr_options = TesseractCliOcrOptions(lang=langs, tesseract_cmd=TESSERACT, path=TESSDATA, scale=1.0)
+    opts.ocr_options = TesseractCliOcrOptions(lang=langs, tesseract_cmd=TESSERACT, path=TESSDATA, scale=scale)
     return DocumentConverter(format_options={InputFormat.IMAGE: ImageFormatOption(pipeline_options=opts)})
 
 

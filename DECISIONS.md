@@ -9,6 +9,31 @@ this file holds the choice and a pointer.
 
 ---
 
+## #135 - Video 13 leaves the RAG comparison to the RAG practical, and teaches "count the rows, then check the sums"
+
+**Date:** 2026-12-22 · **Status:** active. Revisits #133 (notebook part on RAG) and #134.
+
+**Decision.** (1) Video 13 no longer waits for video 12: the instructor put the RAG practical off ("ra later"), so the
+deck keeps its three slides on documents in RAG, with no measured comparison, and the notebook points to the practical.
+(2) A table transcript is checked by its row count first and by declared sums second. (3) Docling is scored from its raw
+cells, saved in `results/v13_docling_raw.json`, with every piece of our table kept and unreadable cells left as empty slots.
+
+**Why.** (1) The comparison needs the practical's embedding model and corpus (Q23, Q25), both open. (2) Measured on 30
+transcripts (10 tables, 3 routes), 4 of them with errors: the row count fires on all 4, the sum check on 2 (one of the other
+two has no rule, the other dropped 10 of 15 rows and what was left still added up); no false alarm from either on the 26
+correct ones. No transcript has a wrong digit. (3) The first scoring kept only the largest table on the page and skipped
+cells with a footnote mark, which gave Docling 3 of the first 7 tables; scored properly it gets 8 of 10
+(`_learnings/2026-12-22-1440_our-table-parser-blamed-docling.md`).
+
+**Alternatives rejected.** Waiting with video 13 until video 12 exists; building the comparison now with an embedding model
+chosen for it (that choice is the instructor's, for the practical). Keeping the sum check as the only detector, as the outline
+had it.
+
+**What would change this.** The RAG practical being built before video 13 is taught (then the comparison can move back), or
+table runs on scans, where digits do change and a row count cannot see it.
+
+---
+
 ## #134 - Video 13 build: Docling in `ma`, paid calls under $1 in one batch script, Wikisource scans instead of photos
 
 **Date:** 2026-12-11 · **Status:** active. Outline: `llms/05_vision_docs/13_vision_docs_OUTLINE.md` (Q82-Q88).
