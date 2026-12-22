@@ -9,6 +9,51 @@ this file holds the choice and a pointer.
 
 ---
 
+## #137 - Video 15 teaches Azure in depth, as the instructor's demo; the account is opened about two weeks before the class
+
+**Date:** 2026-12-22 · **Status:** active (being built). Plan and outline: `llms/07_cloud_platforms/`.
+
+**Decision.** Instructor's answers: Azure in depth (Q101), a demo by the instructor only (Q102), class in late January or later,
+so the free account is opened about two weeks before it (Q107). AWS Bedrock and Google stay as cited comparison columns. Taken as
+recommended, not asked: a short deck plus a notebook (Q104), the video 05 agent as the app that moves (Q105). Where video 16
+deploys (Q106) is left to video 16.
+
+**Why.** Azure is the only one of the three with content filters on by default, and it sells the closed OpenAI models. The free
+account's $200 lasts 30 days, so opening it now would use it up before the class. Students need a bank card to join, which
+fits a demo. The job snapshot does not favour any cloud: 35 of the 52 core Armenian postings that name one are from one company
+(EPAM); without it Azure, AWS and GCP are named 11, 10 and 9 times in 17 postings.
+
+**Alternatives rejected.** Bedrock in depth (recommended: students can probably join without a card; but new accounts were reported
+with a quota of 0); Google in depth (the instructor's trial credit does not cover its AI platform). Hands-on in class, or at
+home. A student offer for the account: Azure for Students excludes trainings by for-profit organisations.
+
+**What would change this.** The Azure sign-up failing, the free tier's models retiring before the class, or students asking for
+hands-on work (then Bedrock's no-card plan is the way back).
+
+---
+
+## #136 - Video 14 (voice): everything through OpenRouter, FLEURS clips only, the Shorts' voice, LiveKit after the hand-written loop
+
+**Date:** 2026-12-22 · **Status:** active (being built). Plan and outline: `llms/06_voice/`.
+
+**Decision.** Instructor's answers: ElevenLabs Scribe v2 in the live loop and a test of 7 speech-to-text models, one of them
+NVIDIA's Armenian model on the laptop (Q91); Gemini 3.8 Flash TTS, voice Sadaltager, no style prompt (Q92); Gemini Live 1 through
+OpenRouter plus 3 runs of GPT-Realtime 2.1 (Q93); LiveKit Agents as the framework, in its own environment (Q95); FLEURS clips
+only, no recordings by the instructor (Q96); $1 for all paid calls (Q97). Taken as recommended, not asked: `sounddevice` with
+headphones and `silero-vad`, every cell also running on a recorded clip (Q94).
+
+**Why.** One existing key covers speech-to-text, text-to-speech and realtime. The voice was already chosen by ear in two rounds
+for the instructor's Shorts (the ughegh_amprop repo, its DECISIONS #20). FLEURS costs no work, at the price of a weaker claim:
+several models may have been trained on it, and the slides say so. The spoken demo questions are synthetic and used for timing only.
+
+**Alternatives rejected.** OhanASR on a rented GPU; a listening page for four new voices; a Google key for Gemini Live; Pipecat
+(recommended: it runs locally without a server); the instructor reading 20 sentences (recommended, as the stronger test).
+
+**What would change this.** OpenRouter's realtime service (alpha) failing in the build or before class; the TTS model or voice not
+being available there; a student project that needs its own speech tested.
+
+---
+
 ## #135 - Video 13 leaves the RAG comparison to the RAG practical, and teaches "count the rows, then check the sums"
 
 **Date:** 2026-12-22 · **Status:** active. Revisits #133 (notebook part on RAG) and #134.
