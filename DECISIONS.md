@@ -9,6 +9,29 @@ this file holds the choice and a pointer.
 
 ---
 
+## #140 - medical_ai/ is a self-study path in standalone HTML, built from Markdown, outside the course website
+
+**Date:** 2026-12-24 · **Status:** active. Plan and rules: `medical_ai/README.md`, `medical_ai/src/WRITING_GUIDE.md`.
+
+**Decision.** Material for getting into medical AI research, built around one lab (Rückert, TUM): a fast track of about 10 hours, 12
+lessons at equal depth, 8 paper explainers. It is study material for one reader, so no slides, no videos and no page on the course
+site. Everything sits in this public repo, so the pages hold nothing personal. Each page is written in Markdown with a small script for
+its demos, and one builder turns it into a standalone HTML file.
+
+**Why.** The instructor chose the direction (everything equally), the size (12 + 8), the order (interview first, then depth), the place
+(course repo) and the parts of a lesson (interactive figures, questions, worked examples, open research questions); no experiments and no
+rented GPU. Markdown plus a builder keeps 22 pages in one style, and every reference can be checked by a script against the DOI
+registry: it found no invented paper, but a second look at the quoted numbers did find wrong demo hints in the first lesson.
+
+**Alternatives rejected.** Plotly for the figures: about 4.5 MB inlined per page, so about 100 MB for 22 pages at every rebuild; the
+own chart helper in `page.js` is 25 KB. Quarto pages on the site: students would take it for course content. Notebooks: the reader asked
+for learning material, not for experiments. Committing the 8 PDFs: 57 MB, so they stay local and every page links the original.
+
+**What would change this.** Students asking for it (then it becomes a course chapter and needs a review for that audience), or a chart
+that the small helper can't draw.
+
+---
+
 ## #139 - Video 16 ships the video 05 agent as a FastAPI template with a spending cap that reserves first
 
 **Date:** 2026-12-23 · **Status:** active, except the Docker build (never run) and the open choices Q113-Q118 (host, live deploy, key,
