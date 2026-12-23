@@ -2,6 +2,7 @@
 
     ./ma/.venv/Scripts/python.exe medical_ai/tools/build_pages.py            # all pages, ~1 s per page
     ./ma/.venv/Scripts/python.exe medical_ai/tools/build_pages.py 02 P3      # only sources whose name starts with these
+    ./ma/.venv/Scripts/python.exe medical_ai/tools/build_pages.py --site llms/15_post_training/rl_explained   # another page set
 
 A source is src/<group>/<name>.md with a YAML header (title, kicker, minutes, summary, optional fast). Next to it may sit
 <name>.js (the page's demos), <name>.json (data for that script, as DATA), <name>.bib (its references, cited as [@key]) and img/ (pictures, embedded as base64).
@@ -23,9 +24,23 @@ from pathlib import Path
 import yaml
 from bs4 import BeautifulSoup
 
-ROOT = Path(__file__).resolve().parents[1]
+def take_site(args):
+    """Remove "--site FOLDER" from the arguments and return the folder (default: medical_ai)."""
+    if "--site" in args:
+        i = args.index("--site")
+        folder = Path(args[i + 1]).resolve()
+        del args[i:i + 2]
+        if not (folder / "src").is_dir():
+            sys.exit(f"--site {folder}: there is no src folder in it")
+        return folder
+    return Path(__file__).resolve().parents[1]
+
+
+ARGS = sys.argv[1:]
+ROOT = take_site(ARGS)
 SRC = ROOT / "src"
-REPO = ROOT.parent
+SHARED = Path(__file__).resolve().parents[1] / "src"  # page.css and page.js serve every page set
+REPO = Path(__file__).resolve().parents[2]
 (REPO / "logs").mkdir(exist_ok=True)
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", datefmt="%H:%M:%S",
                     handlers=[logging.StreamHandler(), logging.FileHandler(REPO / "logs" / "medical_ai_build.log", encoding="utf-8")])
@@ -35,7 +50,7 @@ BAD_CHARS = {"\u2014": "em dash", "\u2013": "en dash", "\u2018": "curly quote", 
 # Bibliography styles print dashes and curly quotes; the house style is plain ASCII punctuation.
 PLAIN = str.maketrans({"\u2014": "-", "\u2013": "-", "\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"'})
 BOX_LABELS = {"key": "Key idea", "take": "My take", "warn": "Common mistake", "worked": "Worked example", "research": "Open research question", "story": "A case"}
-GROUPS = ["fast_track", "lessons", "papers"]
+GROUPS = sorted({p.parent.name for p in SRC.glob("*/*.md")})  # fast_track, lessons, papers for medical_ai
 
 
 class SourceError(ValueError):
@@ -241,11 +256,11 @@ def build(path, order):
                                 "(shown on the overview page, saved in this browser only)</label></p>")
     page = (
         '<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
-        f"<title>{html.escape(meta['title'])}</title><style>\n{(SRC / 'page.css').read_text(encoding='utf-8')}</style></head><body><main>"
+        f"<title>{html.escape(meta['title'])}</title><style>\n{(SHARED / 'page.css').read_text(encoding='utf-8')}</style></head><body><main>"
         f'<div class="topbar"><span>{home}</span><button id="theme-btn" type="button">Theme: auto</button></div>'
         f'<p class="kicker">{html.escape(meta["kicker"])}</p><h1>{html.escape(meta["title"])}</h1><p class="sub">{html.escape(meta["summary"])}</p>'
         f'<ul class="meta">{chips}</ul>{fast}<nav class="toc" aria-label="Contents"><b>Contents</b><ol>{outline}</ol></nav>'
-        f"{soup}{done}{pager(path, order)}</main>\n<script>\n{(SRC / 'page.js').read_text(encoding='utf-8')}\n{page_js}\n</script></body></html>\n")
+        f"{soup}{done}{pager(path, order)}</main>\n<script>\n{(SHARED / 'page.js').read_text(encoding='utf-8')}\n{page_js}\n</script></body></html>\n")
     target = ROOT / "index.html" if is_index else ROOT / path.parent.name / f"{path.stem}.html"
     target.parent.mkdir(exist_ok=True)
     target.write_text(page, encoding="utf-8", newline="\n")
@@ -256,7 +271,7 @@ def build(path, order):
 def main():
     start = time.time()
     order = sources()
-    wanted = sys.argv[1:]
+    wanted = ARGS
     chosen = [p for p in order if not wanted or any(p.stem.startswith(w) for w in wanted)]
     if not chosen:
         log.error("no source matches %s", wanted)

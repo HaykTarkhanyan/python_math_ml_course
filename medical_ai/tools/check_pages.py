@@ -1,6 +1,6 @@
 """Check the built pages in a real (headless) browser.
 
-    python medical_ai/tools/check_pages.py [--shots FOLDER] [02 P3 ...]        # ~2 s per page plus ~5 s to start
+    python medical_ai/tools/check_pages.py [--site FOLDER] [--shots FOLDER] [02 P3 ...]        # ~2 s per page plus ~5 s to start
 
 Uses the system Python (the ma environment has no Playwright) and the newest headless
 Chromium found on this machine. For every page:
@@ -20,7 +20,20 @@ from pathlib import Path
 import psutil
 from playwright.async_api import async_playwright
 
-ROOT = Path(__file__).resolve().parents[1]
+def take_site(args):
+    """Remove "--site FOLDER" from the arguments and return the folder (default: medical_ai)."""
+    if "--site" in args:
+        i = args.index("--site")
+        folder = Path(args[i + 1]).resolve()
+        del args[i:i + 2]
+        if not (folder / "src").is_dir():
+            sys.exit(f"--site {folder}: there is no src folder in it")
+        return folder
+    return Path(__file__).resolve().parents[1]
+
+
+ARGS = sys.argv[1:]
+ROOT = take_site(ARGS)
 LEFTOVERS = Path(tempfile.gettempdir()) / "medical_ai_check_profiles.txt"
 BAD = re.compile("[\u2013\u2014\u2018\u2019\u201c\u201d]|&[mn]dash;|&[lr][sd]quo;")
 
@@ -147,7 +160,7 @@ def headless_browser():
 
 
 async def main():
-    args = sys.argv[1:]
+    args = ARGS
     shots = None
     if "--shots" in args:
         i = args.index("--shots")
@@ -155,7 +168,7 @@ async def main():
         shots.mkdir(parents=True, exist_ok=True)
         del args[i:i + 2]
     files = [ROOT / "index.html"] if (ROOT / "index.html").exists() else []
-    for group in ("fast_track", "lessons", "papers"):
+    for group in sorted({p.parent.name for p in (ROOT / "src").glob("*/*.md")}):
         files += sorted((ROOT / group).glob("*.html"))
     files = [f for f in files if not args or any(f.stem.startswith(a) for a in args)]
     if not files:

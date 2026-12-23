@@ -1,6 +1,6 @@
 """Check every reference in the .bib files against the DOI registry, and that every page cites what it lists.
 
-    python -I medical_ai/tools/check_refs.py [02 P3 ...]        # ~0.3 s per new reference, 6 at a time; answers are cached
+    python -I medical_ai/tools/check_refs.py [--site FOLDER] [02 P3 ...]        # ~0.3 s per new reference, 6 at a time; answers are cached
 
 For each entry with a DOI (arXiv papers use 10.48550/arXiv.<id>) it asks doi.org for the registered record and compares title,
 year and authors. Entries without a DOI need a url, which must answer. Also reports [@keys] that have no entry and
@@ -18,8 +18,21 @@ from concurrent.futures import ThreadPoolExecutor
 from difflib import SequenceMatcher
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-CACHE = ROOT / "tools" / "refs_cache.json"
+def take_site(args):
+    """Remove "--site FOLDER" from the arguments and return the folder (default: medical_ai)."""
+    if "--site" in args:
+        i = args.index("--site")
+        folder = Path(args[i + 1]).resolve()
+        del args[i:i + 2]
+        if not (folder / "src").is_dir():
+            sys.exit(f"--site {folder}: there is no src folder in it")
+        return folder
+    return Path(__file__).resolve().parents[1]
+
+
+ARGS = sys.argv[1:]
+ROOT = take_site(ARGS)
+CACHE = Path(__file__).resolve().parent / "refs_cache.json"
 AGENT = {"User-Agent": "reference-checker/1.0"}
 
 
@@ -101,7 +114,7 @@ def compare(fields, rec):
 
 
 def main():
-    wanted, start = sys.argv[1:], time.time()
+    wanted, start = ARGS, time.time()
     cache = json.loads(CACHE.read_text(encoding="utf-8")) if CACHE.exists() else {}
     bibs = [b for b in sorted((ROOT / "src").glob("*/*.bib")) if not wanted or any(b.stem.startswith(w) for w in wanted)]
     jobs, problems, total = {}, 0, 0
