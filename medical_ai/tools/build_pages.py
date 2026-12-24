@@ -264,8 +264,9 @@ def build(path, order):
     target = ROOT / "index.html" if is_index else ROOT / path.parent.name / f"{path.stem}.html"
     target.parent.mkdir(exist_ok=True)
     target.write_text(page, encoding="utf-8", newline="\n")
-    words = len(soup.get_text(" ").split())
-    return f"{target.relative_to(ROOT).as_posix()}: {words} words, {len(demos)} demos, {len(soup.select('details.q'))} questions, {len(page) / 1024:.0f} KB"
+    listed = soup.find("div", class_="references")
+    words = len(soup.get_text(" ").split()) - (len(listed.get_text(" ").split()) if listed else 0)
+    return f"{target.relative_to(ROOT).as_posix()}: {words} words without sources, {len(demos)} demos, {len(soup.select('details.q'))} questions, {len(page) / 1024:.0f} KB"
 
 
 def main():

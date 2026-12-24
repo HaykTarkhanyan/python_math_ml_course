@@ -32,7 +32,7 @@ Papers explained on their own pages (link as "Paper P3"): P1 free-form registrat
 
 ## Structure of a lesson
 
-4,500 to 6,000 words, 2 to 4 demos, at least 2 worked examples, 12 to 20 questions. Sections (`## Title {#id}`), in this order:
+4,500 to 6,000 words (the builder's count, without the sources), 2 to 4 demos, at least 2 worked examples, 12 to 20 questions. Sections (`## Title {#id}`), in this order:
 
 1. **Opening case.** A real, cited event or study that shows why the topic matters, then what the lesson gives the reader.
 2. **4 to 6 content sections.** Each ends with a `.check` block of 2 or 3 questions.
@@ -95,7 +95,9 @@ Everything in `page.js` is available: `demo`, `say`, `legend`, `bars`, `hbars`, 
 - Never pies. Bars carry their values. Series colours in the order red, blue, orange, gray.
 - A redraw must take well under 0.2 s (images up to 128 x 128 for FFT work).
 - If a hint names a number ("from about x4 on"), compute it first. Two hints in lesson 2 were wrong until checked.
-- Don't declare names that `page.js` already uses. Every control must change something.
+- Don't declare names that `page.js` already uses. Every control must change something. A "clear" button comes last (the checker presses buttons in order and can't undo them).
+- Demo ids and section ids share one namespace: `#leak` can't be both.
+- In `xy()`, a wide last tick label ("100,000") needs `right: 34`. Keep inline formulas short: a long one makes the page scroll sideways on a phone.
 
 ## Facts
 
@@ -113,4 +115,4 @@ python -I medical_ai/tools/check_refs.py 04                            # every D
 python medical_ai/tools/check_pages.py --shots <scratchpad>/shots 04   # headless browser: errors, overlaps, dead controls
 ```
 
-All three must pass. Then look at every demo picture in the shots folder with the Read tool. A link to `../index.html` that doesn't exist yet is the only acceptable complaint.
+Give the start of the file name; `01` alone also matches the lab map, so write `01_med`. All three must pass. Then look at every demo picture in the shots folder with the Read tool. A link to `../index.html` that doesn't exist yet is the only acceptable complaint.
