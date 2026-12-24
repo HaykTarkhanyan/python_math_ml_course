@@ -116,6 +116,8 @@ Grade 1, step size 1. Add these numbers to the logits, apply the softmax again:
 | Before | 0.30 | 0.50 | 0.15 | 0.05 |
 | After | **0.56** | 0.28 | 0.12 | 0.04 |
 
+To check it with a calculator: multiply each probability by $e^{\text{direction}}$ and rescale. $0.30\cdot e^{0.7}=0.604$, and the others give 0.303, 0.129 and 0.048. The sum is 1.084, and $0.604/1.084=0.56$.
+
 One lucky draw and one point, and "42" is now the favourite. Nobody has shown the model the right answer. It found the answer itself, by chance, and the grade told it to keep it.
 :::
 
@@ -141,7 +143,7 @@ $$\nabla J = \sum_a \pi(a)\,\frac{\nabla\pi(a)}{\pi(a)}\,R(a) \;=\; \sum_a \pi(a
 
 The last step uses that the slope of $\log x$ is $1/x$ times the slope of $x$. Now it reads: *draw an answer, calculate the bracket, take the average.* The bracket is our recipe.
 
-What does the division do? Without it, frequent answers would get an unfair advantage: they are drawn more often, so they are pushed more often. Dividing by the probability cancels exactly this. A rare answer is seen rarely, but then it gets a strong push.
+What does the division do? Without it, frequent answers would get an unfair advantage: they are drawn more often, so they are pushed more often. With the division, equal grades change nothing on average, however often an answer is drawn. Only *differences* in the grades move the model.
 
 ::: {.take}
 If you have ever wondered where the log comes from: it isn't information theory. It is bookkeeping. The log is there because we learn from draws, and draws favour what is already likely.
@@ -160,6 +162,8 @@ You know this from life. If everybody is told "great job!", nobody learns anythi
 The repair: subtract the average. If answers normally get 10.3 points, then 11 is a gain of 0.7, and 10 is a loss of 0.3.
 
 $$\text{step} = (R - b)\cdot\nabla\log\pi(a) \qquad\text{with } b = \text{the average grade}$$
+
+In practice nobody knows this average. It has to be estimated, and **PPO and GRPO differ mainly in how they do it.**
 
 $b$ is called the **baseline**. And $R-b$, "how much better than expected", is called the **advantage**. This is the most important number in PPO and in GRPO.
 
@@ -206,7 +210,7 @@ Grade 1. Which part earned it? With the simple recipe, every token gets the same
 
 Now imagine a chess broadcast with the bar at the side that shows who is winning. You don't have to wait for the end of the game. After each move the bar jumps or it doesn't. **The good move is the one where the bar jumps up.**
 
-This bar is called the **value function** $V$. For every point in the text, it estimates: *how will this end, on average, if the model goes on writing from here?* It is a second model that is trained on the side. It is also called the **critic**.
+This bar is called the **value function** $V$. For every point in the text, it estimates: *how will this end, on average, if the model goes on writing from here?* It is a second model that is trained on the side: it sees thousands of half-finished answers together with their final grades, and learns to predict the grade. It is also called the **critic**.
 
 ::: {.worked title="the bar for our answer"}
 At the beginning the critic says 0.30, the average for this question.
@@ -229,6 +233,8 @@ The surprise at one step is called the **TD error** (temporal difference), writt
 
 $$\delta_t = \underbrace{V(\text{after})}_{\text{or the grade, at the end}} -\; V(\text{before})$$
 
+(If a token has a reward or a cost of its own, it is added here. We need this once, on page 2.)
+
 ### How far to look ahead {#gae}
 
 Should "7 + 5 = 12" get only its own small surprise of 0.05? Or also a share of the good end that it made possible? Both have a point.
@@ -247,7 +253,7 @@ Should "7 + 5 = 12" get only its own small surprise of 0.05? Or also a share of 
 Read the row for $\lambda=0.5$ from right to left. The last token has 0.05. The one before: $0.10 + 0.5\cdot0.05 = 0.125$. Then $0.50+0.5\cdot0.125=0.56$. Then $0.05+0.5\cdot0.56=0.33$. That is all of GAE.
 
 ::: {.take}
-For language models the dial matters less than for robots. A study on this question found that $\lambda=1$, so practically no help from the critic, worked best [@ahmadian2024]. Keep this in mind. On page 3 it turns into the question: do we need the critic at all?
+For language models the dial matters less than for robots. A study on this question found that $\lambda=1$ worked best [@ahmadian2024]. Then the critic is used only as the average to subtract, and not to divide the praise by its jumps. Keep this in mind. On page 3 it turns into the question: do we need the critic at all?
 :::
 
 :::: {.check}
@@ -271,5 +277,7 @@ Then the surprise is zero everywhere and equals the full grade at the last token
 3. Make tokens with a positive advantage more likely, and tokens with a negative one less likely.
 
 $$\text{step} = \text{advantage} \cdot \nabla\log\pi(\text{token})$$
+
+One small thing before we go on. We started with the probability of a whole *answer*, and now we push *tokens*. That is the same. The probability of an answer is the product of the probabilities of its tokens, and the log turns a product into a sum. So pushing an answer means pushing each of its tokens. With a critic, each token can get its own number.
 
 This works. But it has a weakness that is expensive for language models. After one single step, all the answers you have paid for are thrown away. Why, and what one can do about it, is the story of PPO.

@@ -50,7 +50,7 @@ The old model has written 100 answers. The new model has other probabilities. Ho
 Add up ratio times grade: $30 \times$ [1.5]{.n1} $\times 1 = 45$. Divide by 100: **0.45**. That is exactly the average grade of the new model. We found it without a single new answer.
 :::
 
-So we replace $\log\pi(a)$ from page 1 by the ratio, and try to make this number large:
+So we replace $\log\pi(a)$ from page 1 by the ratio, and try to make this number large. (This is allowed because at the start, when old and new are the same, the slope of $r$ is exactly the slope of $\log\pi$.)
 
 $$r \cdot A \qquad (A = \text{advantage})$$
 
@@ -64,7 +64,7 @@ At the first step, old and new are the same, the ratio is 1, and the push is exa
 
 The correction is honest *on average, over many answers*. We only have a few. Look at what happens with a single unlucky case.
 
-The model writes "I don't know", which it does in only 5% of the cases. The automatic grader has a bug and gives it a 1. The advantage is large, 0.95. Now we reuse this one answer again and again.
+The model writes "I don't know", which it does in only 5% of the cases. The automatic grader has a bug and gives it a 1. With this wrong point, the average grade is 0.35, so the advantage is $1-0.35=0.65$. Now we reuse this one answer again and again.
 
 ```{=html}
 <div id="fig-reuse"></div>
@@ -72,7 +72,7 @@ The model writes "I don't know", which it does in only 5% of the cases. The auto
 
 *Probability of "I don't know" while the same single answer is used again and again. Calculated with our four-answer model, step size 0.1.*
 
-Red: without a warning light, the model runs away. After 15 repetitions it says "I don't know" to 90% of the questions about 17 + 25. **One wrong grade has destroyed it.** Nothing in the recipe stops it, because the recipe only sees the old answers. It would have to write a new one to notice.
+Red: without a warning light, the model runs away. After 20 repetitions it says "I don't know" in 87% of the cases when you ask for 17 + 25. **One wrong grade has destroyed it.** Nothing in the recipe stops it, because the recipe only sees the old answers. It would have to write a new one to notice.
 
 It even gets worse by itself. The more likely the answer becomes, the larger the ratio, and the harder the next push. This is a feedback loop.
 
@@ -86,13 +86,13 @@ The idea of PPO [@schulman2017] fits in one sentence:
 **Once an answer has become 20% more likely than when it was written, stop praising it. Once it has become 20% less likely, stop blaming it.** Write new answers and look again.
 :::
 
-The blue line in the figure is this rule. After two repetitions, "I don't know" is above the limit, and the push is switched off. The damage of the wrong grade stays small. In the next round the model writes new answers, the grader sees them, and the error can be repaired.
+The blue line in the figure is this rule. After three repetitions, "I don't know" is above the limit, and the push is switched off. The damage of the wrong grade stays small. In the next round the model writes new answers, the grader sees them, and the error can be repaired.
 
 The formula looks worse than it is:
 
 $$\text{objective} = \min\big(\; r\cdot A,\;\; \text{clip}(r,\,0.8,\,1.2)\cdot A \;\big)$$
 
-"Clip" means: if $r$ is above 1.2, write 1.2. If it is below 0.8, write 0.8. A clipped number is a constant, and a constant has no slope. **No slope, no push.** The 0.2 is called $\varepsilon$.
+"Clip" means: if $r$ is above 1.2, write 1.2. If it is below 0.8, write 0.8. A clipped number is a constant, and a constant has no slope. **No slope, no push.** The 0.2 is called $\varepsilon$. In a real model, the rule is applied to each token separately: every token has its own ratio and its own clip.
 
 ### Why is there a "min"? {#min}
 
@@ -103,15 +103,16 @@ Here most people get lost, so take it slowly. The clip alone would switch off th
 
 The minimum separates the two cases. Let us check all of them.
 
-::: {.worked title="four cases, epsilon 0.2"}
+::: {.worked title="five cases, epsilon 0.2"}
 | Answer | Probability | Ratio | $r\cdot A$ | clipped | min | Push? |
 |:---|:--:|:--:|:--:|:--:|:--:|:---|
 | Good, $A=+0.7$ | 0.30 to 0.33 | 1.10 | 0.77 | 0.77 | 0.77 | yes, further up |
 | Good, $A=+0.7$ | 0.30 to 0.45 | 1.50 | 1.05 | [0.84]{.n1} | [0.84]{.n1} | **no**, far enough |
+| Good, $A=+0.7$ | 0.30 to 0.20 | 0.67 | [0.47]{.n2} | 0.56 | [0.47]{.n2} | yes, **bring it back** |
 | Bad, $A=-0.3$ | 0.50 to 0.30 | 0.60 | -0.18 | [-0.24]{.n1} | [-0.24]{.n1} | **no**, far enough |
 | Bad, $A=-0.3$ | 0.50 to 0.70 | 1.40 | [-0.42]{.n2} | -0.36 | [-0.42]{.n2} | yes, **bring it back** |
 
-Red: the clipped number wins, it is a constant, and the push is off. Blue: the unclipped number wins, and the push stays on. The last row is the reason for the minimum. With the clip alone, the error would be frozen.
+Red: the clipped number wins, it is a constant, and the push is off. Blue: the unclipped number wins, and the push stays on. The two "bring it back" rows are the reason for the minimum. With the clip alone, the error would be frozen.
 :::
 
 The same as a picture. Where the line is flat, there is no push.
@@ -128,7 +129,7 @@ Forget the formula if you like, and keep the picture of a coach. She says "good,
 
 ### What the clip is not {#notwall}
 
-It isn't a wall. It only takes the foot off the gas. In our example the answer didn't stop at 1.20 but at 1.29, because the last step had already been taken. And an answer can be carried further by the pushes of *other* answers, since all share the same weights. That is why people also use small step sizes and few repetitions, typically between 1 and 10, and watch how far the model has moved.
+It isn't a wall. It only takes the foot off the gas. In our example the answer didn't stop at 1.20 but at 1.30, because the last step had already been taken. And an answer can be carried further by the pushes of *other* answers, since all share the same weights. That is why people also use small step sizes and few repetitions, typically between 1 and 10, and watch how far the model has moved.
 
 Does it help? In the original paper, on simulated robots, the average score was 0.82 with the clip at 0.2, and **-0.39** without any limit [@schulman2017]. (A policy that acts at random has 0. The negative number comes from one of the seven tasks, in which training collapsed.)
 
@@ -178,7 +179,7 @@ This whole construction, people compare, a reward model learns their taste, PPO 
 
 The reward model is a copy of human taste, and not a perfect one. Perhaps it gives a little too much for long answers, or for "Great question!". PPO finds this out. Not out of malice: it simply goes where the points are.
 
-At first the answers really get better. Then they only get more points. This is called **reward hacking**, and it was measured: with more and more optimisation, the points of the reward model keep rising, while the true quality rises, reaches a peak, and *falls* [@gao2023].
+At first the answers really get better. Then they only get more points. This is called **reward hacking**, and it was measured: with more and more optimisation, the points of the reward model keep rising, while the true quality rises, reaches a peak, and *falls* [@gao2023]. (In this experiment, a larger reward model played the role of the people.)
 
 ::: {.key}
 **Goodhart's law:** when a measure becomes a target, it stops being a good measure. Every RL project on language models is a fight against this sentence.
@@ -209,7 +210,7 @@ So PPO for language models has **two leashes**, and they are often confused.
 | **Limits** | the speed | the distance |
 
 ::: {.take}
-If you want one picture: the clip is a speed limit, the KL penalty is a rubber band tied to your front door. You can go far with a speed limit, if you have time. You can't with the rubber band.
+If you want one picture: the clip is a speed limit, the KL penalty is a rubber band tied to your front door. You can go far with a speed limit, if you have time. With the rubber band, every step further costs more.
 :::
 
 ## One round of PPO {#round}
@@ -238,7 +239,8 @@ As a sketch in code:
 ```python
 for round in range(1000):
     answers, logp_old = policy.write(questions)                  # slow
-    rewards = reward_model(answers) - beta * (logp_old - reference.logp(answers))
+    rewards = -beta * (logp_old - reference.logp(answers))       # one number per token: the KL penalty
+    rewards[:, -1] += reward_model(answers)                      # the grade, only at the last token
     values = critic(answers)
     advantages = gae(rewards, values)                            # page 1
 

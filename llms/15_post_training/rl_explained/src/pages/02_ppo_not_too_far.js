@@ -1,12 +1,12 @@
 // Static figures. The same numbers are printed by src/check_numbers.py ("reusing one lucky sample", "clip").
 (() => {
   const softmax = z => { const m = Math.max(...z), e = z.map(v => Math.exp(v - m)), s = e.reduce((a, b) => a + b); return e.map(v => v / s); };
-  const run = clip => {                                   // answer 3 = "I don't know", advantage 0.95, step size 0.1
+  const run = clip => {                                   // answer 3 = "I don't know", advantage 0.65, step size 0.1
     let p = [0.30, 0.50, 0.15, 0.05];
     const track = [[0, p[3]]];
     for (let k = 1; k <= 20; k++) {
       const r = p[3] / 0.05, on = !clip || r < 1.2;
-      p = softmax(p.map((v, i) => Math.log(v) + (on ? 0.1 * r * 0.95 * ((i === 3 ? 1 : 0) - v) : 0)));
+      p = softmax(p.map((v, i) => Math.log(v) + (on ? 0.1 * r * 0.65 * ((i === 3 ? 1 : 0) - v) : 0)));
       track.push([k, p[3]]);
     }
     return track;

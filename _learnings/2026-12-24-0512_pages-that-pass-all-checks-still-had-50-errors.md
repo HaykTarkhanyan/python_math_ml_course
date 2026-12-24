@@ -31,3 +31,8 @@ on these numbers.
 
 **A checker can be too friendly.** `check_refs.py` accepted an entry as soon as one surname matched, so an invented co-author passed. It
 now compares every named author with the registry.
+
+**A number script can share the author's mistake.** On the RL pages (`llms/15_post_training/rl_explained/`) an advantage was given as 0.95.
+By the page's own definition (grade minus average grade) it is 0.65. The script that "checks every number" used 0.95 too, because the
+same head had written both, so it confirmed the error. A script checks the arithmetic, not whether the right thing is calculated. The
+independent reviewer found it in the first reading.

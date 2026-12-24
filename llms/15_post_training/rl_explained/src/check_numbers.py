@@ -64,14 +64,15 @@ new = np.array([0.45, 0.38, 0.13, 0.04])
 print("ratios", new / p0, " estimate", (np.array([30, 50, 15, 5]) * new / p0 * np.array([1, 0, 0, 0])).sum() / 100)
 
 print("\n== page 2: reusing one lucky sample again and again (step size 0.1)")
+adv_dk = 1 - (0.30 + 0.05)  # grade 1 minus the average grade, when "I don't know" gets a 1 by mistake
 for clip in (False, True):
     p, track = p0.copy(), [p0[3]]
     for k in range(20):
         r = p[3] / p0[3]
         on = (not clip) or r < 1.2
-        p = softmax(np.log(p) + 0.1 * (r * 0.95 * (np.eye(4)[3] - p) if on else 0))
+        p = softmax(np.log(p) + 0.1 * (r * adv_dk * (np.eye(4)[3] - p) if on else 0))
         track.append(p[3])
-    print("clip" if clip else "none", [round(float(track[i]), 3) for i in (0, 1, 2, 3, 5, 10, 15, 20)], "last ratio", round(track[-1] / p0[3], 2))
+    print("clip" if clip else "none", [round(float(track[i]), 3) for i in (0, 1, 2, 3, 4, 5, 10, 15, 20)], "last ratio", round(track[-1] / p0[3], 2))
 print("reward model: difference 0, 1.1, 3 ->", [round(float(1 / (1 + np.exp(-d))), 3) for d in (0, 1.1, 3)])
 print("KL cost, beta 0.1: 0.30 -> 0.90:", round(0.1 * np.log(3), 3), " 0.0001 -> 0.5:", round(0.1 * np.log(5000), 3))
 
