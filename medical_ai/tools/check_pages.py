@@ -9,6 +9,7 @@ control changes the picture without an error, no text sticking out of or overlap
 390 and 1400 px. --shots saves one picture per demo and one of the page top, to look at by eye.
 """
 import asyncio
+import ctypes
 import os
 import re
 import shutil
@@ -33,6 +34,8 @@ def take_site(args):
 
 
 ARGS = sys.argv[1:]
+if sys.platform == "win32":  # low priority, inherited by pandoc and the browser: other work on this PC goes first
+    ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x4000)
 ROOT = take_site(ARGS)
 LEFTOVERS = Path(tempfile.gettempdir()) / "medical_ai_check_profiles.txt"
 BAD = re.compile("[\u2013\u2014\u2018\u2019\u201c\u201d]|&[mn]dash;|&[lr][sd]quo;")
@@ -178,7 +181,7 @@ async def main():
     start, failed = time.time(), 0
     async with async_playwright() as p:
         browser = await p.chromium.launch(executable_path=str(headless_browser()))
-        gate = asyncio.Semaphore(3)
+        gate = asyncio.Semaphore(1)
 
         async def one(f):
             async with gate:

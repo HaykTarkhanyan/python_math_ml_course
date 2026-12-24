@@ -10,6 +10,7 @@ The page goes to <group>/<name>.html; src/index.md goes to index.html. Writing r
 Needs pandoc on PATH and beautifulsoup4 (in the ma environment). Any problem in a source stops the build with its reason.
 """
 import base64
+import ctypes
 import html
 import json
 import logging
@@ -37,6 +38,8 @@ def take_site(args):
 
 
 ARGS = sys.argv[1:]
+if sys.platform == "win32":  # low priority, inherited by pandoc and the browser: other work on this PC goes first
+    ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x4000)
 ROOT = take_site(ARGS)
 SRC = ROOT / "src"
 SHARED = Path(__file__).resolve().parents[1] / "src"  # page.css and page.js serve every page set
@@ -278,7 +281,7 @@ def main():
         log.error("no source matches %s", wanted)
         return 2
     failed = 0
-    with ThreadPoolExecutor(max_workers=3) as pool:
+    with ThreadPoolExecutor(max_workers=1) as pool:
         for path, job in [(p, pool.submit(build, p, order)) for p in chosen]:
             try:
                 log.info(job.result())
