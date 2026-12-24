@@ -1,0 +1,945 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>PPO: don&#x27;t go too far</title><style>
+:root {
+  --bg: #fbfaf7; --fg: #1d1f24; --muted: #5b6170; --card: #ffffff; --border: #dcdfe5;
+  --cell: #eef0f4; --take-bg: #fff5dc; --warn-bg: #fdecec; --key-bg: #eaf0fb; --code: #eff1f4;
+  --c1: #D90012; --c2: #0033A0; --c3: #F2A800; --c4: #8a8f99; --link: #0033A0;
+  --heat-good: 34 150 60; --heat-bad: 217 0 18;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #16181d; --fg: #e3e5ea; --muted: #9aa1ad; --card: #1e2128; --border: #333842;
+    --cell: #2c3039; --take-bg: #2a2415; --warn-bg: #33191c; --key-bg: #1a2436; --code: #262a32;
+    --c1: #ff5563; --c2: #6d93f2; --link: #8fb0ff;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #16181d; --fg: #e3e5ea; --muted: #9aa1ad; --card: #1e2128; --border: #333842;
+  --cell: #2c3039; --take-bg: #2a2415; --warn-bg: #33191c; --key-bg: #1a2436; --code: #262a32;
+  --c1: #ff5563; --c2: #6d93f2; --link: #8fb0ff;
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); scroll-padding-top: 12px; }
+body { background: var(--bg); color: var(--fg); margin: 0; padding: 0 16px 80px;
+  font: 16px/1.62 "Segoe UI", -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif; }
+main { max-width: 860px; margin: 0 auto; }
+a { color: var(--link); }
+h1 { font-size: 1.8rem; line-height: 1.22; margin: 6px 0 8px; }
+h2 { display: inline; font-size: 1.3rem; margin: 0; }
+h3 { font-size: 1.1rem; margin: 26px 0 6px; }
+h4 { font-size: 1rem; margin: 18px 0 4px; }
+.kicker { color: var(--c1); font-weight: 700; font-size: .85rem; letter-spacing: .04em; margin: 18px 0 0; }
+.sub { color: var(--muted); margin: 0 0 10px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 16px; padding: 0; list-style: none; font-size: .88rem; }
+.meta li { border: 1px solid var(--border); background: var(--card); border-radius: 14px; padding: 2px 11px; }
+.topbar { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding-top: 12px; font-size: .9rem; flex-wrap: wrap; }
+.topbar a { text-decoration: none; }
+button { font: inherit; font-size: .86rem; color: var(--fg); background: var(--card);
+  border: 1px solid var(--border); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+button:hover { border-color: var(--muted); }
+button[aria-pressed="true"] { border-color: var(--c3); box-shadow: inset 0 0 0 1px var(--c3); font-weight: 600; }
+
+nav.toc { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 18px; font-size: .93rem; }
+nav.toc ol { margin: 6px 0; padding-left: 22px; }
+nav.toc ul { margin: 2px 0 6px; padding-left: 14px; list-style: none; font-size: .93em; }
+nav.toc li { margin: 3px 0; }
+nav.toc a { text-decoration: none; }
+nav.toc a.here { font-weight: 700; text-decoration: underline; }
+@media (min-width: 1240px) {
+  nav.toc { position: fixed; top: 16px; left: 16px; width: 270px; max-height: calc(100vh - 32px); overflow-y: auto; line-height: 1.38; font-size: .87rem; }
+  main { margin-left: max(306px, calc((100vw - 860px) / 2)); margin-right: auto; }
+}
+
+details.sec { background: var(--card); border: 1px solid var(--border); border-radius: 10px; margin: 18px 0; padding: 4px 20px 14px; }
+details.sec > summary { cursor: pointer; padding: 10px 0; }
+details.sec > summary::marker { color: var(--muted); }
+.table { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; margin: 12px 0; font-size: .91rem; }
+th, td { border-bottom: 1px solid var(--border); padding: 6px 8px; vertical-align: top; text-align: left; overflow-wrap: break-word; }
+th { color: var(--muted); font-weight: 600; }
+caption { caption-side: bottom; text-align: left; font-size: .86rem; color: var(--muted); padding-top: 4px; }
+code { background: var(--code); padding: 1px 5px; border-radius: 4px; font-size: .92em; }
+pre { background: var(--code); border-radius: 6px; padding: 10px 12px; overflow-x: auto; }
+pre code { padding: 0; background: none; }
+math { font-size: 1.08em; }
+math[display="block"] { margin: 12px 0; overflow-x: auto; overflow-y: hidden; max-width: 100%; }
+blockquote { margin: 12px 0; padding: 2px 14px; border-left: 3px solid var(--border); color: var(--muted); }
+figure { margin: 14px 0; }
+img { max-width: 100%; height: auto; display: block; margin: 0 auto; border-radius: 6px; }
+figcaption { font-size: .86rem; color: var(--muted); margin-top: 5px; }
+
+.key, .take, .warn, .worked, .research, .story { border-radius: 8px; padding: 10px 14px; margin: 14px 0; }
+.key > :first-child, .take > :first-child, .warn > :first-child, .worked > :first-child, .research > :first-child, .story > :first-child { margin-top: 0; }
+.key > :last-child, .take > :last-child, .warn > :last-child, .worked > :last-child, .research > :last-child, .story > :last-child { margin-bottom: 0; }
+.boxlabel { display: block; font-size: .78rem; font-weight: 700; letter-spacing: .03em; margin-bottom: 3px; color: var(--muted); }
+.key { background: var(--key-bg); border-left: 4px solid var(--c2); }
+.take { background: var(--take-bg); border-left: 4px solid var(--c3); }
+.warn { background: var(--warn-bg); border-left: 4px solid var(--c1); }
+.worked { background: var(--cell); }
+.story { border: 1px solid var(--border); }
+.research { border: 1.5px dashed var(--c2); }
+.fast { border: 1px solid var(--c3); border-radius: 8px; padding: 8px 14px; margin: 12px 0; font-size: .95rem; }
+
+/* A number that is reused in a worked example keeps one colour everywhere: [38.3]{.n1} */
+.n1, .n2, .n3, .n4, .n5, .n6 { font-weight: 700; border-radius: 4px; padding: 0 5px; white-space: nowrap; }
+.n1 { background: var(--c1); color: #fff; } .n2 { background: var(--c2); color: #fff; } .n3 { background: var(--c3); color: #1d1f24; }
+.n4 { background: var(--c4); color: #fff; } .n5 { box-shadow: inset 0 0 0 1.5px var(--c1); } .n6 { box-shadow: inset 0 0 0 1.5px var(--c2); }
+:root[data-theme="dark"] .n1, :root[data-theme="dark"] .n2 { color: #14161a; }
+
+details.q { border-top: 1px solid var(--border); padding: 7px 0; }
+details.q > summary { cursor: pointer; font-weight: 600; }
+details.q > summary p { display: inline; }
+details.q .answer { margin: 6px 0 4px 18px; }
+.check { border: 1px solid var(--border); border-radius: 8px; padding: 8px 14px 6px; margin: 18px 0 6px; }
+.check > .boxlabel { color: var(--c2); }
+
+.demo { border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px 12px; margin: 16px 0; }
+.demo > .demotitle { font-weight: 700; margin: 0 0 2px; }
+.demo .controls { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; font-size: .9rem; margin: 8px 0 10px; }
+.demo .controls label { display: inline-flex; align-items: center; gap: 7px; flex-wrap: wrap; max-width: 100%; }
+.demo input[type=range] { width: 170px; accent-color: var(--c2); }
+.demo select { font: inherit; font-size: .88rem; color: var(--fg); background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 3px 6px; max-width: 100%; min-width: 0; }
+.demo .out p { margin: 6px 0; }
+.demo .illus { font-size: .82rem; color: var(--muted); margin: 8px 0 0; }
+.images { display: flex; flex-wrap: wrap; gap: 14px; margin: 6px 0; }
+.images figure { margin: 0; flex: 0 1 auto; }
+.images canvas { display: block; image-rendering: pixelated; border-radius: 4px; background: #000; max-width: 100%; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .86rem; color: var(--muted); margin: 4px 0 8px; }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.row { display: flex; flex-wrap: wrap; gap: 12px 22px; align-items: flex-start; }
+.row > * { flex: 1 1 300px; min-width: 0; }
+
+svg { display: block; width: 100%; height: auto; }
+svg text { fill: var(--fg); font-family: inherit; }
+.chart .grid { stroke: var(--border); stroke-width: 1; }
+.chart .axis { stroke: var(--muted); stroke-width: 1.1; }
+.chart .tick { font-size: 12px; fill: var(--muted); }
+.chart .lab { font-size: 12.5px; fill: var(--muted); }
+.chart .val { font-size: 12px; font-weight: 600; }
+.chart .mark { font-size: 12px; font-weight: 600; }
+.tip { position: fixed; z-index: 9; pointer-events: none; background: var(--fg); color: var(--bg); font-size: .8rem; border-radius: 5px; padding: 3px 8px; display: none; white-space: pre; }
+
+div.references { font-size: .9rem; }
+div.references .csl-entry { margin: 7px 0; padding-left: 20px; text-indent: -20px; overflow-wrap: anywhere; }
+.pager { display: flex; justify-content: space-between; gap: 12px; margin: 26px 0; flex-wrap: wrap; }
+.done-row { margin: 22px 0; padding: 10px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); }
+.done-row input, .plan input[type=checkbox] { width: 17px; height: 17px; vertical-align: -3px; accent-color: var(--c2); }
+.plan td:last-child { white-space: nowrap; }
+.fastline { font-size: .87em; color: var(--muted); }
+.progress { height: 12px; border-radius: 6px; background: var(--cell); overflow: hidden; margin: 6px 0; }
+.progress i { display: block; height: 100%; background: var(--c2); }
+</style></head><body><main><div class="topbar"><span><a href="../index.html">All pages</a></span><button id="theme-btn" type="button">Theme: auto</button></div><p class="kicker">PART 2</p><h1>PPO: don&#x27;t go too far</h1><p class="sub">Answers are expensive, so we want to learn from each one several times. But after the first step they come from a model that no longer exists. PPO is a simple rule for how long old answers may be trusted.</p><ul class="meta"><li>about 35 min</li></ul><nav class="toc" aria-label="Contents"><b>Contents</b><ol><li><a href="#waste">The waste</a></li><li><a href="#ratio">The correction: the ratio</a></li><li><a href="#danger">The danger: one lucky answer</a></li><li><a href="#clip">The warning light: the clip</a><ul><li><a href="#min">Why is there a &quot;min&quot;?</a></li><li><a href="#notwall">What the clip is not</a></li></ul></li><li><a href="#reward">Where the grade comes from</a><ul><li><a href="#hacking">The student who learns the examiner</a></li><li><a href="#kl">The second leash</a></li></ul></li><li><a href="#round">One round of PPO</a></li><li><a href="#dpo">Is there no simpler way?</a></li><li><a href="#summary">What we have now</a></li><li><a href="#sources">Sources</a></li></ol></nav><details class="sec" id="waste" open=""><summary><h2>1. The waste</h2></summary>
+<p>At the end of page 1 we had a working method: write answers, calculate how much better than expected they were, take one step. Then all answers are thrown away and the model writes new ones.</p>
+<p>Why throw them away? Because the recipe rests on one condition: <strong>the answers must be drawn from the model that we are changing.</strong> After the step, the model is a different one. The old answers show what the <em>old</em> model would write.</p>
+<p>And why does it hurt? Because writing is slow. An answer of 500 tokens needs 500 passes through the network, one after the other. Learning from it needs a single pass forward and one back. It is like flying to another city for one photo.</p>
+<p>We want to take several steps with the same answers. For that we need two things:</p>
+<ol type="1">
+<li>a correction, because the answers come from an older version of the model, and</li>
+<li>a warning light that tells us when they are too old to be useful.</li>
+</ol>
+<p>PPO is exactly these two things.</p>
+</details><details class="sec" id="ratio" open=""><summary><h2>2. The correction: the ratio</h2></summary>
+<p>Think of a survey. You ask 100 people, but in your group there are twice as many students as in the city. You don't have to start again. You let every student count half. <strong>You weight each voice by how common it <em>should</em> be, divided by how common it was in your sample.</strong></p>
+<p>The same works for answers. The old model wrote "42" with a probability of 0.30. The new one would write it with 0.45. So each old "42" should count 1.5 times.</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>r</mi><mo>=</mo><mfrac><mrow><msub><mi>π</mi><mtext mathvariant="normal">new</mtext></msub><mo form="prefix" stretchy="false">(</mo><mi>a</mi><mo form="postfix" stretchy="false">)</mo></mrow><mrow><msub><mi>π</mi><mtext mathvariant="normal">old</mtext></msub><mo form="prefix" stretchy="false">(</mo><mi>a</mi><mo form="postfix" stretchy="false">)</mo></mrow></mfrac></mrow><annotation encoding="application/x-tex">r = \frac{\pi_{\text{new}}(a)}{\pi_{\text{old}}(a)}</annotation></semantics></math></p>
+<p>This number is called the <strong>ratio</strong>. It answers one question: <em>how much more likely is this answer now than at the moment when it was written?</em></p>
+<div class="table"><table>
+<colgroup>
+<col style="width: 30%"/>
+<col style="width: 69%"/>
+</colgroup>
+<thead>
+<tr>
+<th style="text-align: center;">Ratio</th>
+<th style="text-align: left;">Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: center;">1</td>
+<td style="text-align: left;">nothing has changed</td>
+</tr>
+<tr>
+<td style="text-align: center;">1.5</td>
+<td style="text-align: left;">now 50% more likely than when it was written</td>
+</tr>
+<tr>
+<td style="text-align: center;">0.6</td>
+<td style="text-align: left;">now 40% less likely</td>
+</tr>
+</tbody>
+</table></div>
+<div class="worked"><span class="boxlabel">Worked example: judging the new model with old answers</span>
+<p>The old model has written 100 answers. The new model has other probabilities. How good is the new one, without writing anything new?</p>
+<div class="table"><table>
+<colgroup>
+<col style="width: 15%"/>
+<col style="width: 21%"/>
+<col style="width: 21%"/>
+<col style="width: 21%"/>
+<col style="width: 21%"/>
+</colgroup>
+<thead>
+<tr>
+<th style="text-align: left;"></th>
+<th style="text-align: center;">"42"</th>
+<th style="text-align: center;">"32"</th>
+<th style="text-align: center;">"41"</th>
+<th style="text-align: center;">"don't know"</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Drawn by the old model</td>
+<td style="text-align: center;">30</td>
+<td style="text-align: center;">50</td>
+<td style="text-align: center;">15</td>
+<td style="text-align: center;">5</td>
+</tr>
+<tr>
+<td style="text-align: left;">Old probability</td>
+<td style="text-align: center;">0.30</td>
+<td style="text-align: center;">0.50</td>
+<td style="text-align: center;">0.15</td>
+<td style="text-align: center;">0.05</td>
+</tr>
+<tr>
+<td style="text-align: left;">New probability</td>
+<td style="text-align: center;">0.45</td>
+<td style="text-align: center;">0.38</td>
+<td style="text-align: center;">0.13</td>
+<td style="text-align: center;">0.04</td>
+</tr>
+<tr>
+<td style="text-align: left;">Ratio</td>
+<td style="text-align: center;"><span class="n1">1.5</span></td>
+<td style="text-align: center;">0.76</td>
+<td style="text-align: center;">0.87</td>
+<td style="text-align: center;">0.80</td>
+</tr>
+<tr>
+<td style="text-align: left;">Grade</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: center;">0</td>
+<td style="text-align: center;">0</td>
+<td style="text-align: center;">0</td>
+</tr>
+</tbody>
+</table></div>
+<p>Add up ratio times grade: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>30</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">30 \times</annotation></semantics></math> <span class="n1">1.5</span> <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>×</mi><mn>1</mn><mo>=</mo><mn>45</mn></mrow><annotation encoding="application/x-tex">\times 1 = 45</annotation></semantics></math>. Divide by 100: <strong>0.45</strong>. That is exactly the average grade of the new model. We found it without a single new answer.</p>
+</div>
+<p>So we replace <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><mi>π</mi><mo form="prefix" stretchy="false">(</mo><mi>a</mi><mo form="postfix" stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\log\pi(a)</annotation></semantics></math> from page 1 by the ratio, and try to make this number large:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>r</mi><mo>⋅</mo><mi>A</mi><mspace width="2.0em"></mspace><mo form="prefix" stretchy="false">(</mo><mi>A</mi><mo>=</mo><mtext mathvariant="normal">advantage</mtext><mo form="postfix" stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">r \cdot A \qquad (A = \text{advantage})</annotation></semantics></math></p>
+<p>At the first step, old and new are the same, the ratio is 1, and the push is exactly the same as on page 1. The difference only shows from the second step on.</p>
+<div class="warn"><span class="boxlabel">Common mistake</span>
+<p><strong>"PPO keeps an old copy of the model in memory."</strong> It doesn't need to. When the model writes an answer, you store the probability of each token, one number per token. That list of numbers is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>π</mi><mtext mathvariant="normal">old</mtext></msub><annotation encoding="application/x-tex">\pi_{\text{old}}</annotation></semantics></math>.</p>
+</div>
+</details><details class="sec" id="danger" open=""><summary><h2>3. The danger: one lucky answer</h2></summary>
+<p>The correction is honest <em>on average, over many answers</em>. We only have a few. Look at what happens with a single unlucky case.</p>
+<p>The model writes "I don't know", which it does in only 5% of the cases. The automatic grader has a bug and gives it a 1. The advantage is large, 0.95. Now we reuse this one answer again and again.</p>
+<div id="fig-reuse"></div>
+<p><em>Probability of "I don't know" while the same single answer is used again and again. Calculated with our four-answer model, step size 0.1.</em></p>
+<p>Red: without a warning light, the model runs away. After 15 repetitions it says "I don't know" to 90% of the questions about 17 + 25. <strong>One wrong grade has destroyed it.</strong> Nothing in the recipe stops it, because the recipe only sees the old answers. It would have to write a new one to notice.</p>
+<p>It even gets worse by itself. The more likely the answer becomes, the larger the ratio, and the harder the next push. This is a feedback loop.</p>
+<p>The lesson: old answers tell you something about the <em>neighbourhood</em> of the old model. They are like a map of your street. You can take a few steps with it. You can't find your way in another city.</p>
+</details><details class="sec" id="clip" open=""><summary><h2>4. The warning light: the clip</h2></summary>
+<p>The idea of PPO <span class="citation" data-cites="schulman2017">(<a href="#ref-schulman2017" role="doc-biblioref">Schulman et al. 2017</a>)</span> fits in one sentence:</p>
+<div class="key"><span class="boxlabel">Key idea</span>
+<p><strong>Once an answer has become 20% more likely than when it was written, stop praising it. Once it has become 20% less likely, stop blaming it.</strong> Write new answers and look again.</p>
+</div>
+<p>The blue line in the figure is this rule. After two repetitions, "I don't know" is above the limit, and the push is switched off. The damage of the wrong grade stays small. In the next round the model writes new answers, the grader sees them, and the error can be repaired.</p>
+<p>The formula looks worse than it is:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mtext mathvariant="normal">objective</mtext><mo>=</mo><mrow><mi mathvariant="normal">min</mi><mo>⁡</mo></mrow><mo form="prefix" maxsize="120%" minsize="120%" stretchy="true">(</mo><mspace width="0.278em"></mspace><mi>r</mi><mo>⋅</mo><mi>A</mi><mo>,</mo><mspace width="0.278em"></mspace><mspace width="0.278em"></mspace><mtext mathvariant="normal">clip</mtext><mo form="prefix" stretchy="false">(</mo><mi>r</mi><mo>,</mo><mspace width="0.167em"></mspace><mn>0.8</mn><mo>,</mo><mspace width="0.167em"></mspace><mn>1.2</mn><mo form="postfix" stretchy="false">)</mo><mo>⋅</mo><mi>A</mi><mspace width="0.278em"></mspace><mo form="postfix" maxsize="120%" minsize="120%" stretchy="true">)</mo></mrow><annotation encoding="application/x-tex">\text{objective} = \min\big(\; r\cdot A,\;\; \text{clip}(r,\,0.8,\,1.2)\cdot A \;\big)</annotation></semantics></math></p>
+<p>"Clip" means: if <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>r</mi><annotation encoding="application/x-tex">r</annotation></semantics></math> is above 1.2, write 1.2. If it is below 0.8, write 0.8. A clipped number is a constant, and a constant has no slope. <strong>No slope, no push.</strong> The 0.2 is called <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>ε</mi><annotation encoding="application/x-tex">\varepsilon</annotation></semantics></math>.</p>
+<h3 id="min">Why is there a "min"?</h3>
+<p>Here most people get lost, so take it slowly. The clip alone would switch off the push whenever the ratio is outside of 0.8 to 1.2. But there are two ways to be outside.</p>
+<ul>
+<li><strong>You went too far in the right direction.</strong> A good answer is already 50% more likely. Enough. Switch off.</li>
+<li><strong>You went in the wrong direction.</strong> A bad answer has become 40% <em>more</em> likely, by accident, because another answer pulled the weights that way. Here you don't want to switch off. You want to bring it back!</li>
+</ul>
+<p>The minimum separates the two cases. Let us check all of them.</p>
+<div class="worked"><span class="boxlabel">Worked example: four cases, epsilon 0.2</span>
+<div class="table"><table style="width:100%;">
+<colgroup>
+<col style="width: 14%"/>
+<col style="width: 14%"/>
+<col style="width: 14%"/>
+<col style="width: 14%"/>
+<col style="width: 14%"/>
+<col style="width: 14%"/>
+<col style="width: 14%"/>
+</colgroup>
+<thead>
+<tr>
+<th style="text-align: left;">Answer</th>
+<th style="text-align: center;">Probability</th>
+<th style="text-align: center;">Ratio</th>
+<th style="text-align: center;"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>r</mi><mo>⋅</mo><mi>A</mi></mrow><annotation encoding="application/x-tex">r\cdot A</annotation></semantics></math></th>
+<th style="text-align: center;">clipped</th>
+<th style="text-align: center;">min</th>
+<th style="text-align: left;">Push?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Good, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><mo>=</mo><mi>+</mi><mn>0.7</mn></mrow><annotation encoding="application/x-tex">A=+0.7</annotation></semantics></math></td>
+<td style="text-align: center;">0.30 to 0.33</td>
+<td style="text-align: center;">1.10</td>
+<td style="text-align: center;">0.77</td>
+<td style="text-align: center;">0.77</td>
+<td style="text-align: center;">0.77</td>
+<td style="text-align: left;">yes, further up</td>
+</tr>
+<tr>
+<td style="text-align: left;">Good, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><mo>=</mo><mi>+</mi><mn>0.7</mn></mrow><annotation encoding="application/x-tex">A=+0.7</annotation></semantics></math></td>
+<td style="text-align: center;">0.30 to 0.45</td>
+<td style="text-align: center;">1.50</td>
+<td style="text-align: center;">1.05</td>
+<td style="text-align: center;"><span class="n1">0.84</span></td>
+<td style="text-align: center;"><span class="n1">0.84</span></td>
+<td style="text-align: left;"><strong>no</strong>, far enough</td>
+</tr>
+<tr>
+<td style="text-align: left;">Bad, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><mo>=</mo><mi>−</mi><mn>0.3</mn></mrow><annotation encoding="application/x-tex">A=-0.3</annotation></semantics></math></td>
+<td style="text-align: center;">0.50 to 0.30</td>
+<td style="text-align: center;">0.60</td>
+<td style="text-align: center;">-0.18</td>
+<td style="text-align: center;"><span class="n1">-0.24</span></td>
+<td style="text-align: center;"><span class="n1">-0.24</span></td>
+<td style="text-align: left;"><strong>no</strong>, far enough</td>
+</tr>
+<tr>
+<td style="text-align: left;">Bad, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><mo>=</mo><mi>−</mi><mn>0.3</mn></mrow><annotation encoding="application/x-tex">A=-0.3</annotation></semantics></math></td>
+<td style="text-align: center;">0.50 to 0.70</td>
+<td style="text-align: center;">1.40</td>
+<td style="text-align: center;"><span class="n2">-0.42</span></td>
+<td style="text-align: center;">-0.36</td>
+<td style="text-align: center;"><span class="n2">-0.42</span></td>
+<td style="text-align: left;">yes, <strong>bring it back</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>Red: the clipped number wins, it is a constant, and the push is off. Blue: the unclipped number wins, and the push stays on. The last row is the reason for the minimum. With the clip alone, the error would be frozen.</p>
+</div>
+<p>The same as a picture. Where the line is flat, there is no push.</p>
+<div id="fig-clip"></div>
+<p><em>The objective for a good answer (blue) and a bad one (red), depending on the ratio. Training always wants to go up. The blue line is flat to the right of 1.2: a good answer earns nothing more there. The red line is flat to the left of 0.8. In the other direction, both lines keep their slope.</em></p>
+<div class="take"><span class="boxlabel">My take</span>
+<p>Forget the formula if you like, and keep the picture of a coach. She says "good, more of this" until you have clearly changed. Then she says nothing more about it and wants to see you play again. But if you do the wrong thing more often than before, she speaks up at once, no matter how far it has gone.</p>
+</div>
+<h3 id="notwall">What the clip is not</h3>
+<p>It isn't a wall. It only takes the foot off the gas. In our example the answer didn't stop at 1.20 but at 1.29, because the last step had already been taken. And an answer can be carried further by the pushes of <em>other</em> answers, since all share the same weights. That is why people also use small step sizes and few repetitions, typically between 1 and 10, and watch how far the model has moved.</p>
+<p>Does it help? In the original paper, on simulated robots, the average score was 0.82 with the clip at 0.2, and <strong>-0.39</strong> without any limit <span class="citation" data-cites="schulman2017">(<a href="#ref-schulman2017" role="doc-biblioref">Schulman et al. 2017</a>)</span>. (A policy that acts at random has 0. The negative number comes from one of the seven tasks, in which training collapsed.)</p>
+<p>For language models the effect is smaller. A study found that the clip was active for less than 5% of the data, and that training went just as well without it <span class="citation" data-cites="ahmadian2024">(<a href="#ref-ahmadian2024" role="doc-biblioref"><span class="nocase">Ahmadian et al.</span> 2024</a>)</span>. The steps there are so small that the model rarely gets far. The clip is a seat belt. You notice it only in an accident.</p>
+<div class="check"><span class="boxlabel">Check yourself (answer first, then open)</span>
+<details class="q"><summary>The ratio of a token is exactly 1. What does that tell you?</summary><div class="answer">
+
+<p>Its probability hasn't changed since the answer was written. This is so for all tokens at the first step of every round. The clip can't be active there.</p>
+</div></details>
+<details class="q"><summary>A bad answer (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><mo>=</mo><mi>−</mi><mn>0.3</mn></mrow><annotation encoding="application/x-tex">A=-0.3</annotation></semantics></math>) has fallen from 0.50 to 0.35. What does PPO do with it in the next step?</summary><div class="answer">
+
+<p>Nothing. The ratio is 0.70, below 0.8. It was blamed enough for this round. If it is still bad, the new answers of the next round will show it.</p>
+</div></details>
+<details class="q"><summary>Why not simply use the answers once and never have this problem?</summary><div class="answer">
+
+<p>You can, and some people do. It costs more writing. PPO is a trade: more learning from each expensive answer, for the price of a safety rule.</p>
+</div></details>
+</div>
+</details><details class="sec" id="reward" open=""><summary><h2>5. Where the grade comes from</h2></summary>
+<p>For 17 + 25, a program can give the grade. For "write a friendly email to my landlord", it can't. There, people have to judge. But people are slow, and they are bad at giving points. One person's 7 is another person's 5.</p>
+<p>People are good at <strong>comparing</strong>. "I prefer the second email" is easy. So one collects thousands of such pairs and trains a model that gives points in a way that fits the comparisons. This is the <strong>reward model</strong>.</p>
+<p>The rule behind it is old and simple. It is the same as for chess ratings: only the <em>difference</em> of the points counts.</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><mo form="prefix" stretchy="false">(</mo><mtext mathvariant="normal">A is preferred to B</mtext><mo form="postfix" stretchy="false">)</mo><mo>=</mo><mi>σ</mi><mo form="prefix" stretchy="false">(</mo><msub><mtext mathvariant="normal">points</mtext><mi>A</mi></msub><mo>−</mo><msub><mtext mathvariant="normal">points</mtext><mi>B</mi></msub><mo form="postfix" stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">P(\text{A is preferred to B}) = \sigma(\text{points}_A - \text{points}_B)</annotation></semantics></math></p>
+<div class="table"><table>
+<colgroup>
+<col style="width: 50%"/>
+<col style="width: 50%"/>
+</colgroup>
+<thead>
+<tr>
+<th style="text-align: center;">Difference</th>
+<th style="text-align: center;">A is preferred in</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: center;">0</td>
+<td style="text-align: center;">50%</td>
+</tr>
+<tr>
+<td style="text-align: center;">1.1</td>
+<td style="text-align: center;">75%</td>
+</tr>
+<tr>
+<td style="text-align: center;">3</td>
+<td style="text-align: center;">95%</td>
+</tr>
+</tbody>
+</table></div>
+<p>If three of four people prefer email A, the reward model should learn a difference of about 1.1. After training, it can grade any text, in a fraction of a second, at three in the morning.</p>
+<p>This whole construction, people compare, a reward model learns their taste, PPO trains the language model with it, is called <strong>RLHF</strong>: reinforcement learning from human feedback. It is how ChatGPT's ancestor was made. In that study, people preferred the answers of a model with 1.3 billion weights to those of the 175 billion original <span class="citation" data-cites="ouyang2022">(<a href="#ref-ouyang2022" role="doc-biblioref"><span class="nocase">Ouyang et al.</span> 2022</a>)</span>. A model 100 times smaller, but trained on what people want.</p>
+<h3 id="hacking">The student who learns the examiner</h3>
+<p>The reward model is a copy of human taste, and not a perfect one. Perhaps it gives a little too much for long answers, or for "Great question!". PPO finds this out. Not out of malice: it simply goes where the points are.</p>
+<p>At first the answers really get better. Then they only get more points. This is called <strong>reward hacking</strong>, and it was measured: with more and more optimisation, the points of the reward model keep rising, while the true quality rises, reaches a peak, and <em>falls</em> <span class="citation" data-cites="gao2023">(<a href="#ref-gao2023" role="doc-biblioref">Gao et al. 2022</a>)</span>.</p>
+<div class="key"><span class="boxlabel">Key idea</span>
+<p><strong>Goodhart's law:</strong> when a measure becomes a target, it stops being a good measure. Every RL project on language models is a fight against this sentence.</p>
+</div>
+<h3 id="kl">The second leash</h3>
+<p>The usual defence: <strong>the model has to pay for moving away from where it started.</strong> You keep a frozen copy of the model from before RL, the <em>reference</em>. When an answer has become much more likely than in the reference, points are taken away.</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>R</mi><mtext mathvariant="normal">total</mtext></msub><mo>=</mo><mi>R</mi><mo>−</mo><mi>β</mi><mo>⋅</mo><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><mfrac><mrow><mi>π</mi><mo form="prefix" stretchy="false">(</mo><mi>a</mi><mo form="postfix" stretchy="false">)</mo></mrow><mrow><msub><mi>π</mi><mtext mathvariant="normal">ref</mtext></msub><mo form="prefix" stretchy="false">(</mo><mi>a</mi><mo form="postfix" stretchy="false">)</mo></mrow></mfrac></mrow><annotation encoding="application/x-tex">R_{\text{total}} = R - \beta\cdot\log\frac{\pi(a)}{\pi_{\text{ref}}(a)}</annotation></semantics></math></p>
+<div class="worked"><span class="boxlabel">Worked example: what does it cost? (beta = 0.1)</span>
+<ul>
+<li><strong>A sensible change.</strong> "42" goes from 0.30 in the reference to 0.90. That is a factor of 3, and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><mn>3</mn><mo>=</mo><mn>1.1</mn></mrow><annotation encoding="application/x-tex">\log 3 = 1.1</annotation></semantics></math>. Cost: 0.11. The right answer earns 1, so it is clearly worth it.</li>
+<li><strong>A trick.</strong> The reward model loves an answer full of compliments. In the reference, it was as good as impossible: 0.0001. Now it is at 0.50. That is a factor of 5,000, and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><mn>5000</mn><mo>=</mo><mn>8.5</mn></mrow><annotation encoding="application/x-tex">\log 5000 = 8.5</annotation></semantics></math>. Cost: 0.85. The trick has to bring a lot to be worth it.</li>
+</ul>
+<p>The price is the <em>logarithm of the factor</em>. Making something common more common is cheap. Making something strange common is expensive. And tricks are usually strange.</p>
+</div>
+<p>On average over all answers, this logarithm is the <strong>KL divergence</strong> between the model and the reference. That is why it is called the KL penalty. In the InstructGPT study, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>β</mi><annotation encoding="application/x-tex">\beta</annotation></semantics></math> was 0.02 <span class="citation" data-cites="ouyang2022">(<a href="#ref-ouyang2022" role="doc-biblioref"><span class="nocase">Ouyang et al.</span> 2022</a>)</span>.</p>
+<p>So PPO for language models has <strong>two leashes</strong>, and they are often confused.</p>
+<div class="table"><table>
+<colgroup>
+<col style="width: 20%"/>
+<col style="width: 40%"/>
+<col style="width: 40%"/>
+</colgroup>
+<thead>
+<tr>
+<th style="text-align: left;"></th>
+<th style="text-align: left;">The clip</th>
+<th style="text-align: left;">The KL penalty</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>Compares with</strong></td>
+<td style="text-align: left;">the model a few minutes ago, when the answers were written</td>
+<td style="text-align: left;">the model before RL started</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Moves along?</strong></td>
+<td style="text-align: left;">yes, new in every round</td>
+<td style="text-align: left;">no, frozen (or renewed very rarely)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Protects from</strong></td>
+<td style="text-align: left;">trusting old answers for too long</td>
+<td style="text-align: left;">tricks, strange language, forgetting</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Limits</strong></td>
+<td style="text-align: left;">the speed</td>
+<td style="text-align: left;">the distance</td>
+</tr>
+</tbody>
+</table></div>
+<div class="take"><span class="boxlabel">My take</span>
+<p>If you want one picture: the clip is a speed limit, the KL penalty is a rubber band tied to your front door. You can go far with a speed limit, if you have time. You can't with the rubber band.</p>
+</div>
+</details><details class="sec" id="round" open=""><summary><h2>6. One round of PPO</h2></summary>
+<p>Now everything together. Four models take part:</p>
+<div class="table"><table style="width:100%;">
+<colgroup>
+<col style="width: 28%"/>
+<col style="width: 42%"/>
+<col style="width: 28%"/>
+</colgroup>
+<thead>
+<tr>
+<th style="text-align: left;">Model</th>
+<th style="text-align: left;">Its job</th>
+<th style="text-align: center;">Is it trained?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>Policy</strong></td>
+<td style="text-align: left;">writes the answers. This is the one we want.</td>
+<td style="text-align: center;">yes</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Critic</strong></td>
+<td style="text-align: left;">estimates how it will end, after every token (the bar from page 1)</td>
+<td style="text-align: center;">yes</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Reward model</strong></td>
+<td style="text-align: left;">gives the grade at the end</td>
+<td style="text-align: center;">no</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Reference</strong></td>
+<td style="text-align: left;">the policy before RL, for the KL penalty</td>
+<td style="text-align: center;">no</td>
+</tr>
+</tbody>
+</table></div>
+<p>One round:</p>
+<ol type="1">
+<li><strong>Write.</strong> The policy answers a few hundred questions. For every token, store its probability.</li>
+<li><strong>Grade.</strong> The reward model gives points. Subtract the KL penalty.</li>
+<li><strong>Distribute.</strong> The critic runs over every answer. From the jumps of its bar we get an advantage for every token (GAE, page 1).</li>
+<li><strong>Learn.</strong> Go through the same answers a few times, in small portions. For each token: ratio, clip, minimum, step. At the same time, correct the critic: its bar should have shown what really came out.</li>
+<li><strong>Throw away</strong> the answers and start again at 1.</li>
+</ol>
+<p>Steps 1 to 3 look at the past. Step 4 is the only one in which weights change.</p>
+<p>As a sketch in code:</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a aria-hidden="true" href="#cb1-1" tabindex="-1"></a><span class="cf">for</span> <span class="bu">round</span> <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">1000</span>):</span>
+<span id="cb1-2"><a aria-hidden="true" href="#cb1-2" tabindex="-1"></a>    answers, logp_old <span class="op">=</span> policy.write(questions)                  <span class="co"># slow</span></span>
+<span id="cb1-3"><a aria-hidden="true" href="#cb1-3" tabindex="-1"></a>    rewards <span class="op">=</span> reward_model(answers) <span class="op">-</span> beta <span class="op">*</span> (logp_old <span class="op">-</span> reference.logp(answers))</span>
+<span id="cb1-4"><a aria-hidden="true" href="#cb1-4" tabindex="-1"></a>    values <span class="op">=</span> critic(answers)</span>
+<span id="cb1-5"><a aria-hidden="true" href="#cb1-5" tabindex="-1"></a>    advantages <span class="op">=</span> gae(rewards, values)                            <span class="co"># page 1</span></span>
+<span id="cb1-6"><a aria-hidden="true" href="#cb1-6" tabindex="-1"></a></span>
+<span id="cb1-7"><a aria-hidden="true" href="#cb1-7" tabindex="-1"></a>    <span class="cf">for</span> epoch <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">4</span>):                                       <span class="co"># reuse the same answers</span></span>
+<span id="cb1-8"><a aria-hidden="true" href="#cb1-8" tabindex="-1"></a>        ratio <span class="op">=</span> exp(policy.logp(answers) <span class="op">-</span> logp_old)             <span class="co"># 1.0 at the first step</span></span>
+<span id="cb1-9"><a aria-hidden="true" href="#cb1-9" tabindex="-1"></a>        gain <span class="op">=</span> <span class="bu">min</span>(ratio <span class="op">*</span> advantages, clip(ratio, <span class="fl">0.8</span>, <span class="fl">1.2</span>) <span class="op">*</span> advantages)</span>
+<span id="cb1-10"><a aria-hidden="true" href="#cb1-10" tabindex="-1"></a>        loss <span class="op">=</span> <span class="op">-</span>mean(gain) <span class="op">+</span> <span class="fl">0.5</span> <span class="op">*</span> mean((critic(answers) <span class="op">-</span> returns) <span class="op">**</span> <span class="dv">2</span>)</span>
+<span id="cb1-11"><a aria-hidden="true" href="#cb1-11" tabindex="-1"></a>        loss.backward()<span class="op">;</span> optimizer.step()<span class="op">;</span> optimizer.zero_grad()</span></code></pre></div>
+<p><code>returns</code> is what the critic should have said: its old value plus the advantage.</p>
+<div class="check"><span class="boxlabel">Check yourself (answer first, then open)</span>
+<details class="q"><summary>Which of the four models do you need after training?</summary><div class="answer">
+
+<p>Only the policy. The other three are scaffolding.</p>
+</div></details>
+<details class="q"><summary>During training, the points of the reward model rise steadily. Is everything fine?</summary><div class="answer">
+
+<p>You can't know. This is also what reward hacking looks like. Read some answers yourself, look at the length and at the KL divergence, and have people compare the new model with the old one.</p>
+</div></details>
+<details class="q"><summary>You set <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>β</mi><annotation encoding="application/x-tex">\beta</annotation></semantics></math> to a very large value. What happens?</summary><div class="answer">
+
+<p>Every change becomes too expensive. The model stays as it was, and nothing is learned.</p>
+</div></details>
+</div>
+</details><details class="sec" id="dpo" open=""><summary><h2>7. Is there no simpler way?</h2></summary>
+<p>There is, for one case. If you have pairs ("A is better than B") and nothing else, you can skip the reward model, the critic and the writing. <strong>DPO</strong> trains directly on the pairs: make A more likely and B less likely, always measured against the reference <span class="citation" data-cites="rafailov2023">(<a href="#ref-rafailov2023" role="doc-biblioref"><span class="nocase">Rafailov et al.</span> 2023</a>)</span>. It is as easy as supervised training.</p>
+<p>What do you lose? The model learns only from answers that somebody wrote earlier, and not from its own new ones. It never tries anything, so it can't discover anything. For style and politeness that is often enough. For solving hard problems, trying is the point.</p>
+</details><details class="sec" id="summary" open=""><summary><h2>8. What we have now</h2></summary>
+<ul>
+<li><strong>Ratio:</strong> how much more likely is this answer now than when it was written? It makes old answers usable.</li>
+<li><strong>Clip:</strong> far enough for this round. Stop, write new ones.</li>
+<li><strong>KL penalty:</strong> don't go too far from home.</li>
+<li><strong>Critic:</strong> who deserves the praise within an answer?</li>
+</ul>
+<p>PPO works, but look at the bill. Four models in the memory of the graphics card, two of them in training. A critic that is hard to train, because it must judge a half-finished answer. And many dials: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>ε</mi><annotation encoding="application/x-tex">\varepsilon</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>β</mi><annotation encoding="application/x-tex">\beta</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>λ</mi><annotation encoding="application/x-tex">\lambda</annotation></semantics></math>, the number of repetitions, the step size of the critic.</p>
+<p>For tasks with a clear right or wrong, somebody asked: <em>what if we just let the model answer the same question eight times, and compare?</em> That is GRPO.</p>
+</details><details class="sec" id="sources" open=""><summary><h2>9. Sources</h2></summary><div class="references" id="refs" role="list">
+<div class="csl-entry" id="ref-ahmadian2024" role="listitem">
+<span class="nocase">Ahmadian, Arash, Chris Cremer, Matthias Gallé, et al.</span> 2024. <em>Back to Basics: Revisiting REINFORCE Style Optimization for Learning from Human Feedback in LLMs</em>. <a href="https://doi.org/10.48550/arXiv.2402.14740">https://doi.org/10.48550/arXiv.2402.14740</a>.
+</div>
+<div class="csl-entry" id="ref-gao2023" role="listitem">
+Gao, Leo, John Schulman, and Jacob Hilton. 2022. <em>Scaling Laws for Reward Model Overoptimization</em>. <a href="https://doi.org/10.48550/arXiv.2210.10760">https://doi.org/10.48550/arXiv.2210.10760</a>.
+</div>
+<div class="csl-entry" id="ref-ouyang2022" role="listitem">
+<span class="nocase">Ouyang, Long, Jeff Wu, Xu Jiang, et al.</span> 2022. <em>Training Language Models to Follow Instructions with Human Feedback</em>. <a href="https://doi.org/10.48550/arXiv.2203.02155">https://doi.org/10.48550/arXiv.2203.02155</a>.
+</div>
+<div class="csl-entry" id="ref-rafailov2023" role="listitem">
+<span class="nocase">Rafailov, Rafael, Archit Sharma, Eric Mitchell, et al.</span> 2023. <em>Direct Preference Optimization: Your Language Model Is Secretly a Reward Model</em>. <a href="https://doi.org/10.48550/arXiv.2305.18290">https://doi.org/10.48550/arXiv.2305.18290</a>.
+</div>
+<div class="csl-entry" id="ref-schulman2017" role="listitem">
+Schulman, John, Filip Wolski, Prafulla Dhariwal, Alec Radford, and Oleg Klimov. 2017. <em>Proximal Policy Optimization Algorithms</em>. <a href="https://doi.org/10.48550/arXiv.1707.06347">https://doi.org/10.48550/arXiv.1707.06347</a>.
+</div>
+</div>
+</details><p class="done-row"><label><input type="checkbox" data-done="02_ppo_not_too_far"> I finished this page (shown on the overview page, saved in this browser only)</label></p><div class="pager"><a href="01_learning_from_a_score.html">Back: Learning from a score</a><a href="03_grpo_a_group_of_answers.html">Next: GRPO: let the answers judge each other</a></div></main>
+<script>
+"use strict";
+// Shared helpers for every page: theme, outline, demos, charts, small images. No library, no network.
+// The API for lesson authors is documented in WRITING_GUIDE.md.
+const NS = "http://www.w3.org/2000/svg";
+const C = { red: "var(--c1)", blue: "var(--c2)", orange: "var(--c3)", gray: "var(--c4)", fg: "var(--fg)", muted: "var(--muted)" };
+
+function need(id) {
+  const el = document.getElementById(id);
+  if (!el) throw new Error("Missing element #" + id);
+  return el;
+}
+function mk(tag, attrs, parent, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function h(tag, attrs, parent, html) {
+  const e = document.createElement(tag);
+  for (const k in attrs || {}) e.setAttribute(k, attrs[k]);
+  if (html !== undefined) e.innerHTML = html;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function store(k, v) {
+  try {
+    if (v === undefined) return localStorage.getItem(k);
+    localStorage.setItem(k, v);
+  } catch (e) { console.warn("browser storage is not available", e); }
+  return null;
+}
+
+(function theme() {
+  const btn = document.getElementById("theme-btn");
+  if (!btn) return;
+  const order = ["auto", "dark", "light"];
+  let cur = store("medai-theme") || "auto";
+  function apply() {
+    if (cur === "auto") document.documentElement.removeAttribute("data-theme");
+    else document.documentElement.setAttribute("data-theme", cur);
+    btn.textContent = "Theme: " + cur;
+  }
+  btn.addEventListener("click", () => { cur = order[(order.indexOf(cur) + 1) % 3]; store("medai-theme", cur); apply(); });
+  apply();
+})();
+
+(function outline() {
+  const links = Array.from(document.querySelectorAll("nav.toc a"));
+  const targets = links.map(a => document.getElementById(decodeURIComponent(a.getAttribute("href").slice(1))));
+  function open(t) { for (let d = t && t.closest("details"); d; d = d.parentElement && d.parentElement.closest("details")) d.open = true; }
+  function openHash() { open(document.getElementById(decodeURIComponent(location.hash.slice(1)))); }
+  links.forEach((a, i) => a.addEventListener("click", () => open(targets[i])));
+  function mark() {
+    let here = -1;
+    targets.forEach((t, i) => { if (t && t.getBoundingClientRect().top < 130) here = i; });
+    links.forEach((a, i) => a.classList.toggle("here", i === here));
+  }
+  addEventListener("hashchange", openHash);
+  addEventListener("scroll", mark, { passive: true });
+  if (location.hash) openHash();
+  mark();
+})();
+
+// "I finished this page" ticks, kept in this browser only.
+document.querySelectorAll("input[data-done]").forEach(box => {
+  const key = "medai-done-" + box.dataset.done;
+  box.checked = store(key) === "1";
+  box.addEventListener("change", () => { store(key, box.checked ? "1" : "0"); document.dispatchEvent(new Event("medai-done")); });
+});
+
+// ---------------------------------------------------------------- random numbers (seed 509 by default)
+function rng(seed = 509) {
+  let a = seed | 0;
+  const r = function () {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  r.normal = (m = 0, s = 1) => m + s * Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
+  r.int = n => Math.floor(r() * n);
+  return r;
+}
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const pct = (v, d = 0) => (100 * v).toFixed(d) + "%";
+
+// ---------------------------------------------------------------- demo: controls plus a draw function
+// demo("id", { controls: [ {type:"range",key,label,min,max,step,value,fmt}, {type:"select",key,label,options:[[value,text]],value},
+//   {type:"check",key,label,value}, {type:"button",key,label} ], draw(v, out) {...} })
+// v holds the current values; a button's value is how often it was pressed. "out" is emptied before every draw.
+function demo(id, cfg) {
+  const root = need(id), v = {};
+  const bar = h("div", { class: "controls" }, root), out = h("div", { class: "out" }, root);
+  const redraw = () => { out.replaceChildren(); cfg.draw(v, out); };
+  for (const c of cfg.controls || []) {
+    if (c.type === "range") {
+      v[c.key] = c.value;
+      const lab = h("label", {}, bar), fmt = c.fmt || (x => String(x));
+      lab.append(c.label + " ");
+      const inp = h("input", { type: "range", min: c.min, max: c.max, step: c.step, value: c.value, "aria-label": c.label }, lab);
+      const val = h("b", {}, lab, fmt(c.value));
+      inp.addEventListener("input", () => { v[c.key] = parseFloat(inp.value); val.innerHTML = fmt(v[c.key]); redraw(); });
+    } else if (c.type === "select") {
+      v[c.key] = c.value !== undefined ? c.value : c.options[0][0];
+      const lab = h("label", {}, bar);
+      lab.append(c.label + " ");
+      const sel = h("select", { "aria-label": c.label }, lab);
+      for (const [val, text] of c.options) { const o = h("option", { value: val }, sel); o.textContent = text; }
+      sel.value = v[c.key];
+      sel.addEventListener("change", () => { v[c.key] = sel.value; redraw(); });
+    } else if (c.type === "check") {
+      v[c.key] = !!c.value;
+      const lab = h("label", {}, bar), box = h("input", { type: "checkbox" }, lab);
+      box.checked = v[c.key];
+      lab.append(" " + c.label);
+      box.addEventListener("change", () => { v[c.key] = box.checked; redraw(); });
+    } else if (c.type === "button") {
+      v[c.key] = 0;
+      const b = h("button", { type: "button" }, bar);
+      b.textContent = c.label;
+      b.addEventListener("click", () => { v[c.key] += 1; redraw(); });
+    } else throw new Error("Unknown control type " + c.type);
+  }
+  if (!(cfg.controls || []).length) bar.remove();
+  redraw();
+  return { values: v, redraw };
+}
+function say(out, html) { return h("p", {}, out, html); }
+
+// ---------------------------------------------------------------- charts
+const tipEl = h("div", { class: "tip" }, document.body);
+function tip(el, text) {
+  el.addEventListener("pointermove", ev => {
+    tipEl.textContent = typeof text === "function" ? text(ev) : text;
+    tipEl.style.display = tipEl.textContent ? "block" : "none";
+    const w = tipEl.offsetWidth;
+    tipEl.style.left = Math.min(ev.clientX + 12, innerWidth - w - 6) + "px";
+    tipEl.style.top = (ev.clientY + 14) + "px";
+  });
+  el.addEventListener("pointerleave", () => { tipEl.style.display = "none"; });
+}
+function legend(out, items) {
+  const d = h("div", { class: "legend" }, out);
+  for (const it of items) {
+    const s = h("span", {}, d), i = h("i", {}, s);
+    i.style.background = it.color;
+    s.append(it.name);
+  }
+  return d;
+}
+function niceTicks(lo, hi, n = 5) {
+  const raw = (hi - lo) / n, p = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map(k => k * p).find(s => s >= raw - 1e-12);
+  const t = [];
+  for (let x = Math.ceil(lo / step - 1e-9) * step; x <= hi + step * 1e-6; x += step) t.push(Math.abs(x) < step * 1e-9 ? 0 : x);
+  return t;
+}
+const short = v => Number.isInteger(+v.toFixed(6)) ? String(Math.round(v)) : String(+v.toPrecision(3));
+
+// Grouped vertical bars with value labels: bars(out, {groups:["A","B"], series:[{name,color,values}], min, max, fmt, ylabel, height})
+function bars(out, cfg) {
+  const W = cfg.width || 760, H = cfg.height || 250, m = { l: cfg.ylabel ? 60 : 46, r: 12, t: 20, b: 32 };
+  const all = cfg.series.flatMap(s => s.values), lo = cfg.min ?? Math.min(0, ...all), hi = cfg.max ?? Math.max(...all) * 1.1;
+  const svg = mk("svg", { viewBox: `0 0 ${W} ${H}`, class: "chart", role: "img", "aria-label": cfg.label || "bar chart" }, out);
+  const y = v => m.t + (hi - v) / (hi - lo) * (H - m.t - m.b), fmt = cfg.fmt || short;
+  for (const t of cfg.ticks || niceTicks(lo, hi, 4)) {
+    mk("line", { x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), class: "grid" }, svg);
+    mk("text", { x: m.l - 6, y: y(t) + 4, class: "tick", "text-anchor": "end" }, svg, (cfg.tickFmt || fmt)(t));
+  }
+  if (cfg.ylabel) mk("text", { x: 13, y: (m.t + H - m.b) / 2, class: "lab", "text-anchor": "middle", transform: `rotate(-90 13 ${(m.t + H - m.b) / 2})` }, svg, cfg.ylabel);
+  const gw = (W - m.l - m.r) / cfg.groups.length, bw = Math.min(cfg.barMax || 60, gw * 0.8 / cfg.series.length);
+  cfg.groups.forEach((g, gi) => {
+    const cx = m.l + gw * (gi + 0.5), x0 = cx - bw * cfg.series.length / 2;
+    cfg.series.forEach((s, si) => {
+      const v = s.values[gi];
+      if (v === null || v === undefined) return;
+      const top = y(clamp(Math.max(v, 0), lo, hi)), bot = y(clamp(Math.min(v, 0), lo, hi));
+      const color = cfg.colorOf ? cfg.colorOf(gi, si) || s.color : s.color;
+      const r = mk("rect", { x: x0 + si * bw + 1.5, y: top, width: Math.max(1, bw - 3), height: Math.max(1, bot - top), rx: 2, style: `fill:${color}` }, svg);
+      tip(r, `${s.name ? s.name + ", " : ""}${g}: ${fmt(v)}`);
+      mk("text", { x: x0 + (si + 0.5) * bw, y: v >= 0 ? top - 5 : bot + 13, class: "val", "text-anchor": "middle" }, svg, fmt(v));
+    });
+    mk("text", { x: cx, y: H - m.b + 18, class: "lab", "text-anchor": "middle" }, svg, g);
+  });
+  if (cfg.series.length > 1) legend(out, cfg.series);
+  return svg;
+}
+
+// Horizontal bars, good for long names: hbars(out, {items:[{name,value,color}], min, max, fmt, labelWidth})
+function hbars(out, cfg) {
+  const W = 760, rh = cfg.rowHeight || 30, L = cfg.labelWidth || 220, R = 64, H = rh * cfg.items.length + 8;
+  const lo = cfg.min ?? 0, hi = cfg.max ?? Math.max(...cfg.items.map(i => i.value)), fmt = cfg.fmt || short;
+  const svg = mk("svg", { viewBox: `0 0 ${W} ${H}`, class: "chart", role: "img", "aria-label": cfg.label || "bar chart" }, out);
+  const x = v => L + (clamp(v, lo, hi) - lo) / (hi - lo) * (W - L - R);
+  cfg.items.forEach((it, i) => {
+    const y = 4 + i * rh;
+    mk("text", { x: L - 8, y: y + rh / 2 + 4, class: "lab", "text-anchor": "end" }, svg, it.name);
+    const r = mk("rect", { x: L, y: y + 4, width: Math.max(1, x(it.value) - L), height: rh - 8, rx: 2, style: `fill:${it.color || C.blue}` }, svg);
+    tip(r, `${it.name}: ${fmt(it.value)}`);
+    mk("text", { x: x(it.value) + 6, y: y + rh / 2 + 4, class: "val" }, svg, fmt(it.value));
+  });
+  return svg;
+}
+
+// Lines and points on numeric axes with hover values.
+// xy(out, {xmin,xmax,ymin,ymax,xlabel,ylabel,width,height,xfmt,yfmt,xticks,yticks, legend:false,
+//   series:[{name,color,points:[[x,y],...],line:true,dots:false,step:false,dash:false,width:2.5,r:4,opacity:1}],
+//   bands:[{color,points:[[x,lo,hi],...],opacity}], vlines:[{x,label,color}], hlines:[{y,label,color}], marks:[{x,y,label,color,dx,dy,anchor}]})
+function xy(out, cfg) {
+  const W = cfg.width || 760, H = cfg.height || 300, m = { l: cfg.ylabel ? 62 : 48, r: cfg.right || 18, t: 16, b: cfg.xlabel ? 48 : 30 };
+  const X = v => m.l + (v - cfg.xmin) / (cfg.xmax - cfg.xmin) * (W - m.l - m.r);
+  const Y = v => m.t + (cfg.ymax - v) / (cfg.ymax - cfg.ymin) * (H - m.t - m.b);
+  const xf = cfg.xfmt || short, yf = cfg.yfmt || short;
+  const svg = mk("svg", { viewBox: `0 0 ${W} ${H}`, class: "chart", role: "img", "aria-label": cfg.label || `${cfg.ylabel || "y"} against ${cfg.xlabel || "x"}` }, out);
+  for (const t of cfg.yticks || niceTicks(cfg.ymin, cfg.ymax)) {
+    mk("line", { x1: m.l, x2: W - m.r, y1: Y(t), y2: Y(t), class: "grid" }, svg);
+    mk("text", { x: m.l - 6, y: Y(t) + 4, class: "tick", "text-anchor": "end" }, svg, yf(t));
+  }
+  for (const t of cfg.xticks || niceTicks(cfg.xmin, cfg.xmax, 6)) {
+    mk("line", { x1: X(t), x2: X(t), y1: H - m.b, y2: H - m.b + 4, class: "axis" }, svg);
+    mk("text", { x: X(t), y: H - m.b + 17, class: "tick", "text-anchor": "middle" }, svg, xf(t));
+  }
+  mk("line", { x1: m.l, x2: W - m.r, y1: H - m.b, y2: H - m.b, class: "axis" }, svg);
+  if (cfg.xlabel) mk("text", { x: (m.l + W - m.r) / 2, y: H - 8, class: "lab", "text-anchor": "middle" }, svg, cfg.xlabel);
+  if (cfg.ylabel) mk("text", { x: 14, y: (m.t + H - m.b) / 2, class: "lab", "text-anchor": "middle", transform: `rotate(-90 14 ${(m.t + H - m.b) / 2})` }, svg, cfg.ylabel);
+  const clipId = "clip" + Math.random().toString(36).slice(2);
+  const cp = mk("clipPath", { id: clipId }, mk("defs", {}, svg));
+  mk("rect", { x: m.l, y: m.t - 6, width: W - m.l - m.r, height: H - m.t - m.b + 12 }, cp);
+  const g = mk("g", { "clip-path": `url(#${clipId})` }, svg);
+  for (const b of cfg.bands || []) {
+    const up = b.points.map(p => `${X(p[0])},${Y(p[2])}`), dn = b.points.slice().reverse().map(p => `${X(p[0])},${Y(p[1])}`);
+    mk("polygon", { points: up.concat(dn).join(" "), style: `fill:${b.color || C.gray};opacity:${b.opacity || 0.18}` }, g);
+  }
+  for (const s of cfg.series || []) {
+    if (s.line !== false && s.points.length > 1) {
+      let d = "";
+      s.points.forEach((p, i) => {
+        if (i && s.step) d += `H${X(p[0]).toFixed(1)}`;
+        d += `${i ? "L" : "M"}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`;
+      });
+      mk("path", { d, fill: "none", style: `stroke:${s.color || C.blue};stroke-width:${s.width || 2.5};stroke-linejoin:round;opacity:${s.opacity ?? 1}` + (s.dash ? ";stroke-dasharray:6 5" : "") }, g);
+    }
+    if (s.dots || s.line === false) for (const p of s.points) mk("circle", { cx: X(p[0]), cy: Y(p[1]), r: s.r || 4, style: `fill:${p[2] || s.color || C.blue};opacity:${s.opacity ?? 1}` }, g);
+  }
+  for (const l of cfg.vlines || []) {
+    mk("line", { x1: X(l.x), x2: X(l.x), y1: m.t, y2: H - m.b, style: `stroke:${l.color || C.muted};stroke-width:1.6;stroke-dasharray:5 4` }, svg);
+    if (l.label) { const right = X(l.x) > W * 0.7; mk("text", { x: X(l.x) + (right ? -6 : 6), y: m.t + 11 + (l.dy || 0), class: "mark", "text-anchor": right ? "end" : "start", style: `fill:${l.color || C.muted}` }, svg, l.label); }
+  }
+  for (const l of cfg.hlines || []) {
+    mk("line", { x1: m.l, x2: W - m.r, y1: Y(l.y), y2: Y(l.y), style: `stroke:${l.color || C.muted};stroke-width:1.6;stroke-dasharray:5 4` }, svg);
+    if (l.label) mk("text", { x: W - m.r - 4, y: Y(l.y) - 5, class: "mark", "text-anchor": "end", style: `fill:${l.color || C.muted}` }, svg, l.label);
+  }
+  for (const p of cfg.marks || []) {
+    mk("circle", { cx: X(p.x), cy: Y(p.y), r: p.r || 5.5, style: `fill:${p.color || C.red}` }, svg);
+    if (p.label) mk("text", { x: X(p.x) + (p.dx ?? 9), y: Y(p.y) + (p.dy ?? 4), class: "mark", "text-anchor": p.anchor || "start" }, svg, p.label);
+  }
+  const named = (cfg.series || []).filter(s => s.name);
+  if (named.length) {
+    const hit = mk("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, style: "fill:transparent" }, svg);
+    tip(hit, ev => {
+      const b = svg.getBoundingClientRect(), px = (ev.clientX - b.left) * W / b.width, py = (ev.clientY - b.top) * H / b.height;
+      let best = null, bd = 900;
+      for (const s of named) for (const p of s.points) { const d = (X(p[0]) - px) ** 2 + (Y(p[1]) - py) ** 2; if (d < bd) { bd = d; best = [s, p]; } }
+      return best ? `${best[0].name}\n${cfg.xlabel || "x"}: ${xf(best[1][0])}\n${cfg.ylabel || "y"}: ${yf(best[1][1])}` : "";
+    });
+    if (cfg.legend !== false && named.length > 1) legend(out, named.map(s => ({ name: s.name, color: s.color || C.blue })));
+  }
+  svg.toX = X; svg.toY = Y;
+  return svg;
+}
+
+// A grid of cells (masks, confusion tables, patches): cells(out, {rows, cols, size, cell(r,c) -> {fill,text,color}, onClick(r,c), label})
+function cells(out, cfg) {
+  const s = cfg.size || 34, W = cfg.cols * s + 2, H = cfg.rows * s + 2;
+  const svg = mk("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": cfg.label || "grid" }, out);
+  svg.style.maxWidth = W + "px";
+  for (let r = 0; r < cfg.rows; r++) for (let c = 0; c < cfg.cols; c++) {
+    const k = cfg.cell(r, c) || {};
+    const q = mk("rect", { x: 1 + c * s, y: 1 + r * s, width: s, height: s, style: `fill:${k.fill || "var(--card)"};stroke:var(--border);${cfg.onClick ? "cursor:pointer" : ""}` }, svg);
+    if (k.text !== undefined) mk("text", { x: 1 + (c + 0.5) * s, y: 1 + (r + 0.5) * s + 4.5, "text-anchor": "middle", "font-size": Math.min(14, s * 0.42), style: `pointer-events:none;${k.color ? "fill:" + k.color : ""}` }, svg, String(k.text));
+    if (cfg.onClick) q.addEventListener("click", () => cfg.onClick(r, c));
+  }
+  return svg;
+}
+
+// Grayscale images next to each other: images(out, [{w,h,data,lo,hi,label,size}]). data has w*h numbers, row by row.
+// A pixel may get a colour through "rgb(i) -> [r,g,b] or null" (overlays).
+function images(out, list) {
+  const row = h("div", { class: "images" }, out);
+  for (const im of list) {
+    if (im.data.length !== im.w * im.h) throw new Error(`Image "${im.label}": ${im.data.length} values for ${im.w}x${im.h}`);
+    const f = h("figure", {}, row), cv = h("canvas", { width: im.w, height: im.h, role: "img", "aria-label": im.label || "image" }, f);
+    const width = im.size || 230;
+    cv.style.width = width + "px";
+    f.style.maxWidth = width + "px";
+    const ctx = cv.getContext("2d"), px = ctx.createImageData(im.w, im.h);
+    let lo = im.lo, hi = im.hi;
+    if (lo === undefined || hi === undefined) { lo = Infinity; hi = -Infinity; for (const v of im.data) { if (v < lo) lo = v; if (v > hi) hi = v; } }
+    for (let i = 0; i < im.data.length; i++) {
+      const o = im.rgb && im.rgb(i), g = clamp((im.data[i] - lo) / (hi - lo || 1), 0, 1) * 255;
+      px.data[4 * i] = o ? o[0] : g; px.data[4 * i + 1] = o ? o[1] : g; px.data[4 * i + 2] = o ? o[2] : g; px.data[4 * i + 3] = 255;
+    }
+    ctx.putImageData(px, 0, 0);
+    if (im.label) h("figcaption", {}, f, im.label);
+  }
+  return row;
+}
+
+// Diverging colours for <td data-v="number"> cells: green above the median, red below; heat("table-id", false) flips it.
+function heat(tableId, higherIsBetter = true) {
+  const tds = Array.from(need(tableId).querySelectorAll("td[data-v]"));
+  if (!tds.length) throw new Error("No heat cells in #" + tableId);
+  const s = tds.map(c => parseFloat(c.dataset.v)).sort((a, b) => a - b), n = s.length;
+  const med = n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2;
+  for (const c of tds) {
+    const v = parseFloat(c.dataset.v), good = higherIsBetter ? v >= med : v <= med, span = v >= med ? s[n - 1] - med : med - s[0];
+    c.style.background = `rgb(var(${good ? "--heat-good" : "--heat-bad"}) / ${(span > 0 ? 0.4 * Math.abs(v - med) / span : 0).toFixed(3)})`;
+  }
+}
+
+// ---------------------------------------------------------------- small image and signal tools
+// In-place FFT of n values (n a power of two); fft2 does an n x n image given as Float64Array re, im.
+function fft1(re, im, inv) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; }
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    const ang = (inv ? 2 : -2) * Math.PI / len, wr = Math.cos(ang), wi = Math.sin(ang);
+    for (let i = 0; i < n; i += len) {
+      let cr = 1, ci = 0;
+      for (let k = 0; k < len / 2; k++) {
+        const a = i + k, b = a + len / 2, xr = re[b] * cr - im[b] * ci, xi = re[b] * ci + im[b] * cr;
+        re[b] = re[a] - xr; im[b] = im[a] - xi; re[a] += xr; im[a] += xi;
+        const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t;
+      }
+    }
+  }
+  if (inv) for (let i = 0; i < n; i++) { re[i] /= n; im[i] /= n; }
+}
+function fft2(re, im, n, inv = false) {
+  const a = new Float64Array(n), b = new Float64Array(n);
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) { a[c] = re[r * n + c]; b[c] = im[r * n + c]; }
+    fft1(a, b, inv);
+    for (let c = 0; c < n; c++) { re[r * n + c] = a[c]; im[r * n + c] = b[c]; }
+  }
+  for (let c = 0; c < n; c++) {
+    for (let r = 0; r < n; r++) { a[r] = re[r * n + c]; b[r] = im[r * n + c]; }
+    fft1(a, b, inv);
+    for (let r = 0; r < n; r++) { re[r * n + c] = a[r]; im[r * n + c] = b[r]; }
+  }
+}
+// Swap quadrants so the zero frequency sits in the middle (its own inverse for even n).
+function fftshift(d, n) {
+  const o = new Float64Array(n * n), k = n / 2;
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) o[((r + k) % n) * n + (c + k) % n] = d[r * n + c];
+  return o;
+}
+// A made-up head slice (a sum of ellipses, in the spirit of the Shepp-Logan phantom), values about 0 to 1.
+function phantom(n) {
+  const E = [[1, .69, .92, 0, 0, 0], [-.8, .6624, .874, 0, -.0184, 0], [-.2, .11, .31, .22, 0, -18], [-.2, .16, .41, -.22, 0, 18], [.1, .21, .25, 0, .35, 0],
+    [.1, .046, .046, 0, .1, 0], [.1, .046, .046, 0, -.1, 0], [.1, .046, .023, -.08, -.605, 0], [.1, .023, .023, 0, -.606, 0], [.1, .023, .046, .06, -.605, 0]];
+  const o = new Float64Array(n * n);
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+    const x = (2 * c + 1) / n - 1, y = 1 - (2 * r + 1) / n;
+    let v = 0;
+    for (const [A, a, b, x0, y0, deg] of E) {
+      const t = deg * Math.PI / 180, dx = x - x0, dy = y - y0, u = dx * Math.cos(t) + dy * Math.sin(t), w = -dx * Math.sin(t) + dy * Math.cos(t);
+      if ((u / a) ** 2 + (w / b) ** 2 <= 1) v += A;
+    }
+    o[r * n + c] = v;
+  }
+  return o;
+}
+
+// Static figures. The same numbers are printed by src/check_numbers.py ("reusing one lucky sample", "clip").
+(() => {
+  const softmax = z => { const m = Math.max(...z), e = z.map(v => Math.exp(v - m)), s = e.reduce((a, b) => a + b); return e.map(v => v / s); };
+  const run = clip => {                                   // answer 3 = "I don't know", advantage 0.95, step size 0.1
+    let p = [0.30, 0.50, 0.15, 0.05];
+    const track = [[0, p[3]]];
+    for (let k = 1; k <= 20; k++) {
+      const r = p[3] / 0.05, on = !clip || r < 1.2;
+      p = softmax(p.map((v, i) => Math.log(v) + (on ? 0.1 * r * 0.95 * ((i === 3 ? 1 : 0) - v) : 0)));
+      track.push([k, p[3]]);
+    }
+    return track;
+  };
+  xy(need("fig-reuse"), { xmin: 0, xmax: 20, ymin: 0, ymax: 1, height: 260, xticks: [0, 5, 10, 15, 20], yticks: [0, 0.25, 0.5, 0.75, 1], yfmt: v => pct(v), xlabel: "how often the same answer was used", ylabel: "probability of \"I don't know\"",
+    series: [{ name: "without a limit", color: C.red, points: run(false), dots: true, r: 3 }, { name: "with the clip (PPO)", color: C.blue, points: run(true), dots: true, r: 3 }] });
+
+  const objective = A => Array.from({ length: 141 }, (_, i) => 0.3 + i * 0.01).map(r => [r, Math.min(r * A, clamp(r, 0.8, 1.2) * A)]);
+  xy(need("fig-clip"), { xmin: 0.3, xmax: 1.7, ymin: -0.6, ymax: 1, height: 280, xticks: [0.4, 0.6, 0.8, 1, 1.2, 1.4, 1.6], yticks: [-0.5, 0, 0.5, 1], xlabel: "ratio: how much more likely than when it was written", ylabel: "objective",
+    vlines: [{ x: 0.8, label: "0.8", color: C.gray }, { x: 1.2, label: "1.2", color: C.gray }],
+    series: [{ name: "good answer (advantage +0.7)", color: C.blue, points: objective(0.7) }, { name: "bad answer (advantage -0.3)", color: C.red, points: objective(-0.3) }] });
+})();
+
+</script></body></html>

@@ -23,6 +23,7 @@ session as `07_kargin_agent/` (video 07, DECISIONS #123); RAG is `04_rag/` (vide
 | `11_transformer_block/` | LLM-5 The Transformer block | same layout |
 | `12_transformers_in_the_world/` | LLM-6 Transformers in the world | same layout |
 | `13_pretraining/` ... `20_anatomy_2026/` | LLM-7 to LLM-14 | same layout |
+| `15_post_training/rl_explained/` | no deck: three reading pages on RL, PPO and GRPO from zero (open `index.html`; DECISIONS #141) | Markdown in `src/`, built and checked with `medical_ai/tools/` and `--site llms/15_post_training/rl_explained`; `src/check_numbers.py` recalculates every number |
 | `00_shared/` | used by several decks | `fig/roadmap_*.pdf` (the course map, from `py_src/llm_roadmap.py`), `fig/borrowed/` (3Blue1Brown, paper and Welch Labs stills), `research/`, `sources/`, `archive/` |
 
 Chapter-level plans sit here at the top: `LLM_CHAPTER_PLAN.md`, `INTERVIEW_QUEUE.md`, `ATTENTION_CHAPTER_PLAN.md`,

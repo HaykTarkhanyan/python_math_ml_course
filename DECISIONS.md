@@ -9,6 +9,23 @@ this file holds the choice and a pointer.
 
 ---
 
+## #141 - RL for language models gets three reading pages, not new slides
+
+**Date:** 2026-12-24 · **Status:** active. Pages: `llms/15_post_training/rl_explained/`.
+
+**Decision.** PPO and GRPO are explained in three standalone HTML pages (learning from a score, PPO, GRPO) with one running example
+("What is 17 + 25?", four possible answers) and only still figures. The deck LLM-9 stays as it is.
+
+**Why.** The instructor finds the current slides on this topic not good and wants to understand it: "something intuitive and well
+explained", no slides needed, and no live training in the browser. The order follows the problems (each page repairs what the page
+before left open), and every method is shown as the same formula with another number in front.
+
+**Alternatives rejected.** Rewriting the deck first (slides are the wrong form for a slow explanation; it can follow from these pages);
+an interactive training demo (built as an idea, declined by the instructor); a second page builder (the one of `medical_ai/` takes
+`--site`, so both share style and checks).
+
+**What would change this.** If the pages work for the instructor, rebuild deck LLM-9 from them and put them on the course website.
+
 ## #140 - medical_ai/ is a self-study path in standalone HTML, built from Markdown, outside the course website
 
 **Date:** 2026-12-24 · **Status:** active. Plan and rules: `medical_ai/README.md`, `medical_ai/src/WRITING_GUIDE.md`.
