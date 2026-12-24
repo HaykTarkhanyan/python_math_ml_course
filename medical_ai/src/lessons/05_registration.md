@@ -109,6 +109,8 @@ Take a tiny cube of tissue. After the deformation it has another volume. The fac
 | 0.86 | shrinks by 14% |
 | 0 or less | folded: tissue is turned inside out |
 
+This reading holds when the **earlier** scan is the fixed image. The other way round, the factors are inverted: growth looks like shrinking.
+
 In the worked example, the slope at $x = 14$ is $-0.14$, so the determinant is 0.86. Now push the same two points harder towards each other, by 12 mm each. In the middle between them the slope becomes $-1.5$, and the determinant is $-0.5$. The point that was left is now right of its neighbour. The rubber has **folded**. No real tissue does this.
 
 ::: {.demo #ffd title="drag the control points until the tissue folds"}
@@ -124,7 +126,7 @@ A deformation that is smooth, has a smooth inverse and never folds is called a *
 
 :::: {.check}
 ::: {.q}
-A deformation has a determinant of 0.98 in the whole hippocampus. The two scans are three years apart. What does it say?
+A deformation (first scan fixed, second scan moving) has a determinant of 0.98 in the whole hippocampus. The two scans are three years apart. What does it say?
 
 The hippocampus lost 2% of its volume, about 0.7% per year. That would be faster than usual. First check whether the determinant is also 0.98 in regions that can't shrink, such as the skull. Then it would be a scaling error of the scanner.
 :::
@@ -326,7 +328,7 @@ Building one is a circle: you need a template to align to, and aligned images to
 
 A child has a growth curve for height. Can we have one for the brain?
 
-**At the start of life**, the brain changes faster than ever again. So one average is not enough, and you need an atlas **with time**. In 2012, a London team that included Rückert built one from 204 premature babies, for ages between 28 and 44 weeks after the mother's last period [@serag2012]. The **developing Human Connectome Project**, with Rückert as a leading author, then scanned babies before and after birth and released the data: 887 datasets of 783 newborns in the first large release [@edwards2022].
+**At the start of life**, the brain changes faster than ever again. So one average is not enough, and you need an atlas **with time**. In 2012, a London team that included Rückert built one from 204 premature babies, for ages between 28 and 44 weeks after the mother's last period [@serag2012]. The **developing Human Connectome Project**, with Rückert as a leading author, then scanned babies before and after birth and released the data: 887 datasets of 783 newborns in the main release of newborn data [@edwards2022].
 
 **Over the whole life**, a 2022 project combined 123,984 MRI scans from 101,457 people, from 115 days after conception to the age of 100, into growth charts for the brain [@bethlehem2022].
 

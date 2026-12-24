@@ -15,10 +15,10 @@ chips: ["10 pages", "read with Lesson 7", "fast track"]
 1. **There is no best model.** The ranking changes with the way you read the features and with the hospital.
 2. **What matters more is what you look for.** Pacemakers and fluid in the chest are easy for almost every model. Small, faint spots are close to guessing for all.
 3. **The rule behind it is physical:** a finding is easier to detect if it is **bright** against its surroundings, and if it is **large**.
-4. **Labels can replace size.** A small model trained with normal labels keeps up with the large self-supervised ones.
+4. **Labels can replace size.** A lightweight model trained with normal labels keeps up with the large self-supervised ones.
 
 ::: {.take}
-A short, honest paper that asks the question everybody else skipped. The observation is solid. The explanation, "the average over the whole scan washes out small things", is very plausible, but **the paper doesn't test it**. And its strongest sentence, that the type of finding decides and not the model, is only half supported by its own table. I recalculate it below.
+A short, honest paper that asks the question everybody else skipped. The observation is solid. The explanation, that one summary of the whole scan washes out small things, is very plausible, but **the paper doesn't test it**. And its strongest sentence, that the type of finding decides and not the model, is only half supported by its own table. I recalculate it below.
 :::
 
 ## Background you need first {#background}
@@ -72,7 +72,7 @@ With fine-tuning, a model can learn the missing thing now. You then measure the 
 
 With the linear probe, the order changes. COLIPRI is best by AUC, FlexiCT by skill, and VoxelFM, which has never seen a report, moves to the front. Pillar-0 gains little from additional labelled scans, while others go on improving.
 
-The surprise is CT-SSG. It is the smallest model with 512 numbers per scan, trained the old way with labels. It keeps up with nearly all others.
+The surprise is CT-SSG. Its embedding is among the smallest, 512 numbers per scan, and it was trained the old way with labels. It keeps up with nearly all others.
 
 ::: {.take}
 The size of the pieces and the learning from reports occur together in the top three. So we can't say which of the two helps. The authors write "co-occurs", which is the right word.
@@ -82,7 +82,7 @@ The size of the pieces and the learning from reports occur together in the top t
 
 **What they did.** They sort all findings into six types: devices, fluid, calcification, texture, bones, focal spots. Then they look at each model for each type.
 
-![Figure 3 of the paper. Left: each row is a model, each column a type of finding, the number is the AUC of the linear probe. Read a row from left to right: it gets darker for nearly every model. Right: the three readouts. Red (linear probe) is always highest. The last group, focal spots, is the lowest for all.](img/P3_fig3.jpg)
+![Figure 3 of the paper. Left: each row is a model, each column a type of finding, the number is the AUC of the linear probe. Read a row from left to right: it gets darker for nearly every model. Right: the three readouts. Red (linear probe) is always highest. The hardest type, focal spots, is cut off here: it is the lowest for all.](img/P3_fig3.jpg)
 
 **What they found.** The order from easy to hard is nearly the same for all models: devices, fluid, calcification and texture, bones, focal spots. The agreement is measured with **Kendall's W**, which is 1 if all judges give the same order and 0 if there is no agreement. Here it is 0.89.
 
@@ -111,16 +111,16 @@ No. W only compares the **order** within each model. Even if one model were far 
 
 ## Finding 3: contrast and size {#f3}
 
-**What they did.** This is the clever part. "Focal spots are hard" could have many reasons: they are rare, or they sit in a difficult organ. So the authors compare **pairs in the same organ** that differ in one property.
+**What they did.** This is the clever part. "Focal spots are hard" could have many reasons: they are rare, or they sit in a difficult organ. So the authors compare **pairs of similar findings** that differ in one property. The paper calls all of them "within-organ".
 
-![Figure 4 of the paper. Each line is a pair in the same organ. Orange: the inconspicuous partner. Blue: the conspicuous one. Left, the pairs differ in contrast; right, in size. Blue is always to the right of orange. Note how different the lengths of the lines are.](img/P3_fig4.jpg)
+![Figure 4 of the paper. Left: pairs in the same organ that differ in contrast. Right: pairs that differ in size, but two of the three are not in the same place. Orange: the inconspicuous partner. Blue: the conspicuous one. Blue is always to the right of orange. Note how different the lengths of the lines are.](img/P3_fig4.jpg)
 
 **What they found.** More contrast brings 0.18 AUC on average, more size 0.16. All seven pairs point in the same direction, and in 68 of 70 combinations of pair and model as well.
 
 ::: {.demo #physics title="why a small faint spot disappears"}
 :::
 
-**The explanation of the authors.** The embedding is one list of numbers for the whole scan. It is made by averaging over thousands of small pieces. A large pleural effusion fills hundreds of them. A nodule of 8 mm fills less than one. In the average, its contribution is lost.
+**The explanation of the authors.** The embedding is one list of numbers for the whole scan. It is made by pooling (often averaging) over many small pieces, and that weakens small signals. My illustration: a large pleural effusion fills hundreds of them. A nodule of 8 mm fills less than one. In the average, its contribution is lost.
 
 ::: {.take}
 Look at the lengths of the lines on the left. The two pairs from the pleura (effusion against thickening) are long, about 0.3. The pairs from the pericardium and the nodules are short, about 0.04 to 0.08 (read from the figure). The average of 0.18 comes mostly from **one comparison in two hospitals**. And an effusion is not only different in contrast from a thickened pleura. It is also much larger. For contrast alone, the evidence is thinner than the average suggests.
@@ -166,8 +166,9 @@ The second row is the missing piece. If the single pieces contain the lesion and
 | 2 | "Dictated by finding type, not encoder" is too strong for all ten models. | My calculation from Figure 3 | High |
 | 3 | The contrast effect rests mainly on one pair, and this pair differs in size as well. | Figure 4 | Medium |
 | 4 | The linear probe has a fixed penalty (C = 1) on raw numbers. The models have different lengths and scales, so the penalty hits them differently. A small part of the ranking could change with standardised inputs and a tuned penalty. | Methods | High for the fact, medium for the effect |
-| 5 | Kendall's W of 0.89 is used for two statements: agreement between the ten models, and agreement between the three hospitals. It can't be both. From the printed table I get 0.87 for the ten models. | Results against discussion | High |
-| 6 | Intervals are left out of Figure 2 "as they are negligibly small". For averages this may be right. For rare findings, it isn't. | Caption of Figure 2 | Medium |
+| 5 | The size pairs are not "within-organ". The calcification pair compares spots in the lung with the coronary arteries, and the vessel pair two different arteries. So place changes together with size. | Figure 4, right | High |
+| 6 | Kendall's W of 0.89 is given twice, for the ten models and for the three hospitals. Both can be true, but the second calculation isn't shown. From the rounded table I get about 0.87 for the models, which is compatible with 0.89. | Results, discussion | Low |
+| 7 | Intervals are left out of Figure 2 "as they are negligibly small". For averages this may be right. For rare findings, it isn't. | Caption of Figure 2 | Medium |
 
 ## Ideas you can take from here {#ideas}
 

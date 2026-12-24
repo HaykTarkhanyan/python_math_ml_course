@@ -15,10 +15,10 @@ chips: ["36 pages with appendix", "read with Lessons 8 and 10"]
 1. **A new kind of answer key.** Five senior intensive care doctors read the complete course of 94 patients, including the end, and then judged 930 half-hour windows: how is the patient, what are the problems, what should be done, what would be dangerous?
 2. **Real decisions are mostly good, but not always.** The doctors rated 72% of the recorded actions as best practice, 22% as acceptable, and 5% as potentially harmful.
 3. **The best AI agents are far from useful.** The best one judges the patient's state correctly in 46% of the windows.
-4. **More good advice comes with more dangerous advice.** The agent with the most hits also had the most warnings: up to 47% of its recommendations were on the list of things to avoid.
+4. **More good advice comes with more dangerous advice.** The agent with the most hits also had the most warnings in the main table: up to 47% of its recommendations were on the list of things to avoid. But this number doesn't fit the paper's other tables. Don't quote it without asking the authors.
 
 ::: {.take}
-The idea of the answer key is important and will stay: *don't ask what was done, ask what would have been right.* But two things need a second look. A program that always says "stable" would be right in 63% of the windows, more than any model in the paper. And judging with knowledge of the end has a well-known bias, which the paper doesn't discuss.
+The idea of the answer key is important and will stay: *don't ask what was done, ask what would have been right.* But two things need a second look. A program that always says "stable" would be right in 63% of the windows, more than any model in the paper. And judging with knowledge of the end has a well-known bias. The authors warn their language model against it (prompt, p. 32), but don't say whether the doctors were warned, and don't measure it.
 :::
 
 ## Background you need first {#background}
@@ -35,7 +35,7 @@ The idea of the answer key is important and will stay: *don't ask what was done,
 ::: {.q}
 A doctor gives fluid. Two hours later it turns out that the heart was too weak for it. How is a model scored that advised against the fluid, in a normal benchmark and in this one?
 
-Normally as wrong, because the doctor gave fluid. In RealICU as right, if the reviewers, who know the course, say that fluid was dangerous.
+Normally as wrong, because the doctor gave fluid. In RealICU the warning itself earns no point, but it isn't punished. A model that *recommends* the fluid is counted as harmful, if the reviewers, who know the course, say that fluid was dangerous.
 :::
 ::::
 
@@ -81,7 +81,7 @@ An agent could list many actions and hit the good ones by chance. The red flags 
 
 *From Table 2. Hit@5: at least one of five suggestions is on the doctors' list.*
 
-Giving the model **everything** is worst or nearly worst. More context isn't more understanding. Structured memory helps a lot with naming the problems and the actions.
+Giving the model **everything** is worst or nearly worst, except for danger, where it is lowest with Gemini (0.137). More context isn't more understanding. Structured memory helps a lot with naming the problems and the actions.
 
 ::: {.worked title="the program that always says stable"}
 In the doctors' collection, 63.0% of the windows are "stable", 22.4% "getting worse", 14.6% "improving". Let a program say "stable" every time.
@@ -98,6 +98,10 @@ The authors use macro-F1 because "stable" is so frequent, and that is right. But
 
 With GPT-5.4, ICU-Evo names a right action in 67.6% of the windows, 20 points more than search. At the same time, the dangerous share doubles from 23% to 47%.
 
+::: {.warn}
+**These danger numbers don't fit together.** In the larger collection (Table 4), the rise doesn't appear: 9.6% with search, 9.0% with ICU-Evo. Tables 5 and 6 split the same windows by disease. The five groups hold 82% of the stays, and ICU-Evo has 9% to 18% in each of them. To reach the 30% and 47% of the main table, the remaining 18% of the stays would need a dangerous share of more than 100%. The other columns, such as the named problems, fit well. So there is a mistake somewhere, or the shares are averaged in a way the paper doesn't explain. (My calculation.)
+:::
+
 The authors looked at these cases. The agent recognises a part of a syndrome and then recommends the **whole treatment package**, before anybody has checked what speaks against it. Most cases concern blood pressure drugs, fluids, blood thinners and ventilation. These are the drugs that save lives and can kill.
 
 The second pattern is **anchoring**. An early idea about the patient stays in the memory and colours everything later. When they removed the part of the memory in which the agent keeps its personal theories about the patient, one of the models became better.
@@ -113,7 +117,7 @@ There is a table in the appendix that deserves more attention:
 *From Table 9.*
 
 ::: {.take}
-A plain summary brings most of the gain in naming the problems, and its advice is the **least dangerous of all**, almost four times safer than the complicated agent. If I had to put one of these systems next to a bed, I would take the summary. The main text doesn't mention this trade.
+A plain summary brings most of the gain in naming the problems, and in this table its advice is the **least dangerous of all**. If the danger numbers of ICU-Evo are right (see the warning above), I would rather put the summary next to a bed. The appendix says in one sentence that more hits come with more danger. The main text mentions only the gains.
 :::
 
 :::: {.check}
@@ -175,16 +179,16 @@ The paper is from May 2026 (this page uses version 2 from November). A search on
 |:-:|:------------|:-------|:--:|
 | 1 | No trivial baseline. "Always stable" has a higher accuracy than every system tested. | Own calculation from Section B.1 and Table 2 | High |
 | 2 | No doctors under the same conditions as the agents. So nobody knows how good 0.46 is. | Not reported | High |
-| 3 | Bias from knowing the outcome is not mentioned among the limitations. | Section on limitations; Caplan 1991 | High |
-| 4 | Free text is compared by similarity of meaning. In the authors' own example, the danger is oxygen "above 95%". The agent recommends 88 to 92% and "avoiding over-oxygenation". It is counted as dangerous. So the measured danger can be too high. | Figure 12 | Medium: one example |
+| 3 | Bias from knowing the outcome is addressed only in the prompt of the Oracle (p. 32), not for the doctors, not measured, and not in the limitations. | Appendix E.1; Caplan 1991 | High |
+| 4 | Free text is compared by similarity of meaning. In the authors' own example, the warning names oxygen "above 95%", but adds that oxygen should be given only below 85%. The agent continues oxygen with a target of 88 to 92% and is counted as dangerous. Whether it is, is debatable. | Figure 12 | Low: one example |
 | 5 | 94 patients, one run per system, no intervals. Windows of one patient are not independent. Small differences between systems mean nothing. | Limitations; Table 2 | High |
 | 6 | 80% of the windows were chosen because a lot was happening. Half of the patients died, far more than in a normal unit. The numbers describe hard phases, not an average day. | Section 3 | High |
-| 7 | ICU-Evo has exactly the same two values for actions (0.676 and 0.534) with Gemini and with GPT-5.4. This may be a coincidence or a copying mistake. | Table 2 | Low |
+| 7 | The high danger values of ICU-Evo (0.300 and 0.473) can't be reconciled with Tables 3 to 6, where the same agent has 0.09 to 0.18. In the main table it also has exactly the same two values for actions (0.676 and 0.534) with Gemini and with GPT-5.4, and Gemini's doesn't fit Table 5 either. | Tables 2 to 6, my calculation | High that they don't fit, cause unknown |
 
 ## Ideas you can take from here {#ideas}
 
 - **Doctors without the end.** Take 100 windows and five doctors who see only the past. Now you know the human value, the ceiling, and the size of the hindsight bias, all in one study. It needs access to MIMIC and a few friendly doctors.
-- **"I don't know" as an answer.** In unclear windows, the best advice is to wait and measure. No agent here may say so. How does the trade between hits and danger change if it may?
+- **"I don't know" as an answer.** In unclear windows, the best advice is to wait and measure. The prompts allow `insufficient_data` and fewer than five actions, but the paper doesn't report how often the agents used this. How does the trade between hits and danger change if silence is rewarded?
 - **A better comparison of texts.** "Give", "stop" and "avoid" with the same drug are close neighbours for a language model's similarity. How often does this change the ranking of the agents? The published pairs would be enough to test it.
 - **For any benchmark with experts:** what did the experts know when they set the labels, and does the model know the same? This question fits far beyond medicine.
 

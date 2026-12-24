@@ -83,14 +83,14 @@ So a model with 11 errors and a model with 27 errors count as equally good. I re
 :::
 
 ::: {.warn}
-**Reading "not distinguishable" as "equal".** With 156 images you can't tell 93% from 83%. That is a statement about the size of the test set, not about the models. With 10,000 images, many of these models would separate.
+**Reading "not distinguishable" as "equal".** By this rule, 93% and 83% on 156 images count as equal. An ordinary test does find this difference (Fisher p = 0.009; McNemar at most 0.014, my calculation). So it is a statement about a cautious rule and a small test set, not about the models. With 10,000 images, many of these models would separate.
 :::
 
 :::: {.check}
 ::: {.q}
 The tuned model is not better than its 49 siblings. What does this say about hyperparameter search?
 
-The search used one random seed. Part of the "best" setting was a lucky draw. Reporting one tuned run hides how much of the result is luck.
+Not that the search is useless: all 50 models use the learning rate that it found. But the tuned *run* is an ordinary draw. Reporting only this one run hides how much of the result is luck.
 :::
 ::::
 
@@ -219,12 +219,12 @@ Is it still current? Yes. The missing piece in all of these is the bedside: nobo
 
 | No. | Problem | Evidence | How sure |
 |:-:|:------------|:-------|:--:|
-| 1 | "Can't be told apart" rests on a weak test. Both models see the same images, so a paired test is the natural choice. The paper runs one (McNemar) in the methods part, and the picture changes: for ConvNeXt on Abdominal CT, only 12.2% of the models are indistinguishable from the best one on the test set; for OCT with ConvNeXt 16.3%. The abstract mentions only the first test. | Table 5 against Figure 2 | High |
+| 1 | "Can't be told apart" rests on a cautious rule. The authors say so themselves and add a paired test (McNemar), the natural choice, because both models see the same images. There, between 12% and 98% of the models are indistinguishable from the best one on the test set, depending on dataset and network (median 48%). The abstract doesn't mention this. | Section 5.3, Table 5 | High |
 | 2 | The other direction is not fair either. The comparison uses the *best of 50* on the same data, which is partly the luckiest, and there is no correction for 49 comparisons. The truth lies between the two tests. | Section 5.3 | High |
 | 3 | No simple baseline for finding 4. One model that stays silent below a confidence threshold also trades coverage for accuracy. At equal coverage, is the ensemble better? The paper doesn't say. | Section 2.4 | High |
 | 4 | The gain in stability is measured only on cases that both ensembles answer. These are the easy ones, so some gain comes from the selection. As a share of **all** images, the stable part shrinks with the size of the ensemble. | Figure 5 (dark purple bars), Table 6 | High |
 | 5 | Two datasets are small for this question: 156 test images for breast ultrasound, where the most dramatic numbers come from. | Table 2 | High |
-| 6 | Small slips: the text says high accuracy comes with high agreement, the caption of Figure 3 says "lower APPA". Figure 4 says 2.6% of Blood Cell samples are affected, Table 1 says 3.9% or 1.9%. | Figures 3 and 4, Table 1 | High |
+| 6 | A small slip: the text says high accuracy comes with high agreement, the caption of Figure 3 says "lower APPA". | Figure 3 | High |
 
 ::: {.take}
 Problem 3 would be my first question to the authors. It is also a small study: the data are free, the models are standard, and "same coverage, which method is more accurate and more stable?" has a clear answer either way.

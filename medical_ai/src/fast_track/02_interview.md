@@ -100,7 +100,7 @@ The paper: an agent answers questions about long records of patients with multip
 2. "They gave an agent a library of written skills and let it search the record step by step, instead of reading everything at once."
 3. "It agreed with the experts in 80.1% of 469 questions. The two standard ways of using a language model stopped at about 76%."
 4. "They compared the errors with the disagreement between experts: 12.2% against 13.6%. That is the right comparison, because the experts are not perfect either."
-5. "But when the system was wrong, the error was clinically serious in 58% of cases. For the experts it was 19%. So 'expert level' is true for how often it errs, not for how badly. And when a simpler method got the same skills, it came close, with 79.0%. How much is the agent, and how much is the skill library?"
+5. "But when the system was wrong, the error was clinically serious in 58% of cases. For the experts it was 19%. So 'expert level' is true for how often it errs, not for how badly. And when a simpler method got the same skills, it came close, with 79.0%. The agent was clearly better only on the longest records. So is it worth its cost for the others?"
 6. "I would try to predict *which* answers contain a serious error, so that a doctor checks those first."
 :::
 
@@ -181,13 +181,13 @@ It helps when labels are few and the task is similar to what it has seen. Frozen
 ::: {.q}
 Names are removed from the data. Is privacy solved?
 
-No. A face can be reconstructed from a head scan, rare combinations identify people, and the trained model itself can leak who was in the data. In 2026 a study showed that single patients can be recognised almost perfectly although the average attack is close to guessing [@knolle2026]. Protection needs rules for access, and for models methods such as differential privacy.
+No. A face can be reconstructed from a head scan, rare combinations identify people, and the trained model itself can leak who was in the data. In 2026 a study showed that, for some patients in some datasets, somebody who already has the scan can tell almost with certainty that it was in the training data, although the average attack is close to guessing [@knolle2026]. Protection needs rules for access, and for models methods such as differential privacy.
 :::
 
 ::: {.q}
 Explain differential privacy to a doctor.
 
-"We add a controlled amount of noise while the computer learns, so that the result would be almost the same with or without you. So nobody can find out from the model whether you were in the data. The price is some accuracy, and the rarest patients pay most of it."
+"We add a controlled amount of noise while the computer learns, so that the result would be almost the same with or without you. So nobody can be much surer than before that you were in the data. The price is some accuracy, and rare patients often pay most of it."
 :::
 
 ::: {.q}
@@ -211,7 +211,7 @@ With care. It is cheap, so I can score everything, but it has preferences: for l
 ::: {.q}
 Two models are equally good on average but disagree about one patient. What do you tell the doctor?
 
-That the data don't decide this case. The disagreement is information: it should be shown as uncertainty, not hidden by picking one model. How often this happens is a property of the dataset that papers rarely report.
+That our training data and this kind of model don't settle this case. The disagreement is information: it should be shown as uncertainty, not hidden by picking one model. How often this happens depends on the data and the model, and papers rarely report it.
 :::
 
 ### Research judgement
@@ -237,7 +237,7 @@ The strongest simple method, tuned with the same effort as mine. And the trivial
 ::: {.q}
 A doctor wants a model that predicts death in intensive care. What do you ask?
 
-What would you do differently if you had the number? If the answer is "nothing", we shouldn't build it. If it is "start a treatment earlier", we need the effect of the treatment, not the risk. There is also a danger: if a high risk leads to less care, the prediction makes itself true.
+What would you do differently if you had the number? If the answer is "nothing", we shouldn't build it. If it is "start a treatment earlier", we need the effect of the treatment as well, not only the risk. There is also a danger: if a high risk leads to less care, the prediction makes itself true.
 :::
 
 ::: {.q}

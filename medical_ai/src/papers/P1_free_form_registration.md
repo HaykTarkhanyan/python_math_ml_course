@@ -18,7 +18,7 @@ chips: ["10 pages", "about 6,000 citations", "read with Lesson 5"]
 4. **It works, as far as they could see.** In volunteers, the remaining difference falls by 67%. In patients, two radiologists prefer the result in 94% of the ratings.
 
 ::: {.take}
-None of the parts was new. The combination was right, simple and useful for every organ, and that made it a classic. Its weak point is the proof: the pictures look equal afterwards, but nobody checked whether the tissue lies where it belongs. Four years later, others showed that this kind of method can make tumours smaller.
+None of the parts was new. The combination was right, simple and useful for every organ, and that made it a classic. Its weak point is the proof: the pictures look equal afterwards, but nobody checked whether the tissue lies where it belongs. Four years later, others showed that this kind of method can make tumours smaller when the smoothness term is switched off.
 :::
 
 ## Background you need first {#background}
@@ -176,7 +176,7 @@ So "94%" very probably means 30 of 32 ratings, from **eight people**.
 :::
 
 ::: {.take}
-Look again at the figure, just below the tumour. After rigid and affine alignment there is a faint gray oval. After free-form alignment it is gone. Was it an artefact that the better method removed? Or weak contrast in real tissue that the flexible method smoothed away? The paper doesn't comment on it, and from the picture nobody can tell. This is the whole problem of the evaluation in one spot.
+Look again at the figure, just below the tumour. After rigid and affine alignment there is a faint gray oval. After free-form alignment it is gone. Was it an artefact that the better method removed? Or weak contrast in real tissue that the flexible method smoothed away? The paper says that the method removes artefacts "while preserving enhancing regions", but it shows only this picture and no measurement, and from the picture nobody can tell. This is the whole problem of the evaluation in one spot.
 :::
 
 :::: {.check}
@@ -195,7 +195,9 @@ Whether the tissue lies in the right place, and whether the tumour kept its size
 
 ## What they couldn't see {#shrink}
 
-Four years later, Torsten Rohlfing and colleagues tested the same kind of method on 17 patients. Without a constraint, the bright lesions **lost between 1% and 78% of their volume, on average 26%** [@rohlfing2003]. They added a rule: tissue may move, but every small piece should keep its volume. The rule uses the determinant from Lesson 5. It greatly reduced the shrinking and still removed much of the movement.
+Four years later, Torsten Rohlfing and colleagues tested the same kind of method on 17 patients. With no penalty at all, not even the bending term of 1999, the bright lesions **lost between 1% and 78% of their volume, on average 26%** [@rohlfing2003]. So this number doesn't describe the 1999 method itself. They compared the bending term with a new rule: tissue may move, but every small piece should keep its volume. (The rule uses the determinant from Lesson 5.) Both reduce the shrinking, at the price of more remaining movement. At the same small volume change of 2%, the new rule removed movement better in 9 of 17 patients, equally well in 4, and worse in 4.
+
+The authors of 1999 knew the idea. They mention incompressibility in their discussion, but leave it out.
 
 The demo runs the cost function of the paper on a small artificial breast.
 
@@ -265,7 +267,7 @@ The idea that a registration is judged by a cost of two terms, similarity and sm
 | No. | Problem | Evidence | How sure |
 |:-:|:------------|:-------|:--:|
 | 1 | Success is measured by similarity, and similarity is what the method increases. A finer grid must win. | Table I, equation 8 | High |
-| 2 | Nobody checked the size of the tumours. The later study shows that this was a real danger. | Rohlfing 2003, 17 patients | High |
+| 2 | Nobody checked the size of the tumours. The later study shows the danger, but without any smoothness term. How much the 1999 setting shrinks is unknown. | Rohlfing 2003, 17 patients | Medium |
 | 3 | Folding is not mentioned. Nothing in the method excludes it. | Whole text | High |
 | 4 | Few people: eight and two volunteers, eight patients, two radiologists. The text announces significance tests in Table II, but the table shows none. | Section III | High |
 | 5 | Slips in print. Figure 1 *adds* the gradient of a cost that should fall. Equation 9 divides by $n$ outside the root: with 400,000 voxels, a value of 38 would need gray differences of about 24,000. Equation 3 divides by the number of points where the spacing is needed. | Figure 1, equations 3 and 9 | High |

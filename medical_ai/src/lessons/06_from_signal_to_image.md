@@ -13,7 +13,7 @@ fast: "Read sections 1, 2, 6 and 7, then the cheat sheet (30 min). Section 7 has
 
 The radiologists rated the low-dose images as **better**. The tumours also stood out more from the noise: contrast-to-noise ratio 3.9 against 3.5.
 
-Then the lesions were counted. With the normal dose, the readers found 159 of 161. With low dose and deep learning, they found **136 of 161**. Of the lesions of 5 mm or less, 63 of 65 became 47 of 65.
+Then the lesions were counted. With the normal dose, the readers found 159 of 161. With low dose and deep learning, they found **136 of 161**. Of the lesions of 5 mm or less, 63 of 65 became 47 of 65. For larger lesions, the authors found no difference in detection.
 :::
 
 The study changed two things at once, the dose and the method, so the network is not the only suspect. That is exactly the point. The low dose had taken information away. The network made the image look as if nothing was missing.
@@ -62,7 +62,7 @@ Almost every method solves one problem, written in one line:
 
 $$\hat{x} = \arg\min_x \; \underbrace{\tfrac{1}{2}\lVert A x - y\rVert^2}_{\text{fits the data}} \; + \; \lambda \, \underbrace{R(x)}_{\text{looks like an image}}$$
 
-$R$ is the prior: small for plausible images, large for strange ones. $\lambda$ says how much we trust it. If you think in probabilities, this is the most probable image given the data. The first term is the log-likelihood of Gaussian noise, and $R$ is minus the log of the prior probability.
+$R$ is the prior: small for plausible images, large for strange ones. $\lambda$ says how much we trust it. If you think in probabilities, this is the most probable image given the data. The first term is *minus* the log-likelihood of Gaussian noise (with variance 1, up to a constant), and $\lambda R$ is minus the log of the prior probability.
 
 ::: {.key}
 Where the scanner measured, the data speaks. In the null space, **only the prior speaks**. So ask of every reconstruction method: where does the prior come from, and which patients were in it?
@@ -126,7 +126,7 @@ Blurred: the outer part. Edges without contrast: the centre.
 ::: {.q}
 Why do methods with a prior like random undersampling better than regular?
 
-Regular undersampling makes clean copies of real anatomy. They look like an image, so no prior can call them implausible. Random undersampling makes a noise-like error, and "noise is implausible" is easy to express.
+Regular undersampling makes clean copies of real anatomy. They look like an image, so a simple rule such as sparsity can't call them implausible. (Trained networks with several coils can cope with regular patterns.) Random undersampling makes a noise-like error, and "noise is implausible" is easy to express.
 :::
 
 ::: {.q}
@@ -159,7 +159,7 @@ Daniel Rückert's group, then at Imperial College London, published one of the b
 
 $$\hat{s}_j = \frac{s_j^{\,cnn} + \lambda\, s_j}{1+\lambda} \;\; \text{if point } j \text{ was measured}, \qquad \hat{s}_j = s_j^{\,cnn} \;\; \text{if not}$$
 
-Here $s_j$ is the measured value and $s_j^{\,cnn}$ what the network believes. If the network says 6, the scanner 8 and $\lambda = 3$, the result is $(6+3\cdot 8)/4 = 7.5$. For moving images of the heart, this worked up to 11 times acceleration, with 23 milliseconds of computing per image. The **variational network** of the same time follows the same idea [@hammernik2018]. A review by Hammernik, Rückert and others gives the overview [@hammernik2023].
+Here $s_j$ is the measured value and $s_j^{\,cnn}$ what the network believes. If the network says 6, the scanner 8 and $\lambda = 3$, the result is $(6+3\cdot 8)/4 = 7.5$. For moving images of the heart, this worked up to 11 times acceleration, with less than 10 seconds of computing for a whole film. The **variational network** of the same time follows the same idea [@hammernik2018]. A review by Hammernik, Rückert and others gives the overview [@hammernik2023].
 
 ### 3. One network per patient: implicit neural representations
 

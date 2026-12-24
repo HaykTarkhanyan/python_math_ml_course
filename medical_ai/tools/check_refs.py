@@ -3,7 +3,7 @@
     python -I medical_ai/tools/check_refs.py [--site FOLDER] [02 P3 ...]        # ~0.3 s per new reference, 6 at a time; answers are cached
 
 For each entry with a DOI (arXiv papers use 10.48550/arXiv.<id>) it asks doi.org for the registered record and compares title,
-year and authors. Entries without a DOI need a url, which must answer. Also reports [@keys] that have no entry and
+year and every author named in the entry. Entries without a DOI need a url, which must answer. Also reports [@keys] that have no entry and
 entries that are never cited. The cache is medical_ai/tools/refs_cache.json (committed, so a rerun takes a second).
 """
 import json
@@ -60,7 +60,7 @@ def entries(path):
 
 
 def plain(s):
-    s = re.sub(r"<[^>]+>|\\[a-zA-Z]+|\\.", "", s or "")
+    s = re.sub(r"<[^>]+>|\\[a-zA-Z]+|\\.|[{}'\u2019\u02bc`]", "", s or "")  # M{\"o}ller -> Moller, O'Neill -> ONeill
     s = unicodedata.normalize("NFKD", s.replace("ß", "ss")).encode("ascii", "ignore").decode()
     return re.sub(r"[^a-z0-9]+", " ", s.lower()).strip()
 
@@ -72,7 +72,7 @@ def fetch(url, accept):
                 return r.read().decode("utf-8", "replace")
         except urllib.error.HTTPError as e:
             if e.code in (429, 500, 502, 503) and attempt < 3:
-                time.sleep(2 * (attempt + 1))
+                time.sleep(4 * (attempt + 1))
                 continue
             raise
     raise RuntimeError("unreachable")
@@ -86,9 +86,9 @@ def look_up(fields):
         except urllib.error.HTTPError as e:
             return {"error": f"doi.org answers {e.code} for {doi}"}
         year = ((d.get("issued") or {}).get("date-parts") or [[None]])[0][0]
-        authors = [a.get("family") or a.get("literal") or a.get("name") or "" for a in d.get("author") or []]
+        authors = [[a.get("family") or a.get("literal") or a.get("name") or "", a.get("given") or ""] for a in d.get("author") or []]
         title = d.get("title")
-        return {"title": title[0] if isinstance(title, list) else title, "year": year, "authors": authors[:5]}
+        return {"title": title[0] if isinstance(title, list) else title, "year": year, "people": authors[:120]}
     if "url" in fields:
         try:
             fetch(fields["url"], "*/*")
@@ -107,9 +107,22 @@ def compare(fields, rec):
         bad.append(f"title differs: registered as \"{rec['title']}\"")
     if rec["year"] and fields.get("year") and abs(int(rec["year"]) - int(re.sub(r"\D", "", fields["year"])[:4])) > 1:
         bad.append(f"year {fields['year']}, registered {rec['year']}")
-    names = [plain(a).split()[-1] for a in rec["authors"] if plain(a)]
-    if names and not any(n in plain(fields.get("author", "")).split() for n in names):
-        bad.append(f"authors registered as {', '.join(rec['authors'])}")
+    # Every author named in the .bib must be in the registered list, with the same initial. "and others" is fine.
+    def fold(name):  # Rueckert = Rückert, "Wells III" = Wells
+        return re.sub(r" (jr|sr|ii|iii|iv)$", "", re.sub(r"([aou])e", r"\1", plain(name)))
+    people = [(fold(f), plain(g)) for f, g in rec["people"] if plain(f)]
+    named = [a.strip() for a in re.split(r"\s+and\s+", re.sub(r"\s+", " ", fields.get("author", ""))) if a.strip() and a.strip() != "others" and not a.strip().startswith("{")]
+    if len(people) == 1 and len(named) > 1:  # some publishers register only one author (old JAMA papers): that one must be named in the entry
+        if not any(people[0][0].split()[-1] in fold(who) for who in named):
+            bad.append(f"the only registered author, {people[0][0]}, is not in the entry")
+        return bad
+    for who in named if people else []:
+        family, given = (fold(who.split(",", 1)[0]), plain(who.split(",", 1)[1])) if "," in who else (fold(who).split()[-1], " ".join(plain(who).split()[:-1]))
+        same = [g for f, g in people if family in (f, f.split()[-1], f"{f} {g}", f"{g} {f}") or f in family.split() or f.endswith(" " + family) or family.endswith(" " + f)]
+        if not same:
+            bad.append(f"author '{who}' is not among the registered authors ({', '.join(f for f, _ in people[:6])}{', ...' if len(people) > 6 else ''})")
+        elif given and any(same) and not any(g[:1] == given[:1] for g in same if g):
+            bad.append(f"author '{who}': registered first name {', '.join(sorted(set(g for g in same if g)))}")
     return bad
 
 
@@ -121,7 +134,7 @@ def main():
     for bib in bibs:
         for _, f in entries(bib):
             k = f.get("doi", f.get("url", "")).lower()
-            if k and k not in cache:
+            if k and (k not in cache or ("title" in cache[k] and "people" not in cache[k])):  # old answers without all authors are asked again
                 jobs[k] = f
     with ThreadPoolExecutor(max_workers=6) as pool:
         futures = {k: pool.submit(look_up, f) for k, f in jobs.items()}
@@ -133,6 +146,7 @@ def main():
             if "error" not in rec or rec.get("url_ok"):
                 cache[k] = rec
             else:
+                cache.pop(k, None)  # an old answer without all authors must not hide the failed lookup
                 jobs[k]["_error"] = rec
     for bib in bibs:
         md = bib.with_suffix(".md").read_text(encoding="utf-8")

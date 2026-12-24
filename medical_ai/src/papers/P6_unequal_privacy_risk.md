@@ -13,7 +13,7 @@ chips: ["6 pages plus methods", "open access", "read with Lesson 11", "fast trac
 **The answers** [@knolle2026]:
 
 1. **The average hides the victims.** On average the attack is often hardly better than guessing. For a few patients in some of the datasets, it is close to certain.
-2. **Larger models betray more people.** In one dataset of skin images, the share of highly exposed images rose from none with the smallest model to one in ten with a large one.
+2. **Larger models betray more people.** In one dataset of skin images, the share of highly exposed images rose from none with the smallest model to one in ten with the largest one, which was also pretrained on photos and saw larger images.
 3. **Small groups carry more of the risk.** Patients who are rare in the data, by disease, origin, insurance or type of image, appear more often among the most exposed.
 4. **Protection exists.** Training with differential privacy lowers the risk for everybody. It costs some accuracy.
 
@@ -91,12 +91,12 @@ For a common case, the model can learn the rule from the others. For a rare case
 
 ![Panels b and c of Figure 2. Right: the usual view. The curves lie near the dashed line of pure guessing. Left: the new view of the same attacks. Each curve shows which share of the patients has at least this AUC. The scale is logarithmic: 10 to the power of -3 means one in a thousand. The curves that reach far to the right belong to datasets in which some patients are almost completely exposed.](img/P6_fig2bc.jpg)
 
-The dataset with the highest exposure is PTB-XL, a collection of ECGs: about one patient in ten is above 0.9 (read from the figure). For mammograms (EMBED, orange) it is about one in a thousand. In chest X-rays (CheXpert, dark blue), almost nobody reaches 0.8 with the small model.
+The dataset with the highest exposure is PTB-XL, a collection of ECGs: about 6 in 100 patients are above 0.9 (read from the figure). For mammograms (EMBED, orange) it is about 2 in 1,000. In chest X-rays (CheXpert, dark blue), almost nobody reaches 0.8 with the small model.
 
 They also show a **realistic attack** on two public chest X-ray models that anybody can download. With only one freely available reference model, and no graphics card, the attack reaches an AUC of 0.61 and 0.65.
 
 ::: {.take}
-"Near-perfect success for individual patients" in the abstract is right, but with the small models it applies to two of the seven datasets, the ECGs and the mammograms. In the other five, nobody comes close to 1. When you quote this paper, name the dataset.
+"Near-perfect success for individual patients" in the abstract is right, but with the small models it applies to two of the seven datasets, the ECGs and the mammograms. In the other five, the highest values lie between about 0.75 and 0.94 (read from the figure). When you quote this paper, name the dataset.
 :::
 
 ## Finding 2: larger models remember more people {#f2}
@@ -109,6 +109,8 @@ They also show a **realistic attack** on two public chest X-ray models that anyb
 | WRN-40-4 | 9 million | 1 in 10,000 |
 | ViT-B/16, image size 64 | 86 million | 1 in 1,000 |
 | ViT-B/16, image size 128 | 86 million | **1 in 10** |
+
+Read the last two rows with care. Both models have the *same* number of weights, only the images got larger, and the last one was pretrained on more than 14 million photos. So size isn't the only thing that changes.
 
 The last model is also the best one at the task. That is the uncomfortable part. A theory by Feldman explains it: medical data have a **long tail** of rare cases. To get rare cases right, a model has to remember single examples. So for rare diseases, accuracy and privacy pull in opposite directions.
 
@@ -128,7 +130,7 @@ The small one. The additional capacity brings no benefit here and can expose mor
 |:---|:-----|:--:|
 | Emergency department records | Black patients | 31% |
 | Emergency department records | Patients with Medicaid, the insurance for people with low income | 126% |
-| Emergency department records | Patients with cancer | 18% |
+| Emergency department records | Patients with cancer (not significant, p = 0.61) | 18% |
 | Mammograms | Benign finding (BI-RADS 2) | 60% |
 | Mammograms | Suspicious finding (BI-RADS 4) | 1,179% |
 | Mammograms | Extremely dense breasts | 755% |
@@ -154,7 +156,7 @@ Approximate values, read from Figure 2d and 2e by eye:
 | $\varepsilon=10$ | about 0.87 | about 0.93 |
 | $\varepsilon=1$ | about 0.80 | about 0.925 |
 
-With protection, the long tail of exposed patients disappears step by step. For mammograms, a large dataset, the price is small. For ECGs it is high when the budget is strict.
+With protection, the long tail of exposed patients disappears step by step. For mammograms, a large dataset, the price is small. For ECGs it is high when the budget is strict. The settings were tuned only for $\varepsilon=100$, so the authors expect that the real price can be lower.
 
 One detail matters in practice. The usual guarantee protects **one record**. A patient with twenty images is protected less than promised. With the strictest budget, some patients were above the guaranteed limit. This is no contradiction: the promise was made for images, not for people. It has to be made for the person.
 
@@ -185,12 +187,12 @@ The sequel may be the more important paper for medicine. Privacy attacks need an
 
 **What is good.** A clean question, seven datasets of four kinds (images of several types, ECG, tables), 200 models each, well-regularised so that overfitting is not an easy excuse. The sampling is done by patient. The limits of the attack are named.
 
-**Code and data.** All datasets are available, some after registration. The statement on the code is on the article's page. I haven't checked the repository. The whole study needs about 900 hours on one A100 graphics card.
+**Code and data.** All datasets are available, some after registration. The code is public on GitHub (moritzknolle/leakoscope) and archived on Zenodo. I haven't run it. The whole study needs about 900 hours on one A100 graphics card.
 
 | No. | Problem | Evidence | How sure |
 |:-:|:------------|:-------|:--:|
 | 1 | The attacker in the per-patient analysis knows a lot: the exact image, and the behaviour of 200 models of the same type trained on the same data. This is close to the worst case. With only part of the record the success falls, as the authors show. | Methods; Extended Data Fig. 3 | High |
-| 2 | The maximum over many images grows by itself. With 100 against 100 models, a harmless image has a random scatter of about 0.04. The largest of 18 such values is about 0.58. This doesn't explain values near 1, but it lifts the middle of the curves for people with many images. | My calculation. 18.5 mammograms per woman in the data. | High |
+| 2 | The maximum over many images grows by itself. With 100 against 100 models, a harmless image has a random scatter of about 0.04. The largest of 18 such values is about 0.57. This doesn't explain values near 1, but it lifts the middle of the curves for people with many images. The authors show the curves without the maximum in Extended Data Fig. 1. | My calculation. 18.5 mammograms per woman in the data. | High |
 | 3 | The subgroup tests count records, and records of one person belong together. A few people with many images can fill the top 1%. The p-values are then too small. The direction may still be right. | Section on subgroups, Figure 3 | Medium |
 | 4 | In the comparison of model sizes, all models used the settings that were tuned for the smallest one. Some of the additional memorising may come from bad settings and not from the size. The authors mention this as a limit of computing time. | Methods | Medium |
 | 5 | The strongest number, one in ten, comes from Fitzpatrick 17k: skin images from two web atlases, without patient numbers. Each image counts as a patient. That is not a hospital. | Methods | High |

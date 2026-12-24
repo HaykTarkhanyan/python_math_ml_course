@@ -240,13 +240,13 @@ The low-rank idea lives on: few shared curves over time, trained on one scan. Re
 
 | No. | Problem | Evidence | How sure |
 |:-:|:------------|:-------|:--:|
-| 1 | The method is made for irregular hearts and free breathing. It was tested on healthy people who held their breath. | Section 3 | High |
+| 1 | The method is motivated by irregular hearts. It was tested on healthy people who held their breath. The authors name tests on patients as future work. | Section 3 | High |
 | 2 | It is unclear what the networks add. Low-rank methods without networks exist [@feng2020]. The paper builds on them but doesn't compare with them. Nor with its own network from 2023. | Section 4 | High |
 | 3 | The SNR rewards a dark background and smoothness. The usual definition compares with the *spread* of the noise, not with its mean brightness. | Section 3 | High |
 | 4 | No ejection fraction, no volumes, no readers. The authors say so. | Section 5 | High |
 | 5 | Table 1 doesn't say whether GRASP used 20 or 40 spokes. This matters: 40 blurs more. There is no test and no interval. | Table 1 | High |
 | 6 | "20 times faster" depends on the count. For 128 pixels, about 200 spokes are complete ($128\cdot\pi/2$), so 20 spokes would be 10 times. The factor 20 fits if you count 256 points along a spoke. | My calculation | Medium |
-| 7 | Slips: 3 against 15 minutes. In Figure 3b, the caption and the legend give the colours differently. The legend fits the text. | Sections 3 and 5, Figure 3 | High |
+| 7 | Unclear: 3 minutes per slice in Section 3, 15 minutes without a unit in Section 5. In Figure 3b, the caption and the legend give the colours differently. The legend fits the text. | Sections 3 and 5, Figure 3 | High |
 
 ## Ideas you can take from here {#ideas}
 

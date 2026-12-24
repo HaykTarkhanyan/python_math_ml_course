@@ -57,7 +57,7 @@ Here $\mu$ says how strongly the tissue weakens the beam. One HU is 0.1% of what
 | Water | 0 | Compact bone | 300 to 2500 |
 | White matter of the brain | 20 to 30 | | |
 
-This is a gift for machine learning: in CT, -90 is fat, in Munich and in Boston. (The table is from the handbook [@iaea2014]. The values still move a little with the tube voltage and the software.)
+This is a gift for machine learning: in CT, a value near -90 usually means fat, in Munich and in Boston. (The table is from the handbook [@iaea2014]. The values still move with the tube voltage, the software and the scanner, sometimes clearly. Check them for each hospital.)
 
 ### Windows: how to look at 4,000 grey levels
 
@@ -90,7 +90,7 @@ Does it matter? It depends on the task. In a study of 100,002 chest X-rays, mode
 
 ### The price
 
-X-rays are ionising radiation: they can damage cells. The dose is given in millisievert (mSv). Nature gives each of us about 3 mSv per year. A chest X-ray adds about 0.1, a chest CT about 6.1, a CT of abdomen and pelvis about 7.7 [@radiologyinfo2024].
+X-rays are ionising radiation: they can damage cells. The dose is given in millisievert (mSv). Nature gives a person in the US about 3 mSv per year. A chest X-ray adds about 0.1, a chest CT about 6.1, a CT of abdomen and pelvis about 7.7 [@radiologyinfo2024].
 
 One scan is a small risk for one person. But the USA does about 93 million CT examinations a year, and a model study projects about 103,000 later cancers from the scans of 2023 [@smithbindman2025]. So "the same image with half the dose" is a serious research goal (Lesson 6).
 
@@ -98,7 +98,7 @@ One scan is a small risk for one person. But the USA does about 93 million CT ex
 ::: {.q}
 A voxel in a chest CT has -90 HU. A pixel in a chest X-ray has the value 180. What do you know in each case?
 
-The CT voxel is fat, almost certainly: HU is a fixed scale. The X-ray value tells you nothing by itself. It is a sum along a line through the body, scaled by the machine.
+The CT voxel is probably fat, because HU is a fixed scale. (A voxel on the border between lung and muscle can have the same value by averaging.) The X-ray value tells you nothing by itself. It is a sum along a line through the body, scaled by the machine.
 :::
 
 ::: {.q}
@@ -161,7 +161,7 @@ Two more types of scan appear in almost every paper:
 
 ![A stroke, four hours old. On the T2 image the authors could not see it. On the diffusion image it is the bright area on the right side of the picture, and on the ADC map the same area is dark. Images: Shen and colleagues [-@shen2011], CC BY 2.0, via Wikimedia Commons.](img/03_stroke.jpg)
 
-A Cochrane review compared diffusion MRI and CT in the first 12 hours after a stroke. Sensitivity was 99% for diffusion MRI and 39% for CT [@brazzelli2009]. But look at the interval (Lesson 2): for MRI it goes from 23% to 100%. There were only eight small studies.
+A Cochrane review compared diffusion MRI and CT in the first 12 hours after a stroke caused by a blocked vessel. Sensitivity was 99% for diffusion MRI and 39% for CT [@brazzelli2009]. But look at the interval (Lesson 2): for MRI it goes from 23% to 100%. Only seven small studies with selected patients went into this number. CT is still often done first, because it quickly rules out bleeding.
 
 ::: {.warn}
 **An MRI value has no unit.** The number depends on the settings, the coil, the machine and its software. $T_1$ even changes with the strength of the magnet: it grows by more than a factor of 3 between 0.2 and 7 tesla [@rooney2007]. "T1" in a file name is a family of images, not one kind of image.
@@ -173,7 +173,7 @@ The price of MRI is time. In the UK, a scan takes 15 minutes to one hour, a CT a
 ::: {.q}
 On an MRI slice, the fluid in the middle of the brain is black and a small spot next to it is bright. Which type of scan is it probably, and why was it chosen?
 
-FLAIR. On a normal T2 image, both the fluid and the spot would be bright, and the spot could hide next to the fluid.
+FLAIR. On a normal T2 image, both the fluid and the spot would be bright, and the spot could hide next to the fluid. Also possible: a T1-weighted scan after contrast agent. Fluid is dark there too, and a leaking lesion lights up.
 :::
 
 ::: {.q}
@@ -190,7 +190,7 @@ Other settings and another field strength, so the contrast between tissues is di
 
 A probe sends short sound pulses into the body and listens. Where the tissue changes, a part of the sound comes back. The time tells the depth, the loudness gives the brightness. The machine assumes that sound always travels at 1540 metres per second [@iaea2014]. An echo after 65 microseconds therefore comes from $1540 \cdot 0.000065 / 2 = 0.05$ m, or 5 cm. We divide by two because the sound goes there and back. High frequencies give sharper pictures but don't reach deep.
 
-![Gallbladder with a stone. The stone is the bright spot in the upper right half. Below it is a dark stripe: the stone reflects the sound, so nothing arrives behind it. Image: Nevit Dilmen, Wikimedia Commons, CC BY-SA 3.0.](img/03_ultrasound.jpg)
+![Gallbladder with a stone. The stone is the bright spot in the upper right half. Below it is a dark stripe: the stone reflects and absorbs the sound, so hardly anything arrives behind it. Image: Nevit Dilmen, Wikimedia Commons, CC BY-SA 3.0.](img/03_ultrasound.jpg)
 
 Three things to know before you train on ultrasound:
 
@@ -216,7 +216,7 @@ No GPU takes 10 billion pixels at once. So a slide is cut into small **patches**
 ::: {.q}
 Why is there a black stripe below a gallstone, and why must you not "repair" it in preprocessing?
 
-The stone reflects nearly all the sound. The shadow is evidence for the stone, so a filter that fills it in removes a diagnostic sign.
+The stone reflects and absorbs most of the sound. The shadow is evidence for the stone, so a filter that fills it in removes a diagnostic sign.
 :::
 
 ::: {.q}

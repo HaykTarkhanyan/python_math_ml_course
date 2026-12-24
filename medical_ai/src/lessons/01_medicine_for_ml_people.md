@@ -64,7 +64,7 @@ The sum is [0.180]{.n1} $+$ [0.020]{.n2} $+$ [0.0025]{.n3} $+$ [0.022]{.n4} $= 0
 One test moved every line, also the diseases it was not made for.
 :::
 
-A classifier would now output "heart attack, 80%" and stop. A doctor doesn't. A torn aorta is still possible at 1%, and there the usual treatment of a heart attack, drugs against clotting, is dangerous. This mistake really happens. In a Canadian hospital, 39% of 66 patients with this kind of aortic disease first got a wrong diagnosis, most often a heart attack or a related heart problem, and patients who had received clotting drugs had more major bleeding (38% against 13%) [@hansen2007].
+A classifier would now output "heart attack, 80%" and stop. A doctor doesn't. A torn aorta is still possible at 1%, and there the usual treatment of a heart attack, drugs against clotting, is dangerous. This mistake really happens. In a Canadian hospital, 39% of 66 patients with this kind of aortic disease first got a wrong diagnosis, most often a heart attack or a related heart problem, and patients who had received drugs against clotting had more major bleeding (38% against 13%) [@hansen2007].
 
 ::: {.key}
 A diagnosis is not an argmax. Doctors weigh probability **and** harm. They ask first: "what must I not miss?", and only then: "what is most likely?"
@@ -268,11 +268,11 @@ You can't say. It may have learned the habits of this one person. You need label
 Before you improve a metric, find out what it does to somebody's day. Take a popular product. An AI looks at every new scan and moves urgent ones to the top of the radiologist's list. This is called **triage** or worklist prioritisation. It only changes the order. How much does it help?
 
 ::: {.worked title="the urgent scan at the end of the list"}
-Twelve scans are waiting, reading takes 10 minutes each. A scan with a bleeding in the brain arrives as number 13.
+Twelve scans are waiting, and one is being read, with 5 minutes left on average. Reading takes 10 minutes each. A scan with a bleeding in the brain arrives as number 13.
 
-- **Without AI:** it waits for 12 others, $12 \times 10 =$ [120]{.n1} minutes.
-- **With AI, found:** it goes to the front and waits only until the current scan is finished, on average [5]{.n2} minutes. It saves $120 - 5 = 115$ minutes.
-- **With AI, missed:** it stays at the end. While it waits, three more scans arrive and get a flag, right or wrong. They pass it. It waits $120 + 3 \times 10 =$ [150]{.n3} minutes.
+- **Without AI:** it waits for the current scan and 12 others, $5 + 12 \times 10 =$ [125]{.n1} minutes.
+- **With AI, found:** it goes to the front and waits only until the current scan is finished, [5]{.n2} minutes. It saves $125 - 5 = 120$ minutes.
+- **With AI, missed:** it stays at the end. While it waits, three more scans arrive and get a flag, right or wrong. They pass it. It waits $125 + 3 \times 10 =$ [155]{.n3} minutes.
 - **At night, no list:** it waits 5 minutes with or without AI. The product is useless.
 
 Red: before. Blue: found by the AI. Orange: missed by the AI.
@@ -348,7 +348,7 @@ An approved product has shown that it is safe enough and does what the label say
 
 Software with a medical purpose is a **medical device**. The law is the Medical Device Regulation, **MDR** [@mdr2017]. Everything hangs on the **intended purpose**: the use that the maker states on the label, in the instructions and in advertising. One sentence can turn the same network from a research toy into a class III product.
 
-The class says how strict the check is: I, IIa, IIb, III. For software, **Rule 11** decides. Software that gives information for a diagnosis or a treatment decision is class IIa. It is IIb if a wrong decision can cause serious harm or an operation, and III if it can cause death or permanent damage. All other medical software is class I [@mdcg2025software]. From IIa on, an independent testing organisation named by the state, the **notified body**, has to check the product before it gets the **CE mark**.
+The class says how strict the check is: I, IIa, IIb, III. For software, **Rule 11** decides. Software that gives information for a diagnosis or a treatment decision is class IIa. It is IIb if a wrong decision can cause serious harm or an operation, and III if it can cause death or permanent damage. Software that monitors processes in the body is IIa, and IIb if a change in vital signs could mean immediate danger, as in intensive care. All other medical software is class I [@mdcg2025software]. From IIa on, an independent testing organisation named by the state, the **notified body**, has to check the product before it gets the **CE mark**.
 
 ### Europe: the AI Act
 
@@ -394,7 +394,7 @@ Until the ethics vote is there, start with public data.
 | **MIMIC-IV** | Records of 364,627 patients of one Boston hospital, 94,458 ICU stays [@mimiciv2024] | credentialed |
 | **MIMIC-CXR** | 377,110 chest X-rays with the original reports, same hospital, can be linked [@mimiccxr2019] | credentialed |
 | **eICU** | More than 200,000 ICU stays from many US hospitals [@eicu2018] | credentialed |
-| **PTB-XL** | 21,837 ECGs of 10 seconds, labelled by up to two cardiologists [@ptbxl2020] | open, CC BY |
+| **PTB-XL** | 21,799 ECGs of 10 seconds in the current version (21,837 in the paper), labelled by up to two cardiologists [@ptbxl2020] | open, CC BY |
 | **ChestX-ray14** | 112,120 frontal chest X-rays, labels from text mining [@wang2017; @oakdenrayner2020] | open |
 | **CT-RATE** | 25,692 chest CT scans from 21,304 patients, with reports [@ctrate2026] | form on Hugging Face, non-commercial |
 | **TotalSegmentator** | More than 1,200 CT scans with over 100 outlined structures [@totalseg2023] | open |
@@ -415,7 +415,7 @@ For MIMIC and eICU you have to pass three steps on the platform PhysioNet:
 **Read the agreement before you send anything to a chatbot.** It forbids giving the data to third parties. PhysioNet says clearly that this includes ChatGPT and the usual programming interfaces of such companies. The same page names services that are allowed [@physionetgpt2023].
 :::
 
-**UK Biobank** normally works with a project application, a signed contract and a fee, and you work on its own platform. But on 24 December 2026 its portal said that no new applications are accepted, because the platform is closed [@ukb2026]. Don't build a plan on it without checking.
+**UK Biobank** normally works with a project application, a signed contract and a fee, and you work on its own platform. But on 24 December 2026 its portal said that no new applications are accepted, because the platform is closed [@ukb2026]. Lesson 11 tells what happened. Don't build a plan on it without checking.
 
 :::: {.check}
 ::: {.q}

@@ -15,10 +15,10 @@ chips: ["29 pages", "read with Lesson 12"]
 1. **"Nothing" should mean: the same patient without the disease.** Such a baseline has no signs of the disease, looks like a real image, and stays close to the patient. A generator has to make it.
 2. **With such healthy twins, the maps are cleaner.** On three datasets, more of the attribution falls into the region that doctors outlined. On chest X-rays, the gain over simple baselines is small.
 3. **The twin is more useful as a baseline than as an explanation.** The plain difference between patient and twin lights up everywhere.
-4. **Deletion tests are not used as proof,** because their result changes with the value that fills the holes.
+4. **Deletion tests are not used as proof.** Their result changes with the filling, and even a map restricted to the doctor's outline does badly in them.
 
 ::: {.take}
-The main idea is right and easy to use: a baseline is a clinical decision, not a technical default. The proof is weaker than the text says. "More faithful" is measured as "more inside the doctor's outline", and a healthy twin gets a good mark there almost by construction, even if the model looks at something else. The paper contains a hint that its X-ray model does.
+The main idea is right and easy to use: a baseline is a clinical decision, not a technical default. The proof is weaker than the text says. "More faithful" is measured as "more inside the doctor's outline", and a healthy twin gets a good mark there almost by construction, even if the model looks at something else. The paper contains a hint, for all three datasets, that the models may do this.
 :::
 
 ## Background you need first {#background}
@@ -246,12 +246,12 @@ Is it still current? Yes. The open part is no longer "which baseline gives the n
 
 | No. | Problem | Evidence | How sure |
 |:-:|:------------|:-------|:--:|
-| 1 | "More faithful" rests on agreement with the doctor's outline. A perfect twin gives a clean map for any network. No test with random weights, no planted shortcut. | Abstract, Section 7.1, Section 4.1 | High |
+| 1 | "More faithful" rests on agreement with the doctor's outline. A perfect twin gives a clean map for any network. No test with random weights, no planted shortcut. (Section 4.1 itself calls overlap a measure of "plausibility"; the abstract says "more faithful".) | Abstract, Section 7.1, Section 4.1 | High |
 | 2 | The X-ray network may use information outside the outlines. Then a clean map would be a wrong one. | Figure 8, Section 4.1 | Medium |
-| 3 | The twins on chest X-rays are weak. Measured by the distance to healthy images (FID), the VAE twins close only 7% of the gap between sick and healthy, the diffusion twins 17%. For the brain it is 78% and 35%. | Table 4, my calculation | High |
+| 3 | The twins on chest X-rays are weak. Measured by the distance to healthy images (FID), the VAE twins close only 7% of the gap between sick and healthy, the diffusion twins 17%. For the brain it is 78% and 35%. The authors name this limit themselves (Section 13). | Table 4, my calculation | High |
 | 4 | This distance is measured in the features of the same network that steers the VAE. A twin that only fools the network would also look healthy there. | Sections 14 and 15.1 | High |
-| 5 | "Better twins give better maps": only three of the six correlations are clearly above zero, and one is negative. | Figure 12 | High |
-| 6 | Practice and definition differ. "Nothing" should be a neutral score, but the VAE goes on until 99% "healthy". | Definition 2.1, Table 6 | High |
+| 5 | "Better twins give better maps": only three of the six correlations are clearly above zero, and one is negative. A second test with added noise (Figure 13) supports the authors, but noise is not the same as a bad twin. | Figures 12 and 13 | Medium |
+| 6 | The definition is ambiguous: "near neutral" for a logit, near 0 for a probability. Going on until 99% "healthy", as the VAE does, fits only the second reading. | Definition 2.1, Table 6 | Low |
 | 7 | One network per dataset, so the error bars show only the variation between images. Another random start might give other maps (Paper P7). | Section 18.1 | High |
 | 8 | The numbers for the VAE twin on manometry don't agree: FPAR 0.72 and PR-AUC 0.32 in the table, about 0.77 and 0.23 in the figure at zero noise. | Table 2, Figure 13 | High |
 

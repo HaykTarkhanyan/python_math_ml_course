@@ -113,7 +113,7 @@ A baseline that shows the same patient without the disease sounds ideal. It has 
 
 A striking example for number 2: the network recognised tubes and other devices on the X-ray almost perfectly (AUC 0.969). Its map overlapped with the devices by only 0.163 (intersection over union) [@saporta2022]. The model was right, and the map little help.
 
-Number 4 is not the last word. In a study with three artificial confounders in chest X-rays, SHAP and one interpretable network did best and found them reliably [@sun2023]. One difference: here the test knew what to look for. An explanation is good at **confirming** a suspicion and weak at **creating** one.
+Number 4 is not the last word. In a study with three artificial confounders in chest X-rays, SHAP and one interpretable network did best and found them reliably [@sun2023]. One difference: here the test knew what to look for. Knowing what to look for helps an automatic test. It doesn't always help people: in a 2022 study, even users who were told about the fault rejected the broken model with only one of three kinds of explanation.
 
 ::: {.warn}
 **"The map lights up on the tumour, so the model is fine."** You looked at the cases where the map agrees with you. Look at the errors, look at the healthy patients, and change something in the image to see whether the score moves (Lesson 9).
@@ -204,7 +204,7 @@ Realism only says that the image could be *somebody's* scan. For a comparison yo
 
 | Study | Who | What they found |
 |:---|:---|:------|
-| Prinster 2024 [@prinster2024] | 220 physicians, chest X-rays | Marks on the image improved accuracy when the AI was right. They also made people follow the AI faster, *whether it was right or not*. |
+| Prinster 2024 [@prinster2024] | 220 physicians, chest X-rays | Compared with explanations by example images, marks on the image gave better accuracy when the AI was right. They also made people follow the AI faster, *whether it was right or not*. |
 | Chanda 2024 [@chanda2024] | 116 dermatologists, skin cancer | The AI raised accuracy from 66.2% to 72.3%. The explanations added no clear gain (73.2%). Confidence and trust rose. |
 | Nicolson 2025 [@nicolson2025] | 10 sonographers, age of a pregnancy | The model cut the error from 23.5 to 15.7 days, explanations to 14.3 (not significant). Some people got *worse* with them. |
 | Xu 2026 [@xu2026] | 623 lay people, 153 primary care doctors, skin | With explanations from a language model, lay people followed good and bad advice more. Experienced doctors were not misled. |
@@ -341,7 +341,7 @@ Nine patients with known diagnosis were *not* used for training (the **calibrati
 The size of the set is the doubt, in a form that a doctor can use. Now the small print:
 
 1. **It is an average over patients.** It is not a promise for this patient or this group. An exact promise for every individual is impossible without further assumptions [@barber2021].
-2. **It is an average over calibration sets.** With nine patients, the real rate of this one system may lie anywhere between 52% and 97%. With 500 patients and a promise of 90%, it is 87% to 93%.
+2. **It is an average over calibration sets.** With nine patients, the real rate of this one system may lie anywhere between 52% and 97%. With 500 patients and a promise of 90%, it is 87% to 92%.
 3. **Only the same source counts.** With a new scanner or a new hospital, the promise is gone.
 4. **"All diagnoses" always keeps the promise.** So look at the size of the sets too.
 5. **Small samples can't promise much.** For 95%, $k=\lceil 10\cdot0.95\rceil=10$, but there are only nine patients. You need at least 19.
@@ -351,7 +351,7 @@ Point 1 hurts most when a disease is rare. If 95% of the patients are covered in
 ::: {.demo #conformal title="the promise is kept, but not for everybody"}
 :::
 
-A real case, from a 2026 preprint: for multiple sclerosis (MS) on brain MRI, a system promised 90%. On scans from weaker (1.5 tesla) machines, healthy people were covered in 95.2% of cases, people with MS in **16.9%**. A separate threshold for each class raised this to 77.5%. That is still below the promise. For calibration, only 123 image slices of people with MS were available [@millar2026].
+A real case, from a 2026 preprint: for multiple sclerosis (MS) on brain MRI, a system promised 90%. On scans from weaker (1.5 tesla) machines, healthy people were covered in 95.2% of cases, people with MS in **16.9%**. A separate threshold for each class raised this to 77.5%. That is still below the promise. For calibration, only 123 image slices of people with MS were available [@millar2026]. Two problems mix here: the disease is rare, and the network was trained on 3 tesla scans.
 
 It can also work well. For prostate biopsies from the same lab and scanner as in training, an AI alone made 14 errors (2%). With conformal prediction, one of 794 predictions was wrong. The price: 22% were flagged as unreliable and need a pathologist [@olsson2022].
 

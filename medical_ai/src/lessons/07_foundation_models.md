@@ -52,7 +52,7 @@ The oldest trick is **transfer learning**: train on ImageNet, a collection of ev
 
 Read the table twice. With many labels the start hardly matters. With few labels it helps the big network by 2.4 points. But the small network **without** pretraining is already almost as good. A part of the gain was only a repair for a network that was too big.
 
-The picture has become more positive since then. A 2026 study of four retina tasks found that pretraining improved every one of them, by 5% to 18% [@isztl2026]. One plausible reason is that today's networks are mostly transformers, which have fewer built-in assumptions about images and need more data than old CNNs.
+The picture has become more positive since then. A 2026 study of four retina tasks found that pretraining improved every one of them, by 5 to 18 percentage points of accuracy [@isztl2026]. One plausible reason is that today's networks are mostly transformers, which have fewer built-in assumptions about images and need more data than old CNNs.
 
 ::: {.key}
 Pretraining replaces labels. So its value is large when labels are few and the network is big, and it shrinks as labels are added. **Never judge a pretrained model at one dataset size only.**
@@ -312,7 +312,7 @@ My reading: a frozen general model with a linear probe is now the baseline that 
 
 "We used no labels in pretraining, so there can be no leak." This is wrong. A network that has seen the test images, or other images from the same hospital, has an advantage. Pathology shows how large it can be.
 
-TCGA is a public collection of cancer slides that nearly everybody uses, for pretraining and for testing. One model, pretrained on almost all of TCGA, reached 97.3% (balanced accuracy) for telling kidney cancer types apart on TCGA slides. On an external test set it fell to 79.0%. A model that had never seen TCGA went from 94.7% to 96.3% [@chen2024]. On the public test, the model that was worse elsewhere won. The authors see this as evidence of contamination.
+TCGA is a public collection of cancer slides that nearly everybody uses, for pretraining and for testing. One model, pretrained on almost all of TCGA, reached 97.3% (balanced accuracy) for telling two types of lung cancer apart on TCGA slides. On an external test set it fell to 79.0%. A model that had never seen TCGA went from 94.7% to 96.3% [@chen2024]. On the public test, the model that was worse elsewhere won. The authors see this as evidence of contamination.
 
 In an audit of question-answering benchmarks built from TCGA, 92% to 100% of the test cases overlapped with training cases [@zhang2026audit]. In the benchmark of ten CT models, five had used the training part of CT-RATE. The authors therefore added patients from their own hospital, which no model could have seen [@chevli2026].
 
@@ -356,7 +356,7 @@ The nodule can be the more important finding. An average doesn't know that.
 
 The demo separates three losses. If even the orange bar is low, the patch can't show the lesion: it is too faint or too small. If orange is high and blue is low, some healthy patch among thousands looks worse by chance. If blue is high and red is low, only the averaging is to blame.
 
-The benchmark of ten frozen CT models found the same pattern in real scans [@chevli2026]. **How well a finding is recognised depended on its contrast and its size, much more than on the model.** Pacemakers and fluid were easy for all ten models, small faint nodules near chance for all ten. Within one organ, more contrast added 0.18 to the mean AUC, and more extent 0.16. **Paper P3** explains this study in full.
+The benchmark of ten frozen CT models found the same pattern in real scans [@chevli2026]. **Among the eight better models, how well a finding is recognised depended on its contrast and size much more than on the model.** Pacemakers and fluid were easy for these eight (AUC 0.71 to 0.84), but not for the two weakest. Small faint nodules were near chance for all ten. In pairs of similar findings, more contrast added 0.18 to the mean AUC, and more extent 0.16. **Paper P3** explains this study in full.
 
 What can be done?
 
@@ -395,7 +395,7 @@ Six examples, from the heart, the brain, the eye and the lung:
 ## Open research questions {#open}
 
 ::: {.research title="where exactly does the small lesion get lost?"}
-**Unsolved:** Frozen CT models miss small, faint findings. The loss can happen in the patch, in the averaging, or in the link to the text. I found no study that separates the three, so it is not clear which part to repair.
+**Unsolved:** Frozen CT models miss small, faint findings. The loss can happen in the patch, in the averaging, or in the link to the text. One 2026 study found that single patches do contain the lesion (Paper P3, SALT), but it used one scan per collection and did not compare with the average or the text score. I found no study that separates all three, so it is not clear which part to repair.
 
 **Why it is hard:** in real scans, size, contrast, place and patient all change together. And features of single patches are rarely tested, because few scans have marked lesions.
 

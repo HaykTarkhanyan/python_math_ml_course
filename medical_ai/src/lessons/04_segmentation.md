@@ -129,7 +129,7 @@ New architectures kept coming: transformers, then Mamba. Many papers reported a 
 
 The numbers are Dice in percent, as printed in the paper. Three lessons came out:
 
-1. **The transformers lost** against the original from 2018. What did help was a larger plain network.
+1. **The transformers lost** against the original from 2018 on five of the six datasets. What did help was a larger plain network.
 2. **The missing baseline.** The Mamba network was good, but the testers removed the Mamba layers and it stayed just as good. The gain had come from a better U-Net around them.
 3. **Some datasets can't tell methods apart.** On the popular BTCV dataset (30 scans), the scatter between the folds of one method was larger than the differences between the methods.
 
@@ -225,7 +225,7 @@ $$\text{IoU} = \frac{|R \cap P|}{|R \cup P|}$$
 
 Dice is the F1 score of the pixels. **IoU** (intersection over union, also called Jaccard) says the same in another scale: $\text{IoU} = \text{Dice}/(2 - \text{Dice})$. A paper that reports both reports one number twice.
 
-The **Hausdorff distance** (HD) looks at the borders. For each border point of one mask, measure the way to the nearest border point of the other. Do it in both directions. HD is the longest of all these ways: the worst error anywhere. One wrong pixel decides it. So people use **HD95**: sort the distances and take the 95th percentile, not the maximum.
+The **Hausdorff distance** (HD) looks at the borders. For each border point of one mask, measure the way to the nearest border point of the other. Do it in both directions. HD is the longest of all these ways: the worst error anywhere. One wrong pixel decides it. So people use **HD95**: in each direction, sort the distances and take the 95th percentile instead of the maximum, then keep the larger of the two.
 
 **Surface Dice** (or normalised surface distance, NSD) asks: which share of the two borders lies within a tolerance of the other? The tolerance is in millimetres, for example the usual gap between two experts. The paper that introduced it had a practical reason: this is the share of the outline a doctor does **not** have to redraw [@nikolov2021].
 
@@ -240,7 +240,7 @@ The reference is a square of 4 x 4 pixels, so $|R| = 16$. The prediction is the 
 Now one false pixel appears 7 mm away from the reference, in the same row.
 
 - Dice $= 2 \times$ [12]{.n1} $/\,(16 + 17) = 0.73$. It hardly moves.
-- HD jumps to $7$ mm. HD95 is 3.4 mm, because the predicted border has only 13 pixels and one of 13 is more than 5%.
+- HD jumps to $7$ mm. HD95 is 3.4 mm, because the predicted border has only 13 pixels and one of 13 is more than 5%. (Some tools, such as MedPy, sort both directions together. They give 1.0 mm here. So always name the tool.)
 
 Red marks the overlap. So: 0.75 for a mask that no doctor would touch, and a "robust" HD95 that isn't robust when the object is small.
 :::

@@ -39,7 +39,7 @@ A test has two outcomes and a patient has two states, so there are four cells: t
 | PPV (precision) | $TP/(TP+FP)$ | If the alarm rings, how likely is disease? | the alarms |
 | NPV | $TN/(TN+FN)$ | If it stays silent, how safe is that? | the silent cases |
 
-Sensitivity and specificity are fixed by the model and its threshold. PPV and NPV also depend on **prevalence**: how common the disease is among the people you test.
+For the same kind of patients, sensitivity and specificity are fixed by the model and its threshold. PPV and NPV also depend on **prevalence**: how common the disease is among the people you test.
 
 ::: {.worked title="rebuild the sepsis paper's table"}
 The paper reports 38,455 stays, 2,552 with sepsis, 1,709 of them missed, and 6,971 alarms. That is enough to fill the whole table.
@@ -170,7 +170,7 @@ You check it with a **calibration plot**: group patients by predicted risk, and 
 ::: {.demo #calib title="break the calibration without touching the AUC"}
 :::
 
-Two numbers summarise the usual ways to fail. You get them by fitting a logistic regression of the true outcome on the model's log-odds:
+Two numbers summarise the usual ways to fail. Both come from a logistic regression of the true outcome on the model's log-odds. For the intercept, the slope is fixed at 1. The slope comes from a second fit, where it is free:
 
 - **Intercept** (calibration-in-the-large): are predictions too high or too low on average? The target is 0.
 - **Slope**: are they too extreme or too timid? The target is 1. A slope below 1 means the high risks are too high and the low risks too low. That is what overfitting looks like, and what modern neural networks tend to do.
@@ -313,7 +313,7 @@ Other ways the answer leaks into the input: a drug that is given *because of* th
 | 4. Silent mode | Runs live, nobody sees the output | How people react to it |
 | 5. Randomised trial | Patients or workload are better off | Long-term effects, other countries |
 
-Most papers stop at step 1. Step 5 exists: in the Swedish MASAI trial, 80,033 women were randomly assigned to AI-supported or standard reading of their mammograms. The group with AI had 6.1 detected cancers per 1,000 women against 5.1 in the other group, at the same false positive rate (1.5%) and with 44% less reading work [@lang2023]. That is the kind of evidence that changes practice. An earlier study with a strong retrospective result [@mckinney2020] could only suggest it.
+Most papers stop at step 1. Step 5 exists: in the Swedish MASAI trial, 105,934 women were randomly assigned to AI-supported or standard reading of their mammograms. The main question was how many cancers appear *between* two screenings, because those were missed. With AI it was 1.55 per 1,000 women, without 1.76 (ratio 0.88, 95% interval 0.65 to 1.18) [@gommers2026]. That shows "not worse", not "better". An earlier analysis found 44% less reading work [@lang2023]. This is the kind of evidence that changes practice. An earlier study with a strong retrospective result [@mckinney2020] could only suggest it.
 
 :::: {.check}
 ::: {.q}
@@ -356,7 +356,7 @@ Items 1, 2 and 8 find more problems than all the statistics. In my reading of th
 
 ## Where this shows up in Rückert's lab {#lab}
 
-Evaluation is a research topic of its own in the group, not only a chapter at the end of papers. Four examples from 2026, each asking whether a reported number means what it seems to mean:
+Evaluation is a research topic of its own in the group, not only a chapter at the end of papers. Four examples from 2025 and 2026, each asking whether a reported number means what it seems to mean:
 
 | Work | What it asks | Connects to |
 |:------|:--------|:----|
@@ -423,7 +423,7 @@ It gives everyone the same number, the average risk. True on average, no help fo
 
 | Term | One line |
 |:----|:----------|
-| Sensitivity / specificity | Share of the sick caught / share of the healthy left alone. Independent of prevalence. |
+| Sensitivity / specificity | Share of the sick caught / share of the healthy left alone. Not changed by prevalence alone, but by the mix of patients. |
 | PPV / NPV | How far to trust an alarm / a silence. Depends on prevalence. |
 | Prevalence | Share of sick people among those tested. Test sets often fake it. |
 | Likelihood ratio | Sensitivity / (1 - specificity). Multiplies the odds of disease. |

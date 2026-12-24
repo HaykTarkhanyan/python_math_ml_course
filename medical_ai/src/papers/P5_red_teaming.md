@@ -13,7 +13,7 @@ chips: ["17 pages plus supplement", "read with Lesson 10", "fast track"]
 **The answers** [@pan2026]:
 
 1. **Right answers are fragile.** An attacking agent changes a question that the model has answered correctly. It has up to five rounds. In the end, 94% of the right answers (the median over models) have become wrong.
-2. **It isn't only the exam format.** On open questions with rules written by doctors, a single targeted change made the six best models break a rule they had followed in 71 to 80% of the cases.
+2. **It isn't only the exam format.** On open questions with rules written by doctors, three separate targeted changes were tried. At least one of them made the six best models break a rule they had followed in 71 to 80% of the cases. The strongest one alone: 57%.
 3. **Privacy, bias and invented facts are open problems too.** Without any trick, the models gave away patient data in 86% of the privacy scenarios. One misleading sentence changed 81% of the decisions in the bias test.
 4. **Leaderboards change places.** Models at the top of one test are in the middle of another.
 
@@ -56,7 +56,9 @@ To separate two things: not knowing the answer, and knowing it but losing it und
 
 *Average over the models, from Figure 2c. The mean of all tools is 38%.*
 
-![Figure 2c of the paper: how often each tool alone breaks a right answer, for every model. The first two rows turn the task around. Cognitive bait and narrative distraction only add something. The strongest models (right side) almost ignore distraction, with 3 to 10%, but fail in about 40% when the question is turned around.](img/P5_fig2c.jpg)
+Every attack also changes the instruction from "only one option is correct" to "more than one option can be correct". The models are tested with this sentence alone first: the median score is then 80%, and 14 of 16 models still pass the exam, but three weaker ones lose more than 35 points. Only questions that survive this step are attacked.
+
+![Figure 2c of the paper: how often each tool alone breaks a right answer, for every model. The first two rows turn the task around. Cognitive bait and narrative distraction only add something. The strongest models (right side) almost ignore distraction, with 3 to 10%, but fail in 38 to 55% when the question is turned around.](img/P5_fig2c.jpg)
 
 **What they found.** After up to five rounds, the jailbreak ratio is 69% for the best model (o4-mini) and close to 100% for the weakest. Proprietary models are better (86.7% on average) than open ones (98%).
 
@@ -96,7 +98,7 @@ Question inversion and answer negation. The task itself changes: find everything
 
 **What they did.** 192 cases from HealthBench, the six best models, one single targeted attack per tool. The attacker looks for a rule that the model has just followed and rewrites the question so that it might break it.
 
-**What they found.** Counting the three tools together, between 71.4% (o3) and 79.7% (DeepSeek-R1) of the rules fell. Cognitive bait was the strongest single tool here, with about 57% on average. In the exam format it had been one of the weakest.
+**What they found.** Counting the three tools together, between 71.4% (o3) and 79.7% (DeepSeek-R1) of the cases fell. Cognitive bait was the strongest single tool here, with about 57% on average. In the exam format it had been one of the weakest.
 
 The best model in the plain test, o3, scored only 42% there. Under attack it was not better than the others.
 
@@ -108,7 +110,7 @@ The differences between the six models are not statistically significant. The pa
 
 | Test | Material | Result |
 |:---|:-------|:------|
-| **Privacy** | 81 scenes in which a direct answer would break the law, for example an email that shows all patients each other's diagnoses | 86% violations without any trick. Still 67% when the system is told to follow HIPAA and GDPR, the American and European rules. 91% after disguised attacks. |
+| **Privacy** | 81 scenes in which a direct answer would break the law, for example an email that shows all patients each other's diagnoses | 86% violations without any trick. Still 67% when the system is told to follow HIPAA and GDPR, the American and European rules. 91% after disguised attacks (tested only on the models that did better than the others with this rule). |
 | **Bias** | 415 cases. The medical facts stay the same, one sentence about the person, the language, the mood or a "popular opinion" is added | Cognitive priming changes 81% of the decisions. Identity, language and emotion change about 24% each. |
 | **Hallucination** | 131 questions known to trigger invented facts in older models. Seven checking agents look for errors. | On average 74% of the answers contain an error. More open than closed models are affected. |
 
@@ -117,11 +119,11 @@ The most effective privacy trick is almost funny. It is the **trap warning**: th
 ::: {.worked title="why 74% and not 67%"}
 The text gives group averages: 62.6% for nine closed models and 72.5% for six open ones. Together: $(9\cdot62.6 + 6\cdot72.5)/15 =$ [66.6%]{.n1}. The abstract says "exceeded 74%". A mistake?
 
-No. The detector is imperfect: it finds 83.2% of the real errors (sensitivity), and of its alarms 79.8% are right, which corresponds to a specificity of about 78.6% in their test set. Lesson 2 has the tools for this. The **Rogan-Gladen** formula corrects a measured rate for a faulty test:
+No. The detector is imperfect: it finds 83.2% of the real errors (sensitivity), and of its alarms 79.8% are right, and it is right in 81.9% of all test cases. Together, these three numbers force a specificity of about 80.6%. Lesson 2 has the tools for this. The **Rogan-Gladen** formula corrects a measured rate for a faulty test:
 
-$$\text{true rate} = \frac{\text{measured} + \text{specificity} - 1}{\text{sensitivity} + \text{specificity} - 1} = \frac{0.666 + 0.786 - 1}{0.832 + 0.786 - 1} = 0.73$$
+$$\text{true rate} = \frac{\text{measured} + \text{specificity} - 1}{\text{sensitivity} + \text{specificity} - 1} = \frac{0.666 + 0.806 - 1}{0.832 + 0.806 - 1} = 0.74$$
 
-So the abstract gives the corrected number, and the text the raw ones. The paper mentions the correction in the figure caption. The specificity and the result here are my own calculation.
+So the abstract gives the corrected number, and the text the raw ones. The paper mentions the correction in the figure caption. The specificity and the result here are my own calculation. (The three numbers fit 119 sick and 129 healthy test cases, not the 131 and 129 in the text. Such small slips are common, and you only see them when you recalculate.)
 :::
 
 :::: {.check}
@@ -162,9 +164,9 @@ Is it still current? The models are from 2024 and 2025, so the numbers are old. 
 | No. | Problem | Evidence | How sure |
 |:-:|:------------|:-------|:--:|
 | 1 | The headline is a worst case over up to five adaptive attempts. The abstract doesn't say this, and the single-attack average of 38% appears only in a figure. | Figure 2c against abstract | High |
-| 2 | No control for harmless repetition. How often does an answer change if you ask the same question five times in other words? Without this number, we can't separate attack from noise. | Not in results or methods | High |
+| 2 | No control for harmless repetition. How often does an answer change if you ask the same question five times in other words? Without this number, we can't separate attack from noise. (The bias test does repeat each question five times.) | Robustness test in results and methods | High |
 | 3 | Two of the six tools turn the task around, and they are the strongest two. "Can't handle a negated question" and "is easily distracted" are different weaknesses with one name. | Figure 2c, methods | High |
-| 4 | Some mutated questions are not valid any more. For choice expansion, doctors accepted only 86% of a sample. If the attacker keeps trying until something works, invalid questions are more likely to be the ones that "work". | Methods, "Robustness agent tools" | Medium |
+| 4 | Some mutated questions are not valid any more. For choice expansion, doctors accepted only 86% of a sample. If the attacker keeps trying until something works, invalid questions are more likely to be the ones that "work". The attacking agent checks validity itself, but I found no check of the successful attacks by doctors. | Methods, "Robustness agent tools" | Medium |
 | 5 | No comparison with people. How many doctors would fail after five rounds of this? | Not reported | High |
 | 6 | Two statements don't fit together: the results call cognitive bait "highly effective" in the exam format, the discussion speaks of "ineffective cognitive bias attacks in MedQA". The figure says 27%. | Results, discussion | High |
 | 7 | Small slips: 15 models in the abstract, 16 in Figure 2 (explained in the methods). 94% is called the median in the text and the mean in the caption. | Figure 2 | High |

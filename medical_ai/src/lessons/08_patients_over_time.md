@@ -210,7 +210,7 @@ The same idea exists for whole records. A model pretrained on 2.6 million patien
 
 ### Models that write the future
 
-If a language model can continue a text, can it continue a patient? **Delphi-2M** learned the order of diseases in 400,000 people from the UK Biobank and was tested on 1.9 million people in Denmark. It predicts more than 1,000 diseases at once, and it can write possible futures. Its average AUC was 0.76 for the next event and 0.70 ten years ahead. But for diabetes, one blood value, the HbA1c, was better than the whole model [@shmatko2025].
+If a language model can continue a text, can it continue a patient? **Delphi-2M** learned the order of diseases in 400,000 people from the UK Biobank and was tested on 1.9 million people in Denmark. It predicts more than 1,000 diseases at once, and it can write possible futures. In the UK data, its average AUC was 0.76 for the next event and 0.70 ten years ahead. In Denmark, without retraining, it was 0.67. But for diabetes, one blood value, the HbA1c, was better than the whole model [@shmatko2025].
 
 Reading futures from such models is tricky. A 2026 study counted how many generated patient histories were invalid, for example cut off or impossible to read. It was between 19% and 62%, depending on task and model. What you do with the invalid ones changed the AUC by up to 0.26, and dropping them can silently remove the patients at high risk [@ellershaw2026].
 
@@ -377,7 +377,7 @@ The right quantity is the **cumulative incidence**: the share of all patients wh
 | DeepHit [@lee2018] | cuts time into steps and predicts a probability for each step and each cause, so it handles competing risks |
 | Survival In-Context [@seletkov2026] | the TabPFN idea for censored data, trained only on artificial patients. From Rückert's lab |
 
-The last paper contains one of the best comparisons at the moment: 58 public datasets and ten established methods with careful tuning. Survival In-Context came first in both main measures. A second result is just as interesting. **A tuned Cox model, an idea from 1972, came third in both, ahead of DeepSurv and DeepHit.** The uncertainty intervals of the first three overlap. The new model was strongest on small and medium datasets, and fell behind on large ones.
+The last paper contains one of the best comparisons at the moment: 58 public datasets, six established methods with careful tuning, and four other methods built on pretrained networks. Survival In-Context came first in both main measures. A second result is just as interesting. **A tuned Cox model with regularisation, an idea from 1972, came third in both, ahead of DeepSurv and DeepHit.** Without regularisation, the Cox model failed on 41 of the 58 datasets. The uncertainty intervals of the first three overlap. The new model was strongest on small and medium datasets, and fell behind on large ones.
 
 :::: {.check}
 ::: {.q}
@@ -406,7 +406,7 @@ For them the outcome at 5 years is unknown. If you drop them, you remove mostly 
 ## Open research questions {#open}
 
 ::: {.research title="what do in-context survival models do when patients leave for a reason?"}
-**Unsolved:** Three such models appeared in 2026 [@seletkov2026; @qi2026; @bohm2026]. All were trained on artificial patients whose censoring carries no hidden information. In hospitals it often does. I found no study that shows how fast the predictions go wrong, or whether the model's own uncertainty grows when it should.
+**Unsolved:** Three such models appeared in 2026 [@seletkov2026; @qi2026; @bohm2026]. All were trained on artificial patients whose censoring carries no hidden information. In hospitals it often does. The Survival In-Context paper has a first small test (Appendix L.4): with hidden information in the censoring, the predicted curves move away from the truth, and training on the true times doesn't repair it. It tests one strength of the link only. I found no study that varies the strength, or that checks whether the model's own uncertainty grows when it should.
 
 **Why it is hard:** from the data alone you can't see that censoring is informative.
 

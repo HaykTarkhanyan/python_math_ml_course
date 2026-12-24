@@ -53,7 +53,7 @@ The table has a hidden message. For a prevalence shift you need ten minutes of s
 
 The same hospital in five years is a different hospital. Guidelines change, drugs change, a new lab machine arrives, a pandemic comes.
 
-A US team trained seven models for acute kidney injury on admissions from 2003 and then watched them for nine years [@davis2017]. The AUC stayed. The calibration did not: all models predicted more and more risk that was not there. If you had monitored only the AUC, you would have seen nothing.
+A US team trained seven models for acute kidney injury on admissions from 2003 and then watched them for nine years [@davis2017]. The AUC stayed. The calibration did not: all models predicted too much risk. For the regression models this error grew over the years. For the random forest and the neural network it stayed small. If you had monitored only the AUC, you would have seen nothing.
 
 Dataset shift is therefore also a job for clinicians, not only for engineers [@finlayson2021]. The nurse who says "since Monday the alarm rings all the time" may be your first sensor.
 
@@ -138,7 +138,7 @@ The demo also shows why this survives peer review: the hidden group is small, so
 
 ### Fairness: when the hidden group is a group of people
 
-If the group is defined by sex, age, origin or income, we call the gap a question of **fairness**. The best-known medical study tested chest X-ray models on three large US datasets [@seyyed2021]. It counted **underdiagnosis**: the patient is sick, and the model says "no finding". This happened more often for women, for patients under 20, for Black and Hispanic patients, and for patients with Medicaid, the US insurance for people with low income. It was worse for people in two of these groups, such as Hispanic women. These are often the same people who already get less care.
+If the group is defined by sex, age, origin or income, we call the gap a question of **fairness**. The best-known medical study tested chest X-ray models on three large US datasets [@seyyed2021]. It counted **underdiagnosis**: the patient is sick, and the model says "no finding". In MIMIC-CXR, the only one of the three with data on race and insurance, this happened more often for women, for patients under 20, for Black and Hispanic patients, and for patients with Medicaid, the US insurance for people with low income. The pattern was not the same everywhere: in ChestX-ray14, men were missed more often. It was worse for people in two of these groups, such as Hispanic women. These are often the same people who already get less care.
 
 Why do such gaps appear? Usually a mix:
 
@@ -182,7 +182,7 @@ And a repair in one hospital may not travel. In a large study on X-ray, skin and
 In group B, seven of ten alarms are false. That can mean seven needless biopsies. To give group B a PPV of 67% at the same sensitivity, only 20 false alarms are allowed, a false positive rate of 2% instead of 10%. Then the error rates are no longer equal.
 :::
 
-This is not bad luck. It is arithmetic. If the disease is not equally common in two groups, a model that makes errors can't have the same PPV **and** the same two error rates in both [@chouldechova2017; @kleinberg2016]. Somebody has to choose, and the choice depends on what an error costs the patient. For a cheap follow-up scan, equal sensitivity is often the right goal. For a risky operation, look at the PPV.
+This is not bad luck. It is arithmetic. If the disease is not equally common in two groups, a model that gives some false alarms can't have the same PPV **and** the same two error rates in both [@chouldechova2017; @kleinberg2016]. Somebody has to choose, and the choice depends on what an error costs the patient. For a cheap follow-up scan, equal sensitivity is often the right goal. For a risky operation, look at the PPV.
 
 ::: {.key}
 "Is the model fair?" has no answer. "Which error hurts which group, and by how much?" has one. Report results **per group, with intervals**, and say which criterion you chose and why.
@@ -254,7 +254,7 @@ The repair worked because severity was **in the table**. In real records, a part
 | Matched patients (propensity score) | 1.18 |
 | **Randomised trials** | **0.99** |
 
-The drug that "kills" in the raw data has no effect on deaths at all. Each better method came closer to the truth, and none arrived. The authors conclude that such prescription bias limits what observational data can show, whatever the statistics.
+The drug that "kills" in the raw data shows no effect on deaths in trials (0.99, 95% interval 0.93 to 1.05). Each better method came closer to the truth, and none arrived. The authors conclude that such prescription bias limits what observational data can show, whatever the statistics.
 
 ### Colliders: how a hospital invents a connection
 
@@ -292,7 +292,7 @@ The clean way is a randomised trial: a coin decides, so the groups are alike, al
 
 "Time zero" is the error to look for. If the treated group starts at the first pill, and you select patients who took it for a year, then nobody in this group *could* die in the first year. The drug looks wonderful.
 
-Does it work? One project imitated 32 finished trials with US insurance data. Where the design could be copied closely (16 trials), the results agreed well with the real ones, with a correlation of 0.93. In the other 16, it was 0.53 [@wang2023]. There is now a checklist for such papers, **TARGET** [@cashin2025].
+Does it work? One project imitated 32 trials (30 finished, 2 still running) with US insurance data. Over all of them, the correlation with the real results was 0.82. In a split made afterwards, it was 0.93 for the 16 trials that could be copied closely and 0.53 for the other 16 [@wang2023]. There is now a checklist for such papers, **TARGET** [@cashin2025].
 
 ::: {.key}
 Before you write "this could guide treatment", ask: *would my model change if doctors had treated these patients differently?* If yes, it describes today's care. It doesn't tell you what to do.
@@ -393,7 +393,7 @@ Some of these works were led by the lab, others by partners with Rückert as a c
 
 | Work | What it shows | Connects to |
 |:-----|:--------|:----|
-| Vetter and colleagues, led from Helmholtz Munich and LMU [@vetter2026] | A brain MRI model that predicts psychosis had an AUC of 0.74 at home and 0.56 in four other cohorts with 685 people. Scanner and patient differences did not explain the loss. | Sections 2 and 6 |
+| Vetter and colleagues, led from LMU and the Max Planck Institute of Psychiatry in Munich [@vetter2026] | A brain MRI model that predicts psychosis had an AUC of 0.74 at home and 0.56 in four other cohorts with 685 people. Scanner and patient differences did not explain the loss. | Sections 2 and 6 |
 | Wohlrapp and colleagues [@wohlrapp2026] | AI that cleans up noisy images can sometimes increase the gaps between patient groups, above all between the sexes. The effect is small compared with the gaps that the diagnosis models already have. | Section 4, Lesson 6 |
 | Meissen and colleagues [@meissen2024] | For models that learn only from healthy X-rays, performance in a group grows in a straight line with its share of the training data. But equal shares did not make the results equal. | Section 4 |
 | Knolle and colleagues [@knolle2026memo] | A model that saw a patient's old data in training is biased towards that old state when the same person comes back with a new disease. | Section 6, Lesson 11 |
@@ -472,7 +472,7 @@ Whether patients do better. Then: what was done after the alarms, did the inputs
 | Shortcut | A rule that works in the training hospital and is not about the disease. |
 | Hidden stratification | One label, several groups, and the model fails in the important one. |
 | Underdiagnosis | Sick, but the model says "no finding". Count it per group. |
-| Equal error rates and equal PPV | Can't both hold if prevalence differs and the model makes errors. |
+| Equal error rates and equal PPV | Can't both hold if prevalence differs and there are false alarms. |
 | Confounding by indication | The sickest get the drug, so the drug looks harmful. |
 | Collider | Caused by two things. Selecting on it (for example "in hospital") links them. |
 | Treatment effect | The difference between two outcomes of one person. Never seen directly. |
