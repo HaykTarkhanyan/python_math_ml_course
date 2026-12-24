@@ -17,3 +17,5 @@ From: a CV session on 5 Dec 2026 (MCML application). While checking the course f
 ## What to do
 
 Rewrite the course-structure sections of `index.qmd` and `README.md` from the current `_quarto.yml`, keep the Armenian of `index.qmd` in Hayk's style (armenian-style-guide skill), update the "updated on" date, run `non_essential/check_links.py` before pushing.
+
+**Handled 2026-12-24:** status section of `index.qmd` and the course structure in `README.md` brought up to `_quarto.yml`. `attention.qmd` stays out of the sidebar: its own first lines call it an unreviewed preview without videos.

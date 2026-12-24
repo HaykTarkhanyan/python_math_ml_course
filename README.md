@@ -7,7 +7,7 @@
 
 ## Course Structure
 
-The course is organized into four major blocks, delivered as an interactive [Quarto website](https://quarto.org/docs/websites/).
+The course is organized into five major blocks, delivered as an interactive [Quarto website](https://quarto.org/docs/websites/).
 
 ### 1. Python (18 modules)
 
@@ -59,9 +59,9 @@ Real-world tools, data engineering, APIs, and software practices.
 | 17 | Vibe Coding |
 | 18 | Clean Code & Architecture |
 
-### 3. Mathematics (26 modules)
+### 3. Mathematics (31 modules)
 
-A rigorous yet intuition-first math curriculum, progressing from linear algebra through statistics. Each module is problem-centric with graded difficulty levels.
+A rigorous yet intuition-first math curriculum, progressing from linear algebra through statistics and information theory. Each module is problem-centric with graded difficulty levels.
 
 | # | Area | Topic |
 |---|------|-------|
@@ -86,17 +86,49 @@ A rigorous yet intuition-first math curriculum, progressing from linear algebra 
 | 18 | Probability | Covariance & Correlation |
 | 19 | Probability | Distributions (Discrete & Continuous) |
 | 20 | Probability | Convergence, LLN, CLT |
-| 21 | Statistics | Fundamentals |
-| 22 | Statistics | Estimators |
+| 21 | Statistics | Foundations & Descriptive Statistics |
+| 22 | Statistics | Estimator Properties, Fisher Information, Cramér-Rao |
 | 23 | Statistics | MLE & MAP |
-| 24 | Statistics | Confidence Intervals |
-| 25 | Statistics | Hypothesis Testing |
+| 24 | Statistics | Sampling Distributions, Confidence Intervals, Bootstrap |
+| 25 | Statistics | Hypothesis Testing, p-Values, Power |
+| 26 | Statistics | Classical Tests, ANOVA, A/B Testing |
+| 27 | Statistics | How to Lie with Statistics |
+| 28 | Information Theory | Entropy, Cross-Entropy, KL Divergence |
+| 29 | Information Theory | MLE, MaxEnt, Mutual Information |
+| 30 | High Dimensions | Curse of Dimensionality |
 
-Accompanying **Beamer slide decks** (compiled with LaTeX/TikZ) are available in `math/Lectures/` for both the optimization and statistics series.
+Accompanying **Beamer slide decks** (compiled with LaTeX/TikZ) are available in `math/Lectures/` for the optimization, statistics and information theory series.
 
-### 4. Machine Learning (6 chapters)
+### 4. Machine Learning (13 chapters)
 
-Not started yet
+Every chapter page links the lecture videos, the slides and the notebooks.
+
+| # | Topic |
+|---|-------|
+| 01 | Regression Intro |
+| 02 | Main Concepts |
+| 03 | Classification |
+| 04 | Trees |
+| 05 | Interpretability |
+| 06 | Feature Engineering |
+| 07 | Classic Methods |
+| 08 | Time Series |
+| 09 | Clustering |
+| 10 | Dimensionality Reduction |
+| 11 | Neural Networks |
+| 12 | Convolutional Neural Networks |
+| 13 | Recurrent Neural Networks |
+
+### 5. LLMs (in progress)
+
+| # | Topic |
+|---|-------|
+| 01 | Tokenization |
+| 02 | Decoding |
+| 03 | Tools & Agents |
+| 04 | RAG |
+
+More decks (attention, the Transformer block, pretraining, post-training, LoRA and others) are being prepared in `llms/`.
 
 ---
 
@@ -109,12 +141,13 @@ Not started yet
 ├── math/                # Math modules (Quarto .qmd files)
 │   ├── Lectures/        # Beamer slide decks (.tex → .pdf)
 │   │   ├── stat/        # Statistics lecture series
+│   │   ├── info/        # Information theory lecture series
 │   │   └── optim/       # Optimization lecture series
 │   ├── Homeworks/       # Homework assignments (.pdf)
 │   └── assets/          # Images, data files, helper notebooks
-├── ml/                  # Machine Learning chapters
-│   ├── Chapter 1–6/     # Lecture notes, code, homeworks per chapter
-│   └── Datasets/        # Shared ML datasets
+├── ml/                  # Machine Learning chapters (01_regression_intro/ to 13_rnns/)
+├── llms/                # LLM part: one folder per lecture, map in llms/README.md
+├── medical_ai/          # Self-study pages on medical AI research (not on the website)
 ├── misc/                # Miscellaneous guides (Google Colab, etc.)
 ├── _quarto.yml          # Quarto book configuration
 ├── .github/workflows/   # GitHub Actions: auto-render & deploy on push
@@ -162,4 +195,4 @@ The easiest way is to visit the **[course website](https://hayktarkhanyan.github
 
 ---
 
-*Last updated: March 2026*
+*Last updated: December 2026*
