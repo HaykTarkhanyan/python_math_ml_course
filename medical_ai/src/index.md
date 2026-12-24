@@ -11,7 +11,7 @@ These pages take you from "I know machine learning" to "I can read the papers of
 
 There are three kinds of pages:
 
-- **Fast track:** a map of the lab, and preparation for talking about research.
+- **Fast track:** a map of the lab, preparation for talking about research, and all medical words in one searchable list.
 - **12 lessons:** the whole field at the same depth, from the hospital to the language model. Each has figures you can play with, small calculations by hand, questions with hidden answers, and open research questions.
 - **8 papers:** one important paper for each part of the lab's work, explained and criticised.
 

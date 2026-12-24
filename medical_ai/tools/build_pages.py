@@ -207,7 +207,7 @@ def page_table(group, order):
     for source in (p for p in order if p.parent.name == group):
         meta = read_source(source)[0]
         fast = f'<br><span class="fastline">Fast track: {html.escape(meta["fast"])}</span>' if meta.get("fast") and group == "lessons" else ""
-        rows.append(f'<tr><td><input type="checkbox" data-done="{source.stem}" aria-label="finished"></td><td>{html.escape(meta["kicker"].capitalize())}</td>'
+        rows.append(f'<tr><td><input type="checkbox" data-done="{source.stem}" aria-label="finished"></td><td>{html.escape(re.sub(r"[A-Z]{3,}", lambda m: m.group(0).capitalize(), meta["kicker"]))}</td>'
                     f'<td><a href="{group}/{source.stem}.html"><b>{html.escape(meta["title"])}</b></a><br>{html.escape(meta["summary"])}{fast}</td><td>{meta["minutes"]} min</td></tr>')
     return ('<table class="plan"><colgroup><col style="width:7%"><col style="width:15%"><col style="width:66%"><col style="width:12%"></colgroup>'
             f'<thead><tr><th>Done</th><th>Page</th><th>What it is about</th><th>Time</th></tr></thead><tbody>{"".join(rows)}</tbody></table>')
