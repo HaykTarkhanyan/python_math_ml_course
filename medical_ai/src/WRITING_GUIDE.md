@@ -103,6 +103,9 @@ Everything in `page.js` is available: `demo`, `say`, `legend`, `bars`, `hbars`, 
 ## Facts
 
 - Never write a number, date, name or finding from memory. Open the source (OpenAlex MCP tools through ToolSearch, arXiv, PubMed, PMC, the paper's PDF) and take it from there. If you can't confirm something, leave it out.
+- With every number, take the words around it: which dataset, which subgroup, which model, which comparison. This was the most frequent error in the first review (a lung cancer result told as kidney cancer).
+- "The paper doesn't discuss this" is allowed only after a search through the whole PDF **with the appendix**, with several words. Seven of our criticisms were already answered there.
+- For trials, look for a newer result of the same trial.
 - Quote the number that the source prints. If you compute something from it, show the calculation.
 - What is your own judgement goes in a `.take` block.
 - Made-up numbers are welcome for teaching. Say that they are illustrative.
