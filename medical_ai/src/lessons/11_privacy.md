@@ -11,7 +11,7 @@ fast: "Read sections 1, 3 and 5, then the cheat sheet (30 min). Section 5, diffe
 ::: {.story title="a dataset without names"}
 UK Biobank holds genes, scans, blood values and hospital records of 500,000 British volunteers. Researchers all over the world use it. On 20 April 2026 the charity told the government that its data were offered for sale on Chinese shopping sites. At least one of the three offers seemed to contain all 500,000 people [@ukgov2026]. It was no hack. The source was research institutions that had been allowed to use the data.
 
-There were no names in the files. Some weeks earlier, a newspaper had tested what that is worth. Other parts of the data had been put on the internet by mistake, together with analysis code. A reporter knew two things about a volunteer: the month and year of birth, and a major operation. That was enough to find the person's record, with all the other diagnoses [@tnw2026; @rocher2026].
+There were no names in the files. Some weeks earlier, a newspaper had tested what that is worth. Other parts of the data had been put on the internet by mistake, together with analysis code. With their consent, an outside expert tried to find volunteers in it. One, who gave the dates of a fracture and a seizure, could not be found. Another gave the month and year of her birth and of a major operation. That was enough to find her record, with all the other diagnoses [@guardian2026; @rocher2026].
 :::
 
 The platform was closed for researchers in April. In autumn, a step-by-step return was planned, with a check of everything that leaves the system [@scientist2026].
@@ -31,7 +31,7 @@ The European data protection law, the **GDPR**, forbids the use of some kinds of
 | **Pseudonymised** | The name is replaced by a code. The key is kept somewhere else, under protection. | Yes, for everybody who can get back to the person |
 | **Anonymous** | Nobody can find the person any more, with all means that are "reasonably likely to be used" [@gdpr26] | No |
 
-Almost all "anonymised" research datasets are really pseudonymised. The line between the two moves. In September 2025, the European Court of Justice decided that pseudonymised data are not automatically personal data for everybody. It depends on whether **the one who receives them** can realistically find the person [@skadden2025]. The European Commission wanted to change the definition in the law as well. In October 2026, the member states rejected this [@cuatrecasas2026]. As of December 2026, the matter is open.
+Many "anonymised" research datasets are really pseudonymised. The line between the two moves. In September 2025, the European Court of Justice decided that pseudonymised data are not automatically personal data for everybody. It depends on whether **the one who receives them** can realistically find the person. The hospital that shares the data still has all its duties, for example to tell patients who receives them [@cjeu2025]. The European Commission wanted to write this idea into the definition of personal data. In October 2026, the member states rejected that, but proposed a separate article with a similar rule: pseudonymised data are not personal for a third party who can't identify the person [@council2026]. As of December 2026, Parliament and Council still have to agree.
 
 And a trained model? The European data protection authorities say: a model trained on personal data is **not automatically anonymous**. The chance to get personal data out of it must be insignificant, and somebody has to show this [@edpb2024]. So the attacks in the next section are also a legal question.
 
@@ -41,7 +41,7 @@ Every fact about you makes the group of people who fit smaller.
 
 - **Tables.** A study estimated that 15 demographic facts would correctly identify 99.98% of all Americans in any dataset [@rocher2019].
 - **Faces.** An MRI of the head contains the face. Researchers rebuilt the faces of 84 volunteers from their scans and compared them with photos, using standard face recognition. The right scan was the best match for 70 of 84 people, or 83% [@schwarz2019]. One answer is to cut the face out of the scan before sharing.
-- **The body itself.** A network can say whether two chest X-rays show the same person, with an AUC of 0.994, even when more than ten years lie between them [@packhauser2022]. The chest is a fingerprint.
+- **The body itself.** A network can say whether two chest X-rays show the same person, with an AUC of 0.994. It still recognised 86% of the pairs that were twelve years apart [@packhauser2022]. The chest is a fingerprint.
 
 ::: {.warn}
 **"We removed the DICOM header, so the images are anonymous."** The header holds the name, the pixels hold the person. If anybody has another image of the patient with a name on it, the two can be linked.
@@ -117,7 +117,7 @@ Divide:
 The whole record is back.
 :::
 
-This works for every fully connected layer, no matter what stands around it [@geiping2020]. With many patients in a batch, the gradients are mixed, and the attack becomes much harder. But an attacker who controls the server can choose settings that bring the images back [@ziller2024].
+This works for every fully connected layer with a bias and gives back the input of **that layer** [@geiping2020]. If it is the first layer, this is the patient's record. With many patients in a batch, the gradients are mixed, and the attack becomes much harder. But an attacker who controls the server can choose settings that bring the images back [@ziller2024].
 
 ### Learned by heart
 
@@ -195,15 +195,15 @@ A company says: "Our model is trained with federated learning, so patient data c
 :::
 
 ::: {.q}
-Which of the techniques above would have prevented the UK Biobank case?
+Would encryption or secure aggregation have prevented the UK Biobank case?
 
-Neither encryption nor secure aggregation, because the people had permission to download the data. What helps is a system in which only checked results go out (section 7).
+No, because the people had permission to download the data. What helps is not to hand out the data at all: the model travels to the data, or people work in a system where only checked results go out (section 7).
 :::
 ::::
 
 ## Differential privacy from zero {#dp}
 
-Can we prove that **no** attack works, also not one that is invented next year? Yes, if we accept some noise.
+Can we put a limit on what **any** attack can learn about one person, also an attack that is invented next year? Yes, if we accept some noise.
 
 ### A coin for an embarrassing question
 
@@ -299,7 +299,7 @@ The model can hardly learn this patient by heart now. It also can hardly **learn
 | 193,311 chest X-rays [@tayebi2024] | several findings, mean AUC | 89.7% | 87.4% ($\varepsilon=7.89$) | 83.1% ($\varepsilon=0.29$) |
 | A small liver CT dataset [@ziller2024] | outline the liver, Dice | 91.6% | 79.1% ($\varepsilon=20$) | 42.8% ($\varepsilon=1$) |
 
-Large datasets pay little, small ones a lot. For the liver **tumours** in the third row, the strict model failed completely (Dice 1%).
+The budgets of the first study are **per image**, not per patient. Large datasets pay little, small ones a lot. For the liver **tumours** in the third row, the strict model failed completely (Dice 1%).
 
 Who pays inside a dataset? The rare ones. Their gradients are unusual, so they are clipped most. In natural images and texts, the accuracy fell much more for small groups than for large ones [@bagdasaryan2019]. The chest X-ray study found no stronger discrimination by age or sex overall, but signs that difficult diagnoses and subgroups lose more [@tayebi2024].
 
@@ -314,7 +314,7 @@ What reduces the price:
 The study from this lab also looked at the other end. A very strong attacker had control over the training. Without protection, almost all images could be rebuilt. With a budget of $\varepsilon = 10^9$, which promises nothing on paper, the reconstruction failed, and the performance of the small datasets did not fall measurably [@ziller2024]. Their conclusion: using no differential privacy at all is negligent.
 
 ::: {.take}
-"Our training is differentially private" can now mean $\varepsilon=1$ or $\varepsilon=10^9$. The first is a proof against all attacks. The second is a cheap protection against the known ones, tested by experiment. Both are useful, but they should not have the same label.
+"Our training is differentially private" can now mean $\varepsilon=1$ or $\varepsilon=10^9$. The first is a proven limit for every attack. The second is a cheap protection against the reconstruction attacks that were tested. It promises nothing against membership inference. Both are useful, but they should not have the same label.
 :::
 
 :::: {.check}
@@ -347,7 +347,7 @@ Synthetic is not the same as private. Synthetic data are private if the **genera
 
 ### Forgetting on request
 
-Article 17 of the GDPR gives people the right to have their data deleted. What about a model that has learned from the file?
+Article 17 of the GDPR gives people the right to have their data deleted. (There are exceptions, among them research that would be seriously harmed by the deletion.) What about a model that has learned from the file?
 
 - **Exact:** train again without this person. Always right, usually too expensive. A trick is to train several models on separate parts of the data. Then only one part has to be trained again [@bourtoule2021].
 - **Approximate** ("machine unlearning"): change the weights so that the model behaves *as if* it had not seen the person. Fast, but hard to prove.
@@ -360,7 +360,7 @@ There is another reason to care, without any attacker. A model that saw your old
 
 Two results about models that are fine-tuned on hospital text:
 
-- In 2026, a study with over 13,000 real hospital records found that memorisation was common, and stronger than in general texts. Up to 87% of what a model had memorised in a first training was still there after a second one [@li2026memo].
+- In 2026, a study with over 13,000 real hospital records found that memorisation was common, and stronger than in general texts. In a separate test with published medical texts, up to 87% of what a model had memorised in a first training was still there after a second one [@li2026memo].
 - The lab asked a harder question: what about names that appear **only in the input**, while the model learns a harmless task such as classifying? They were memorised, too. Differential privacy reduced it most reliably in the small model, but even the best methods removed only about 40% of the directly memorised personal data [@szep2026].
 
 So: remove names **before** the training, not after. And treat a model that was fine-tuned on letters like the letters themselves.
@@ -458,7 +458,7 @@ The line of this work goes from "can we train privately at all?" to "who carries
 ::: {.q}
 Explain differential privacy to a doctor in two sentences, without a formula.
 
-For example: "We add a small, controlled amount of randomness to the training, so that the finished model would look almost the same if any one patient had not taken part. So nobody can find out from the model who was in the study, and the price is a slightly less exact model."
+For example: "We add a small, controlled amount of randomness to the training, so that the finished model would look almost the same if any one patient had not taken part. So the model says very little about whether any one person was in the study, and the price is a slightly less exact model."
 :::
 
 ::: {.q}
@@ -476,7 +476,7 @@ Not on this basis. With rare diseases, single patients can be fully exposed whil
 ::: {.q}
 Your private model has an AUC of 0.87 instead of 0.90. The head of the clinic says: "We don't accept worse care for privacy." What do you answer?
 
-First ask where the 3 points are lost: for all patients or for rare groups? Then the options: public pretraining, larger batches, more sites, a weaker budget that still stops the known attacks. And without protection, some people may refuse to give their data.
+First ask where the 3 points are lost: for all patients or for rare groups? Then the options: public pretraining, larger batches, more sites, a weaker budget that still stops the known reconstruction attacks. And without protection, some people may refuse to give their data.
 :::
 ::::
 

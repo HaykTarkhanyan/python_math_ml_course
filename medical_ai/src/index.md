@@ -86,7 +86,7 @@ Every lesson ends with open questions that fit steps 3 to 5.
 
 ## About these pages {#about}
 
-The pages were written with an AI assistant in December 2026. References were checked against the publishers' registry, and quoted numbers against the papers. Demos use made-up numbers and say so. What is a judgement and not a fact is marked "My take".
+The pages were written with an AI assistant in December 2026. References were checked against the publishers' registry, and quoted numbers against the papers. Then four other AI reviewers read all lessons, the papers and the interview page against the sources, and about 140 passages were corrected. No human expert has checked them yet. Demos use made-up numbers and say so. What is a judgement and not a fact is marked "My take".
 
 Errors are still possible. When something matters, for your research or for a patient, open the source. Law, approvals and the state of the art change quickly, so look at the year next to such statements.
 

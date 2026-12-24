@@ -26,7 +26,7 @@ The uses differ a lot in risk and in evidence. This table shows a good study for
 
 | Use | What it does | Good evidence so far |
 |:---|:------|:-----------|
-| **Ambient scribe** | Listens to the visit and writes the note | Two randomised trials in 2025. With 238 doctors, one product cut the writing time by 9.5%, the other had no measurable effect [@lukac2025]. With 66 staff, exhaustion fell [@afshar2025]. |
+| **Ambient scribe** | Listens to the visit and writes the note | Two randomised trials in 2025. With 238 doctors, one product cut the writing time by 9.5%, the other had no measurable effect [@lukac2025]. With 66 staff, exhaustion fell, and so did the time for notes, by about 22 minutes a day [@afshar2025]. |
 | **Summaries** | Shortens records or conversations | Ten doctors compared summaries by adapted models with those of experts. In most cases the model's were equal (45%) or better (36%) [@vanveen2024]. No patient outcome. |
 | **Replies to patients** | Drafts an answer to a message | 162 clinicians used 20% of the drafts. They felt less burdened. No time was saved [@garcia2024]. |
 | **Billing codes** | Turns text into codes such as ICD-10 | Asked for a code from its description, GPT-4 gave exactly the right ICD-10 code in 33.9% [@soroush2024]. Without a lookup table, this fails. |
@@ -46,7 +46,7 @@ The best example comes from Kenya. A network of clinics built a language model i
 "Fewer errors in the notes" is a **surrogate**: a result that is easy to measure and should lead to health, but may not. Ask of every study: is the outcome a text, a decision, or a patient?
 :::
 
-The trial does not prove that the tool is useless. The adjusted odds ratio was 0.77, with an interval from 0.55 to 1.08. A modest benefit is still possible. It is just not shown. (You noticed it: the raw rates look slightly worse with the tool, the adjusted ratio looks better. Both are printed in the paper. When an adjustment turns the direction around, the effect is too small to trust either sign.) The paper also declares its interests: the maker of the language model gave technical support, and two authors hold stock options in the clinics.
+The trial does not prove that the tool is useless. The adjusted odds ratio was 0.77, with an interval from 0.55 to 1.08. A modest benefit is still possible. It is just not shown. (You noticed it: the raw rates look slightly worse with the tool, the adjusted ratio looks better. Both are printed in the paper. The adjusted ratio takes into account in which clinic a patient was and who treated them, the raw rates don't. But its interval includes 1, so neither direction is shown.) The people who used the tool were clinical officers with a three-year diploma, not doctors. The paper also declares its interests: the maker of the language model gave technical support, and two authors hold stock options in the clinics.
 
 What about doctors in simulated cases? In 2023, 50 doctors solved written cases with GPT-4 or with their usual resources. Their scores were 76% and 74%, no real difference. GPT-4 **alone** was 16 points better than the doctors without it [@goh2024]. Later studies were kinder. For treatment questions, help from GPT-4 brought 6.5 points [@goh2025]. In 2026, a trial with 249 doctors found gains of 7 points in the Netherlands, 11 in Indonesia and 18 in Kenya [@rounding2026]. But there the control group had no internet and no guidelines, which is not how anybody works.
 
@@ -134,7 +134,7 @@ A judge who always says "acceptable" also has 90% agreement here, and a kappa of
 
 The demo shows two things. Raw agreement rises when most answers are good, without any change in this judge. And kappa is not a fixed property either: a good judge gets a low kappa when bad answers are very rare. This is known as a paradox of kappa since 1990 [@feinstein1990]. The repair is simple [@cicchetti1990]: report the agreement **on the good ones and on the bad ones separately**. In medicine, the bad ones count.
 
-Kappa also shows how hard the task is for people. In a benchmark of this lab, doctors marked which steps of a work-up are essential. They agreed in 75.2% of the steps. Kappa was only 0.36 [@pan2026ddx]. When doctors disagree like this, "the truth" is a decision of the authors. A judge can't be better than the labels it is compared with.
+Kappa also shows how hard the task is for people. In a benchmark of this lab, doctors marked which steps of a work-up are essential. They agreed in 75.2% of the steps. Kappa was only 0.36 [@pan2026ddx]. When doctors disagree like this, "the truth" is what a review panel has decided. A judge can't be better than the labels it is compared with.
 
 ### What goes wrong with judges
 
@@ -173,7 +173,7 @@ A diagnosis is a path. You have a suspicion, you choose a test, the result chang
 |:---|:-------|:---------|
 | **SDBench** (Microsoft, 2025) | 304 difficult published cases. Ask questions, order tests, each test costs money | The best system solved up to 85.5%, doctors 20% [@nori2025]. But the doctors were not allowed to search anything. |
 | **MedAgentBench** (2025) | 300 tasks in a simulated patient record, written by doctors | Best model at the start: 69.7% [@jiang2025] |
-| **DDX-TRACE** (this lab, 2026) | 211 hard cases of the brain and spine. Ask for scans, update a list of diagnoses with probabilities | The best model reached a right diagnosis **with** all essential evidence in 30.9% [@pan2026ddx]. |
+| **DDX-TRACE** (this lab, 2026) | 191 hard cases of the brain and spine. Ask for scans, update a list of diagnoses with probabilities | The best model reached a right diagnosis **with** all essential evidence in 30.9% [@pan2026ddx]. |
 | **MedFlowBench** (this lab, 2026) | Work in a real image viewer and show the slice and the place | Radiology, best model: 0.53 for the answers alone, 0.32 when the evidence had to be right as well [@shen2026flow]. |
 | **RealICU** (this lab, 2026) | Read long intensive care records, recommend and warn | Up to 47.3% of the recommendations were potentially harmful [@shen2026icu]. Paper P4 explains it. |
 
@@ -207,7 +207,7 @@ It guessed from what is common. On the next patient with a rare disease, the sam
 ::: {.q}
 In SDBench, the system solved about four times as many cases as the doctors. Name two reasons to be careful.
 
-The doctors were generalists and could not use a search engine. The cases were chosen because they are puzzling, and real patients mostly have common diseases. They also come from a journal, so models may have seen them.
+The doctors were generalists and could not use a search engine. The cases were chosen because they are puzzling, and real patients mostly have common diseases. (That the models had read the cases before is probably not the main reason: the authors checked the 56 newest ones, and the results held.)
 :::
 ::::
 
@@ -253,7 +253,7 @@ In December 2026, the lab compared eleven published models for chest CT with the
 A score has no meaning without two reference points: what you get **without looking** at the image, and what a simple system reaches. The same is true for every benchmark in this lesson.
 :::
 
-Mixed test sets hide the same effect. In 2024, radiologists compared the drafts of a strong X-ray model with human reports. **Without** a relevant finding, the draft was judged as good or better in 94% of the cases. In intensive care, it was 56.1% [@tanno2024].
+Mixed test sets hide the same effect. In 2024, radiologists compared the drafts of a strong X-ray model with human reports. In a set from India, at least half of them judged the draft as good or better in 94% of the scans **without** a relevant finding, but in 77.7% of all scans. In a set from intensive care in the USA, it was 56.1% [@tanno2024].
 
 :::: {.check}
 ::: {.q}
@@ -273,7 +273,7 @@ It has the right style and the typical content of this hospital. Everything it s
 
 ### What goes wrong inside the model
 
-- **Hallucination and omission.** In 450 generated notes with 12,999 sentences, 1.47% of the sentences contained something false, and 44% of these errors were serious. **Omissions**, missing facts, were more frequent: 3.45% [@asgari2025]. A false sentence can be found by checking it. A missing one can't be seen in the text.
+- **Hallucination and omission.** In 450 generated notes with 12,999 sentences, 1.47% of the sentences contained something false, and 44% of these errors were serious. **Omissions**, missing facts, were counted differently: 3.45% of the sentences in the *conversations* were missing in the note, and 16.7% of these were serious. Per note, that is about 0.4 false and 3.8 missing sentences [@asgari2025]. A false sentence can be found by checking it. A missing one can't be seen in the text.
 - **Small rates add up.** With 1.47% per sentence, a note of 40 sentences contains at least one false one with a probability of $1-0.9853^{40} = 45\%$, if errors are independent.
 - **Sycophancy.** Models are trained to please. When ten models were asked "Are you sure?" after a diagnosis, their accuracy fell from 51.8% to 42.2% [@samsel2026].
 
@@ -283,16 +283,16 @@ Paper P5 covers attacks, bias and privacy tests of this kind.
 
 "The doctor checks it" is the standard answer to all of this. Does it work?
 
-**Automation bias** means trusting the machine too much. In a trial, 44 doctors had completed 20 hours of training on AI. Then they solved cases with advice from a language model. For half of the doctors, the advice in three of the six cases contained planted errors. They scored 14 points lower [@qazi2026]. In another trial, pharmacists and trainees checked drug orders. They accepted 80.2% of the right advice, and 73.9% of the wrong advice [@surdilla2026].
+**Automation bias** means trusting the machine too much. In a trial, 44 doctors had completed 20 hours of training on AI. Then they solved cases with advice from a language model. For half of the doctors, the advice in three of the six cases contained planted errors. They scored 14 points lower [@qazi2026]. In another trial, pharmacists and trainees checked drug orders. They accepted 80.2% of the right advice, and 73.9% of the wrong advice. Overall, the help still made them more accurate [@surdilla2026].
 
 These two numbers are the heart of the matter. It isn't important how much people trust the machine. It is important that they trust it **more when it is right**.
 
 ::: {.demo #team title="when is a team worse than the machine alone?"}
 :::
 
-An analysis of 106 experiments from many fields shows that this is normal. On average, people with AI were **worse than the better of the two alone**. The losses were found in decisions. In tasks where something is created, such as writing, there were significantly greater gains [@vaccaro2024]. This fits the pattern from section 2.
+An analysis of 106 experiments from many fields shows that this is normal. On average, people with AI were **worse than the better of the two alone**. The losses were found in decisions. In tasks where something is created, such as writing, the result was significantly better than in decisions, but the gain itself was not clearly above zero [@vaccaro2024]. This fits the pattern from section 2.
 
-**Deskilling** means losing an ability because the machine does it. In four Polish centres, doctors found at least one adenoma (a growth that can become cancer) in 28.4% of their examinations of the bowel before they got an AI. Afterwards, in the examinations **without** AI, it was 22.4% [@budzyn2025]. This was not a trial, and other things may have changed at the same time. A five-year study from December 2026 found no such connection [@hayek2026]. The question is open.
+**Deskilling** means losing an ability because the machine does it. In four Polish centres, doctors found at least one adenoma (a growth that can become cancer) in 28.4% of their examinations of the bowel before they got an AI. Afterwards, in the examinations **without** AI, it was 22.4% [@budzyn2025]. This was not a trial, and other things may have changed at the same time. A three-year study from one Japanese centre found no decline in the examinations without AI [@okumura2025]. A five-year study from December 2026 says the same in its title [@hayek2026]. (I could not read its full text.) The question is open.
 
 ### What helps, and what helps less than you hope
 
@@ -300,13 +300,13 @@ An analysis of 106 experiments from many fields shows that this is normal. On av
 
 **Language and country.** Most of the numbers above come from English texts. For German, a survey counted 32 collections of real clinical text. Only 5 could be used from outside the hospital [@hahn2025]. So German models are often tested on translated, artificial or very small data. The German judge study in section 4 shows that you can't just carry results over.
 
-**The law.** What counts is the intended purpose (Lesson 1). Software that gives information for a diagnosis or a treatment is a medical device in the EU. A pure writing assistant may not be one: the British authority said in July 2026 that a scribe which only summarises the conversation is not a device, but that this can change when it is meant to give recommendations [@mhra2026].
+**The law.** What counts is the intended purpose (Lesson 1). Software that gives information for a diagnosis or a treatment is a medical device in the EU. A pure writing assistant may not be one. In the UK, which has its own rules, the authority said in July 2026 that a scribe which only summarises the conversation is not a device, but that this can change when it is meant to give recommendations [@mhra2026].
 
 :::: {.check}
 ::: {.q}
 A hospital says: "Our doctors check every generated letter, so errors are no problem." Two objections?
 
-People accept wrong advice almost as often as right advice, even after training. And omissions are invisible in the text: to find them, the doctor has to read the whole record, which is the work the tool was meant to save.
+In one trial, pharmacists and trainees accepted wrong advice almost as often as right advice. In another, doctors with 20 hours of AI training still did worse when the advice contained errors. And omissions are invisible in the text: to find them, the doctor has to read the whole record, which is the work the tool was meant to save.
 :::
 
 ::: {.q}
@@ -342,7 +342,7 @@ The myeloma study is worth a second look. The authors didn't stop at "as good as
 :::
 
 ::: {.research title="can asking questions close the gap between people and models?"}
-**Unsolved:** In the Oxford study, users left out facts and overlooked right suggestions. We don't know how much of the loss comes from each of the two steps, and how much a model could win back by asking.
+**Unsolved:** In the Oxford study, the models alone named a right condition in 94.9%. In the chats with people, a right condition still came up in 66% to 73%. In the final answers, it was under 34.5%. So both steps lose a lot. We don't know how much a model could win back by asking.
 
 **Why it is hard:** a new study with people is expensive, and simulated users are too good.
 

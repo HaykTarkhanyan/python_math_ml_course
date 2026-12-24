@@ -437,7 +437,7 @@ Put recent work of the group on the path of section 2, and you see that it cover
 
 | Step on the path | Work | In one line |
 |:---|:-----|:-------|
-| Tests and differential | Pan and colleagues, DDX-TRACE [@pan2026ddx] | 211 hard cases from neuroradiology. The model must ask for each scan and update its list of diagnoses, like a doctor. Right final answers often hide a poor path. |
+| Tests and differential | Pan and colleagues, DDX-TRACE [@pan2026ddx] | 191 hard cases from neuroradiology. The model must ask for each scan and update its list of diagnoses, like a doctor. Right final answers often hide a poor path. |
 | Reading a full study | Shen and colleagues, MedFlowBench [@shen2026flow] | Agents work in a real image viewer and must show the slice and place that support their answer. |
 | Intensive care | Shen and colleagues, RealICU [@shen2026icu] | Labels from senior doctors who know how the stay ended, instead of "what was done at the time" (Paper P4). |
 | Treatment history | Moll and colleagues [@moll2026] | 811 myeloma patients (a blood cancer) with 44,962 documents: can an agent answer questions over 25 years of records? |
