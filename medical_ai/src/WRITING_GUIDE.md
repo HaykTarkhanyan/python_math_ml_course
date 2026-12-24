@@ -82,7 +82,7 @@ Answer in one or more paragraphs.
 - In a worked example, a number that is used again keeps one colour everywhere: `[38.3]{.n1}`, `.n2`, `.n3`, `.n4`, `.n5`, `.n6`. Say in one line what the colours mean.
 - Tables: pipe tables. The dashes set the column widths (`|:--|:------|` gives 1:3). Centre number columns with `:--:`.
 - Parallel items go in a table or a list, not in a paragraph.
-- Citations: `[@key]`, entry in `<name>.bib` (`{{...}}` is not needed). Every entry needs a `doi` (arXiv: `10.48550/arXiv.<id>`) or, for web pages, a `url`.
+- Citations: `[@key]`, entry in `<name>.bib` (`{{...}}` is not needed). The `year` is the first online year (the registry's), which can be earlier than the issue. Every entry needs a `doi` (arXiv: `10.48550/arXiv.<id>`) or, for web pages, a `url`.
 - Pictures: `![What to look at](img/file.jpg)`, JPEG or PNG at most 900 px wide and 150 KB each. The caption is required.
 
 **Punctuation is checked by the builder:** no em or en dash and no curly quotes anywhere (use a hyphen, a comma, or two sentences; straight `"` and `'`). Names keep their letters (Rückert, Möller).
