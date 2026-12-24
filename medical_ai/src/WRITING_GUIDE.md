@@ -96,6 +96,7 @@ Everything in `page.js` is available: `demo`, `say`, `legend`, `bars`, `hbars`, 
 - A redraw must take well under 0.2 s (images up to 128 x 128 for FFT work).
 - If a hint names a number ("from about x4 on"), compute it first. Two hints in lesson 2 were wrong until checked.
 - Don't declare names that `page.js` already uses. Every control must change something. A "clear" button comes last (the checker presses buttons in order and can't undo them).
+- Every control must change something from the demo's *starting* settings, or the checker fails it.
 - Demo ids and section ids share one namespace: `#leak` can't be both.
 - In `xy()`, a wide last tick label ("100,000") needs `right: 34`. Keep inline formulas short: a long one makes the page scroll sideways on a phone.
 
