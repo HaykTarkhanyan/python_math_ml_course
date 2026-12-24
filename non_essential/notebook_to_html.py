@@ -29,6 +29,46 @@ details.sec > summary > h1, details.sec > summary > h2 { display: inline-block; 
 details.sec.l2 { margin-left: 4px; }
 """
 
+# --dark: nbconvert's dark theme plus a page layout: contents on the left, wider text, chart images turned dark
+DARK_CSS = """
+body, nav.toc, details.sec > summary, details.sec > summary h2, h1 { font-family: "Segoe UI", system-ui, -apple-system, sans-serif !important; }
+:root, body { --bg: #14161b; --card: #1c1f27; --line: #2d323e; --text: #dfe3ea; --accent: #7aa2ff; --orange: #f2a800; }
+body, body.jp-Notebook, main { background: var(--bg) !important; color: var(--text); }
+main { max-width: 1020px; margin: 0 auto; padding: 24px 28px 80px; }
+.jp-RenderedMarkdown, .jp-RenderedHTMLCommon { color: var(--text) !important; font-size: 17px; line-height: 1.65; }
+.jp-RenderedMarkdown a, nav.toc a { color: var(--accent) !important; text-decoration: none; }
+.jp-RenderedMarkdown strong { color: #fff; }
+.jp-RenderedMarkdown code { background: #262a35 !important; color: #ffd479 !important; padding: 2px 6px; border-radius: 5px; }
+.jp-RenderedMarkdown blockquote { border-left: 4px solid var(--orange); background: var(--card); padding: 8px 16px; border-radius: 0 8px 8px 0; }
+h1 { color: #fff !important; font-size: 32px !important; }
+details.sec > summary { border-bottom: 1px solid var(--line); padding: 6px 0; margin-top: 26px; }
+details.sec > summary h2 { color: #fff !important; font-size: 25px !important; }
+.jp-RenderedMarkdown h3 { color: var(--orange) !important; font-size: 20px !important; }
+.jp-InputPrompt, .jp-OutputPrompt { display: none !important; }
+.jp-InputArea-editor { background: var(--card) !important; border: 1px solid var(--line) !important; border-left: 3px solid var(--accent) !important; border-radius: 8px; }
+.jp-InputArea-editor pre, .jp-OutputArea-output pre { font-size: 14.5px !important; line-height: 1.55 !important; }
+.jp-InputArea-editor .highlight { padding: 8px 12px; background: transparent !important; }
+.jp-OutputArea-output { background: #101217 !important; border-radius: 8px; padding: 8px 14px !important; margin-top: 6px; }
+.jp-OutputArea-output pre { color: #cfe8cf !important; white-space: pre-wrap; word-break: break-word; }
+.jp-OutputArea-output .highlight, .jp-OutputArea-output .highlight pre { background: transparent !important; }
+.jp-RenderedImage { background: transparent !important; }
+.jp-RenderedImage img { filter: invert(0.9) hue-rotate(180deg); border-radius: 8px; max-width: 100%; }
+table.dataframe, .jp-RenderedHTMLCommon table { color: var(--text) !important; font-size: 14.5px !important; }
+.jp-RenderedHTMLCommon tbody tr:nth-child(odd) { background: #1a1d25 !important; }
+.jp-RenderedHTMLCommon tbody tr:nth-child(even) { background: #14161b !important; }
+.jp-RenderedHTMLCommon tbody tr:hover { background: #283150 !important; }
+nav.toc { background: var(--card); border: 1px solid var(--line); color: var(--text); }
+@media (min-width: 1250px) {
+  nav.toc { position: fixed; left: 0; top: 0; bottom: 0; width: 250px; margin: 0; border-radius: 0; border-width: 0 1px 0 0;
+            overflow-y: auto; padding: 22px 16px; box-sizing: border-box; }
+  nav.toc ul { list-style: none; padding-left: 0; }
+  nav.toc li, nav.toc li.l2 { margin: 0; }
+  nav.toc a { display: block; padding: 7px 10px; border-radius: 6px; color: var(--text) !important; font-size: 14.5px; }
+  nav.toc a:hover { background: #283150; }
+  main { margin-left: max(280px, calc(50vw - 400px)); }
+}
+"""
+
 log = logging.getLogger("notebook_to_html")
 
 
@@ -117,6 +157,7 @@ def strip_remote(soup, has_math):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("notebook", type=Path)
+    ap.add_argument("--dark", action="store_true", help="dark theme, contents on the left")
     args = ap.parse_args()
     (REPO_ROOT / "logs").mkdir(exist_ok=True)
     for handler in (logging.StreamHandler(),
@@ -129,9 +170,13 @@ def main():
     # real LaTeX ($$...$$, \(...\), or $...\command...$), not a dollar amount like "$0.0005"
     has_math = any(re.search(r"\$\$|\\\(|\$[^$\n]*\\[A-Za-z]+[^$\n]*\$", c.source)
                    for c in nb.cells if c.cell_type == "markdown")
-    body, _ = HTMLExporter(template_name="lab", embed_images=True).from_notebook_node(split_at_headings(nb))
+    body, _ = HTMLExporter(template_name="lab", embed_images=True, theme="dark" if args.dark else "light").from_notebook_node(split_at_headings(nb))
     soup = sectioned(body)
     strip_remote(soup, has_math)
+    if args.dark:
+        style = soup.new_tag("style")
+        style.string = DARK_CSS
+        soup.head.append(style)
     out = args.notebook.with_suffix(".html")
     out.write_text(str(soup), encoding="utf-8")
     log.info(f"wrote {out} ({out.stat().st_size / 1e6:.1f} MB) in {time.perf_counter() - t0:.1f} s")

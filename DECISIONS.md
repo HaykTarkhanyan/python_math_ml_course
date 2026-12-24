@@ -9,6 +9,37 @@ this file holds the choice and a pointer.
 
 ---
 
+## #142 - The RAG practical (video 12) is a project folder that searches Infocom news with ATE-2 and Weaviate; the data stays out of git
+
+**Date:** 2026-12-24 · **Status:** active, **taught 2026-12-24**. Folder: `llms/04_rag/12_news_search/`; outline:
+`llms/04_rag/12_rag_practical_OUTLINE.md`. Closes Q23 and Q25. Changes #118 (no plain numpy, no BM25 by hand), #120 (no
+project kickoff in it) and #121 (it does not rerun the Kargin questions).
+
+**Decision.** The instructor's answers: Infocom articles (Q25), ATE-2-large (Q23), one session without the kickoff (Q126),
+article data in a folder git ignores (Q127), Weaviate (Q136), a cheap GPT model, GPT-6 Luna (Q130), a uv project with one
+file per step plus two notebooks instead of one notebook, prompt assembly shown piece by piece, no citation checker. ATE-2
+alone is the search the answers use: hybrid stays out because it did not raise the score.
+
+**Why.** 25,797 chunks were already embedded with ATE-2-large, and Infocom's staff had written 46 real questions with known
+articles. Measured on them (hit@10 / recall@10 / MRR): whole words 0.37 / 0.23 / 0.18, first 5 letters of each word
+0.37 / 0.27 / 0.26, **ATE-2 0.78 / 0.52 / 0.49**, best hybrid 0.74 / 0.52 / 0.47. Leaving out ATE-2's "query: " changed little
+(0.74 / 0.51 / 0.49). GPT-6 Luna against GPT-6.1 Terra on 9 questions: similar answers from given articles, fewer searches as
+an agent, a tenth of the cost ($0.004 against $0.043). The repo is public and the articles came through a partner API
+(#121), hence no data in git; saved outputs show headlines, links and short quotes.
+
+**Alternatives rejected.** Kargin as the corpus (gpt-4o-mini went from 0/10 with regex to 8/10 with embedding search, but a
+sketch is already one chunk); an Armenian law; the armstat pages. Gemini Embedding 2 (best of four on Kargin). GPT-6.1 Sol
+for the answers (20 times the price). Committing the articles, or students fetching them. Two sessions.
+
+**Not done.** bge-reranker-v2-m3 is in the code but was never scored: Colab had no free T4, a RunPod machine vanished after
+30 seconds, and after class the instructor said it is not needed. A perfect reranker could reach recall@10 0.66. The
+notebooks ran on the laptop (Weaviate in WSL, ATE-2 on the CPU); the Colab cell has never been run.
+
+**What would change this.** Questions full of names and part numbers (then hybrid needs a new test). Infocom agreeing to
+publish a slice of the articles (then students can rerun the notebooks without asking for the file).
+
+---
+
 ## #141 - RL for language models gets three reading pages, not new slides
 
 **Date:** 2026-12-24 · **Status:** active. Pages: `llms/15_post_training/rl_explained/`.

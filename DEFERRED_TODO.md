@@ -6,6 +6,16 @@ Last updated: 2026-11-27
 
 ---
 
+## RAG practical (video 12): what was left (2026-12-25)
+
+- **Project kickoff** (teams and topics): taken out of video 12, no date yet.
+- **Reranker scores** on the 46 staff questions: `reranking.py` is ready, it needs a GPU for a few minutes. The instructor
+  said it is not needed for now.
+- **Notebook 2 on Colab**: the setup cell has never been run.
+- **7 of 20,546 articles** are cut differently by `chunking.py` than in the embedded data (ids in the log of
+  `scripts/build_data.py --check-chunks`); probably edited on the site since, not checked.
+- **Homework** at the end of notebook 2: check citations in code, a `count_articles` tool for the agent.
+
 ## RAG deck 11: three sections parked (2026-11-27, Q3)
 
 Cut from `llms/04_rag/11_rag_advanced.tex` when the instructor kept the deck to graph RAG and chunk fixes. Built,

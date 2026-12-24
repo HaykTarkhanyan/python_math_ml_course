@@ -157,7 +157,7 @@ Local runs outside the notebook (instructor's machine only, Q71): `py_src/v13_lo
 Calfa + `rus+eng`) and Docling over the same pages and saves their outputs to `results/`, which the notebook reads.
 Paid calls log to `results/v13_calls.jsonl` (cost ledger).
 
-Build order: A to E and G first; F after video 12 exists (its embedding model, Q23, and corpus, Q25, are open).
+Build order: A to E and G first; F after video 12 exists (since 2026-12-24 it does: ATE-2 and Weaviate, DECISIONS #142).
 
 Cost, a guess: about 40 pages through 4 models for the bake-off, 25 tables through 2-3 routes, 149 page embeddings and
 about 240 answers for RAG: roughly $2-5 in all, most of it the frontier model. Priced live before each batch; anything at
