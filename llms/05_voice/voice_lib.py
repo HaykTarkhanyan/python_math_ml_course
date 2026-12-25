@@ -7,8 +7,10 @@ Everything paid goes through OpenRouter with the openai SDK (DECISIONS #110). Ev
 results/v12_calls.jsonl, and nothing is called once the ledger reaches CAP dollars.
 Keys come from the repository's .env (python-dotenv), never printed.
 """
+import asyncio
 import base64
 import io
+import itertools
 import json
 import os
 import queue
@@ -365,56 +367,68 @@ def hole(spoken):
     return round(silence, 2)
 
 
-def one_turn(sound, streamed, ends=ARMENIAN_ENDS, rules=VOICE_RULES, voice_model=VOICE_MODEL, speaker=None):
-    # one spoken question -> one spoken answer; returns when each thing happened, in seconds after the request started
-    t0 = time.perf_counter()
-    times, facts = {}, {"tools": []}
+class Stopwatch:
+    """When did each thing happen, in seconds since the question ended? Only the first time counts."""
 
-    def mark(name):
-        times.setdefault(name, round(time.perf_counter() - t0, 3))      # only the first time counts
+    def __init__(self):
+        self.start, self.times = time.perf_counter(), {}
 
+    def now(self):
+        return round(time.perf_counter() - self.start, 3)
+
+    def mark(self, name):
+        self.times.setdefault(name, self.now())
+
+    def watch(self, pieces, name):
+        # passes every piece on, and marks the moment of the first one
+        for piece in pieces:
+            self.mark(name)
+            yield piece
+
+
+def note_tools(clock, turn):
+    # the agent reports its tool calls here: what it asked for, and when it had the last result
     def note(event, value):
         if event == "tool":
-            mark("tool_asked")
-            facts["tools"].append(value)
+            clock.mark("tool_asked")
+            turn["tools"].append(value)
         if event == "result":
-            times["tool_done"] = round(time.perf_counter() - t0, 3)
+            clock.times["tool_done"] = clock.now()
             if "error" in value:
-                facts["tool_error"] = value["error"]       # kept, and left out of the medians
+                turn["tool_error"] = value["error"]       # kept, and left out of the medians
+    return note
 
-    facts["heard"] = hear(sound)
-    mark("heard")
-    if streamed:
-        said, audio, spoken = [], b"", []
 
-        def watched(pieces, name):                         # passes everything through, notes when the first one came
-            for piece in pieces:
-                mark(name)
-                yield piece
+def turn_in_order(sound, rules=VOICE_RULES, voice_model=VOICE_MODEL):
+    # one spoken question -> one spoken answer; every stage waits for the one before it
+    clock, turn = Stopwatch(), {"tools": []}
+    turn["heard"] = hear(sound)
+    clock.mark("heard")
+    turn["said"] = agent(turn["heard"], rules=rules, note=note_tools(clock, turn))
+    clock.mark("answered")
+    audio = b"".join(speak(turn["said"], voice_model))
+    clock.mark("first_sound")
+    return {**turn, "times": clock.times, "audio_seconds": round(len(audio) / 48000, 2)}, audio
 
-        words = watched(agent_stream(facts["heard"], rules=rules, note=note), "first_word")
-        for sentence, pieces in speak_ahead(watched(sentences(words, ends), "first_sentence"), voice_model):
-            said.append(sentence)
-            for k, piece in enumerate(pieces):
-                mark("first_sound")
-                if k == 0:
-                    spoken.append({"ready": round(time.perf_counter() - t0, 3), "seconds": 0})
-                spoken[-1]["seconds"] = round(spoken[-1]["seconds"] + len(piece) / 48000, 3)
-                audio += piece
-                if speaker:
-                    speaker.feed(piece)
-        facts["said"], facts["spoken"] = " ".join(said), spoken
-        facts["hole"] = hole(spoken)
-    else:
-        facts["said"] = agent(facts["heard"], rules=rules, note=note)
-        mark("answered")
-        audio = b"".join(speak(facts["said"], voice_model))             # wait for all of it, then play
-        mark("first_sound")
-        if speaker:
-            speaker.feed(audio)
-    mark("done")
-    return {"streamed": streamed, "ends": ends, "times": times, **facts,
-            "audio_seconds": round(len(audio) / 2 / 24000, 2)}, audio
+
+def turn_streamed(sound, ends=ARMENIAN_ENDS, rules=VOICE_RULES, voice_model=VOICE_MODEL):
+    # the same turn, but every stage starts as soon as the one before it has something to give
+    clock, turn, audio = Stopwatch(), {"tools": [], "spoken": []}, b""
+    turn["heard"] = hear(sound)
+    clock.mark("heard")
+    words = clock.watch(agent_stream(turn["heard"], rules=rules, note=note_tools(clock, turn)), "first_word")
+    whole = clock.watch(sentences(words, ends), "first_sentence")
+    for sentence, pieces in speak_ahead(whole, voice_model):
+        ready, clip = None, b""
+        for piece in clock.watch(pieces, "first_sound"):
+            ready = ready or clock.now()
+            clip += piece
+        turn["spoken"].append({"text": sentence, "ready": ready, "seconds": round(len(clip) / 48000, 3)})
+        audio += clip
+    clock.mark("done")
+    turn["said"] = " ".join(part["text"] for part in turn["spoken"])
+    turn["hole"] = hole(turn["spoken"])
+    return {**turn, "times": clock.times, "audio_seconds": round(len(audio) / 48000, 2)}, audio
 
 
 # ------------------------------------------------------------------------------------------------ whose turn is it
@@ -579,76 +593,90 @@ def realtime_cost(model, usage):
             + gave.get("text_tokens", 0) * price["text_out"] + gave.get("audio_tokens", 0) * price["audio_out"])
 
 
-async def realtime_turn(sound, model, show=None, patience=40):
-    # one spoken question over one open connection; the clip is sent at the speed of speech, then silence
-    import asyncio
+class RealtimeTurn:
+    """One spoken question over one open connection. Both sides send small events; on_event says what we do with each of theirs."""
+
+    def __init__(self, ws, model, show):
+        self.ws, self.model, self.show = ws, model, show
+        self.sound, self.question_ended = bytearray(), None
+        self.tools_open, self.answered = 0, False
+        self.log = {"model": model, "events": [], "tools": [], "times": {}, "usage": []}
+
+    def since_question(self):
+        return None if self.question_ended is None else round(time.perf_counter() - self.question_ended, 3)
+
+    async def send(self, kind, **fields):
+        await self.ws.send(json.dumps({"type": kind, **fields}))
+
+    async def microphone(self, clip, rate):
+        # the clip at the speed of speech, then silence: a real microphone never stops sending
+        tenth = rate // 10
+        clip = np.concatenate([clip, np.zeros(tenth, dtype=np.int16)])
+        for start in itertools.count(step=tenth):
+            if start >= len(clip) and self.question_ended is None:
+                self.question_ended = time.perf_counter()     # the user has just stopped talking: the clock starts
+            piece = clip[start:start + tenth] if start < len(clip) else np.zeros(tenth, dtype=np.int16)
+            await self.send("input_audio_buffer.append", audio=base64.b64encode(piece.tobytes()).decode())
+            await asyncio.sleep(0.1)
+
+    async def on_event(self, event):
+        # returns True when the answer is complete
+        kind = event["type"]
+        if not kind.endswith(".delta"):
+            self.log["events"].append([self.since_question(), kind])
+            self.show(self.since_question(), kind)
+
+        if kind == "response.output_audio.delta":             # a piece of its voice
+            self.log["times"].setdefault("first_sound", self.since_question())
+            self.sound += base64.b64decode(event["delta"])
+            self.answered = self.tools_open == 0              # "let me see" before a tool call is not the answer yet
+        elif kind == "response.function_call_arguments.done":  # it wants a tool
+            await self.use_tool(event)
+        elif kind == "response.done":                         # it has finished speaking, or asking for tools
+            self.log["usage"].append(event["response"].get("usage"))
+            if self.tools_open:
+                self.tools_open = 0
+                if self.model.startswith("openai/"):          # this one waits to be asked for the answer
+                    await self.send("response.create")
+            return self.answered
+        elif kind.endswith("input_audio_transcription.completed"):
+            self.log["heard"] = event.get("transcript")
+        elif kind == "error":
+            self.log.setdefault("errors", []).append(event["error"])
+        return False
+
+    async def use_tool(self, event):
+        self.log["times"].setdefault("tool_asked", self.since_question())
+        self.log["tools"].append(f"{event['name']}({event['arguments']})")
+        self.tools_open, self.answered = self.tools_open + 1, False
+        result = await asyncio.to_thread(run_tool, event["name"], event["arguments"])
+        if "error" in result:
+            self.log["tool_error"] = result["error"]
+        await self.send("conversation.item.create", item={
+            "type": "function_call_output", "call_id": event["call_id"], "output": json.dumps(result, ensure_ascii=False)})
+
+    def log_cost(self):
+        known = [realtime_cost(self.model, usage) for usage in self.log["usage"] if usage]
+        log_call("realtime", self.model, sum(known) if known else 0.005, usage=self.log["usage"], estimated=not known)
+
+
+async def realtime_turn(sound, model, show=lambda when, kind: None, patience=40):
+    # one question, one answer, one connection
     import websockets
-    show = show or (lambda *event: None)
-    chunk, rate = 2400, 24000                             # 0.1 s
-    sound = np.concatenate([resample(sound, 16000, rate), np.zeros(rate // 10, dtype=np.int16)])
-    out = {"model": model, "events": [], "tools": [], "times": {}, "usage": []}
-    audio, ended, tools_open, answered = bytearray(), None, 0, False
+    rate = 24000
     headers = {"Authorization": f"Bearer {os.environ['OPENROUTER_API_KEY']}"}
-
     async with websockets.connect(f"{REALTIME}?model={model}", additional_headers=headers, max_size=None) as ws:
-        async def send(kind, **fields):
-            await ws.send(json.dumps({"type": kind, **fields}))
-
-        async def microphone():
-            nonlocal ended
-            for i in range(0, len(sound), chunk):
-                await send("input_audio_buffer.append", audio=base64.b64encode(sound[i:i + chunk].tobytes()).decode())
-                await asyncio.sleep(chunk / rate)
-            ended = time.perf_counter()                   # the user has just stopped talking: the clock starts
-            while True:                                   # a real microphone never stops sending
-                await send("input_audio_buffer.append", audio=base64.b64encode(bytes(2 * chunk)).decode())
-                await asyncio.sleep(chunk / rate)
-
-        await send("session.update", session=realtime_session(rate))
-        talking = asyncio.create_task(microphone())
+        turn = RealtimeTurn(ws, model, show)
+        await turn.send("session.update", session=realtime_session(rate))
+        talking = asyncio.create_task(turn.microphone(resample(sound, 16000, rate), rate))
         try:
             async with asyncio.timeout(patience):
                 async for message in ws:
-                    event = json.loads(message)
-                    kind, now = event["type"], time.perf_counter()
-                    since = None if ended is None else round(now - ended, 3)
-                    if kind not in ("response.output_audio.delta", "response.output_audio_transcript.delta"):
-                        out["events"].append([since, kind])
-                        show(since, kind)
-                    if kind == "response.output_audio.delta":
-                        out["times"].setdefault("first_sound", since)
-                        audio += base64.b64decode(event["delta"])
-                        answered = tools_open == 0        # "let me see" before a tool call is not the answer yet
-                    elif kind == "response.function_call_arguments.done":
-                        out["times"].setdefault("tool_asked", since)
-                        out["tools"].append(f"{event['name']}({event['arguments']})")
-                        result = await asyncio.to_thread(run_tool, event["name"], event["arguments"])
-                        if "error" in result:
-                            out["tool_error"] = result["error"]
-                        await send("conversation.item.create", item={
-                            "type": "function_call_output", "call_id": event["call_id"],
-                            "output": json.dumps(result, ensure_ascii=False)})
-                        tools_open, answered = tools_open + 1, False
-                    elif kind.endswith("input_audio_transcription.completed"):
-                        out["heard"] = event.get("transcript")
-                    elif kind == "openrouter.session.cost":
-                        out["session_cost"] = {k: v for k, v in event.items() if k not in ("type", "event_id")}
-                    elif kind == "error":
-                        out.setdefault("errors", []).append(event["error"])
-                    elif kind == "response.done":
-                        response = event["response"]
-                        out["usage"].append(response.get("usage"))
-                        if tools_open:                    # that response asked for tools; the answer comes next
-                            tools_open = 0
-                            if model.startswith("openai/"):
-                                await send("response.create")
-                        elif answered:
-                            break
+                    if await turn.on_event(json.loads(message)):
+                        break
         finally:
             talking.cancel()
-            known = [realtime_cost(model, u) for u in out["usage"] if u]
-            log_call("realtime", model, sum(known) if known else 0.005, usage=out["usage"],      # died early: a guess
-                     estimated=not known, session=next((e for e in out["events"]), None))
-    out["times"]["done"] = round(time.perf_counter() - ended, 3)
-    out["audio_seconds"] = round(len(audio) / 2 / rate, 2)
-    return out, bytes(audio)
+            turn.log_cost()
+    turn.log["times"]["done"] = turn.since_question()
+    turn.log["audio_seconds"] = round(len(turn.sound) / 2 / rate, 2)
+    return turn.log, bytes(turn.sound)

@@ -170,15 +170,13 @@ voice **makes the whole clip first and then sends it**. Remember this for part D
 ---
 ## C. Where the seconds go
 
-`one_turn` puts the three calls together and writes down when each thing happened.
+The simplest version first: every stage waits for the one before it. `turn_in_order` puts the three calls together, and a stopwatch
+writes down when each thing happened.
 """)
-    show("hear", "hole", "one_turn", before='LATIN_ENDS, ARMENIAN_ENDS = ".!?", "։:.!?"')
-    md(r"""
-(The second half, `streamed`, is part D.) First the simplest version: each stage waits for the one before it.
-""")
+    show("hear", "Stopwatch", "note_tools", "turn_in_order")
     code(r"""
 # ~8 s, $0.003
-turn, sound = one_turn(question, streamed=False)
+turn, sound = turn_in_order(question)
 print("heard:", turn["heard"])
 print("said: ", turn["said"])
 for what, seconds in turn["times"].items():
@@ -313,7 +311,7 @@ for piece in agent_stream("Ինչո՞ւ է երկինքը կապույտ։"):
     md(r"""
 A voice cannot read half a word, so we collect the pieces into **sentences** and send each one as soon as it is complete.
 """)
-    show("sentences")
+    show("sentences", before='LATIN_ENDS, ARMENIAN_ENDS = ".!?", "։:.!?"')
     code(r"""
 def in_pieces(text, size=4):
     return (text[i:i + size] for i in range(0, len(text), size))
@@ -341,11 +339,15 @@ The last piece: ask for the sound of every sentence as soon as the sentence exis
 """)
     show("take", "speak_ahead", before="VOICES_AT_ONCE = 1      # OpenRouter refused two voice requests at once with $2.50 on the account\n"
                                      "FREE_VOICE = threading.Semaphore(VOICES_AT_ONCE)")
+    md(r"""
+Now the whole turn again. Compare it with `turn_in_order`: the same steps, but nothing waits for the end of the step before it.
+""")
+    show("hole", "turn_streamed")
     code(r"""
 SHORT_FIRST = VOICE_RULES + " Begin with a complete sentence of four to eight words, then add one more short sentence."
 
 # ~6 s, $0.003
-turn, sound = one_turn(question, streamed=True, rules=SHORT_FIRST)
+turn, sound = turn_streamed(question, rules=SHORT_FIRST)
 print("said:", turn["said"])
 for what, seconds in turn["times"].items():
     print(f"   {seconds:6.2f} s  {what}")
@@ -372,7 +374,7 @@ sentence, 2.8 s with the faster voice model.
 - **Streaming alone gains little here.** The model writes fast; the voice still waits for the whole first sentence.
 - **A short first sentence** costs one line in the prompt. It has a price: if it is too short, it ends before the second one is ready and
   the listener hears a hole (0.7 s at worst here), and the model sometimes fills it by repeating the question.
-- **Splitting on the wrong marks** throws most of that away: 1.2 to 1.6 s on every answer.
+- **Splitting on the wrong marks** throws most of that away: 1.1 to 1.6 s in the middle run of each question.
 - **The faster voice model** really streams, so its delay does not grow with the text. It has a voice with the same name. Is it as good?
   Listen to both:
 """)
@@ -460,14 +462,15 @@ reason why real voice agents live in a browser or on a phone line.
 ## G. One model instead of three
 
 A **speech-to-speech** model takes sound and returns sound. One connection stays open, events travel both ways, and the
-model itself decides when you have finished. The tool is the same function.
+model itself decides when you have finished. The tool is the same function. First what we tell it at the start:
 """)
-    show("realtime_session", "realtime_cost", "realtime_turn",
-         before='REALTIME, REALTIME_PRICES = voice_lib.REALTIME, voice_lib.REALTIME_PRICES')
+    show("realtime_session", "realtime_cost", before='REALTIME, REALTIME_PRICES = voice_lib.REALTIME, voice_lib.REALTIME_PRICES')
+    md(r"""
+Then the conversation. Read `on_event` first: it is the list of everything the model can tell us, and what we do about it.
+""")
+    show("RealtimeTurn", "realtime_turn", before="import base64\nimport itertools")
     code(r"""
 # ~15 s, $0.005; the times count from the end of the question
-import base64
-
 turn, sound = await realtime_turn(question, "google/gemini-live-1", show=lambda when, kind: print(f"   {when}  {kind}"))
 print("\nheard:", turn.get("heard"), "\ntools:", turn["tools"], "\ntimes:", turn["times"])
 Audio(np.frombuffer(sound, dtype=np.int16), rate=24000)

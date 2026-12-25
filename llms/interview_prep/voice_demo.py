@@ -1,10 +1,11 @@
 """The interviewer, out loud: one question, your answer, a follow-up about what you said, your second answer.
 
-To show at the end of the voice lesson (video 12), as the start of the class project. It joins two things that exist: the ears, the mouth
-and the detector of 05_voice/voice_lib.py, and the interviewer of app/. No database, no page: those come in the first project session.
+Shown at the end of the voice lesson (video 12), as the start of the class project. It joins two things that exist:
+the ears, the mouth and the detector of 05_voice/voice_lib.py, and the interviewer of app/. No database and no page.
 
-Wear headphones (the bot is not interrupted here, but your microphone would hear it). About 1 min and 1 cent. The waiting time after your
-last word is 1.5 s, not the lesson's 0.5 s: people who think while they talk stop for longer.
+Wear headphones. About 1 min and 1 cent. It waits 1.5 s after your last word, not the lesson's 0.5 s: people who think
+while they talk stop for longer.
+
 Run:  ./ma/.venv/Scripts/python.exe llms/interview_prep/voice_demo.py [question id] [hy or en]
       question ids: app/interview_app/questions.json
 """
@@ -56,7 +57,7 @@ def interview(question_id, language, microphone, speaker):
     from interview_app.limits import Budget
     from interview_app.questions import QUESTIONS
     question = QUESTIONS[question_id]
-    say(question[language], speaker)
+    say(question["question"][language], speaker)
     answer = V.hear(listen(microphone()))
     print("you:", answer)
     started = time.perf_counter()
@@ -64,12 +65,14 @@ def interview(question_id, language, microphone, speaker):
     print(f"   (follow-up after {time.perf_counter() - started:.1f} s)")
     say(follow_up, speaker)
     print("you:", V.hear(listen(microphone())))
-    print("\nA good answer contains:", *question["checklist"], sep="\n  - ")
-    print("The lesson:", question["source"]["title"], question["source"]["url"])
+    print("\nA good answer contains:", *question["points"][language], sep="\n  - ")
+    print("Where we learned it:", *(lesson["title"] for lesson in question["lessons"]), sep="\n  - ")
 
 
 if __name__ == "__main__":
     V.connect()
     talker = V.Speaker()
-    interview(*(sys.argv[1:] + ["overfitting", "hy"][len(sys.argv) - 1:])[:2], lambda: V.microphone(120), talker)
+    question_id = sys.argv[1] if len(sys.argv) > 1 else "overfitting"
+    language = sys.argv[2] if len(sys.argv) > 2 else "hy"
+    interview(question_id, language, lambda: V.microphone(120), talker)
     talker.finish()

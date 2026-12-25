@@ -24,14 +24,15 @@ bot's echo, so no headphones. Scoring, saving and follow-ups all work on text, s
 **Alternatives rejected.** Gradio (microphone and sound ready-made, but a second example for the shipping lesson); Streamlit (#139);
 SQLite first (recommended: nothing to install, one move later; the instructor preferred no move); voice in session 1.
 
-**Consequences.** Every student needs a Neon account and a connection string in session 1. The speech test has no human-checked
+**Consequences.** The project is a showcase (instructor, 2026-12-25: "we are creating a project showcase"), so there is one database and
+no setup for students. The speech test has no human-checked
 text, so it can show agreement between recognizers and how they write English terms, not an error rate.
 
-**Built the same day.** `app/` (22 tests on a real Postgres), `voice_demo.py`, `speech_test/`. The hosted recognizers catch 7 to 9 of 9
+**Built the same day.** `app/` (23 tests on a real Postgres), `voice_demo.py`, `speech_test/`. The hosted recognizers catch 7 to 9 of 9
 English terms in lecture speech, NVIDIA's model on the laptop 4 of 9, so the free route does not fit this app. GPT-6 Luna writes the
 follow-ups: as good as DeepSeek V4.1 Flash and Gemini 3 Flash on 10 test answers, half their price or less ($0.0001 each, 3 s).
 
-**What would change this.** Accounts eating the first session (then one shared database with a schema per student).
+**What would change this.** Neon's free plan no longer being enough for the showcase.
 
 ---
 

@@ -1,0 +1,81 @@
+// Every sentence of the page, in both languages. The server sends codes (too_many, trees ...), the page finds the words here.
+const TEXTS = {
+  hy: {
+    title: "Փորձնական հարցազրույց",
+    lead: "Երեք հարց մեքենայական ուսուցումից։ Ամեն պատասխանից հետո կլինի ևս մեկ հարց՝ հենց Ձեր պատասխանի մասին։",
+    topic: "Թեմա",
+    begin: "Սկսել",
+    saved: "Պատասխանները պահվում են տվյալների բազայում։ Անձնական տվյալներ մի գրեք։",
+    question: "Հարց",
+    follow_up: "Լրացուցիչ հարց",
+    your_answer: "Ձեր պատասխանը",
+    send: "Ուղարկել",
+    waiting: "Սպասեք...",
+    finished: "Հարցազրույցն ավարտվեց",
+    good_answer: "Լավ պատասխանում կա՝",
+    lessons: "Որտեղ ենք սովորել՝",
+    again: "Նոր հարցազրույց",
+  },
+  en: {
+    title: "Mock interview",
+    lead: "Three machine learning questions. After each answer you get one more question, about what you said.",
+    topic: "Topic",
+    begin: "Start",
+    saved: "Your answers are saved in a database. Do not write personal data.",
+    question: "Question",
+    follow_up: "Follow-up",
+    your_answer: "Your answer",
+    send: "Send",
+    waiting: "One moment...",
+    finished: "The interview is over",
+    good_answer: "A good answer contains:",
+    lessons: "Where we learned it:",
+    again: "New interview",
+  },
+};
+
+const TOPICS = {
+  hy: {
+    all: "Բոլոր թեմաները",
+    foundations: "Հիմունքներ",
+    classification: "Կլասիֆիկացիա",
+    trees: "Ծառեր",
+    clustering: "Clustering և PCA",
+    neural_networks: "Նեյրոնային ցանցեր",
+    llm: "LLM-ներ",
+  },
+  en: {
+    all: "All topics",
+    foundations: "Foundations",
+    classification: "Classification",
+    trees: "Trees",
+    clustering: "Clustering and PCA",
+    neural_networks: "Neural networks",
+    llm: "LLMs",
+  },
+};
+
+const PROBLEMS = {
+  hy: {
+    bad_request: "Գրեք պատասխան՝ ամենաշատը 3000 նիշ։",
+    already_answered: "Այս հարցին արդեն պատասխանել եք։",
+    too_many: "Շատ արագ եք ուղարկում։ Մի րոպեից նորից փորձեք։",
+    busy: "Հիմա զբաղված է։ Քիչ հետո նորից ուղարկեք։",
+    timeout: "Պատասխանը շատ ուշացավ։ Նորից ուղարկեք։",
+    budget: "Այսօրվա գումարը սպառվել է։ Վաղը նորից եկեք։",
+    unavailable: "Հիմա հնարավոր չէ շարունակել։ Խնդիրը պետք է լուծի էջի տերը։",
+    broken: "Ինչ-որ բան խափանվեց։ Նորից ուղարկեք, Ձեր տեքստը տեղում է։",
+    no_connection: "Սերվերը չի պատասխանում։ Մի րոպեից նորից փորձեք։",
+  },
+  en: {
+    bad_request: "Write an answer of at most 3000 characters.",
+    already_answered: "You have already answered this one.",
+    too_many: "Too fast. Try again in a minute.",
+    busy: "Busy right now. Send it again in a moment.",
+    timeout: "That took too long. Send it again.",
+    budget: "Today's money is used up. Come back tomorrow.",
+    unavailable: "This cannot go on right now. The owner has to fix it.",
+    broken: "Something broke. Send it again, your text is still here.",
+    no_connection: "The server does not answer. Try again in a minute.",
+  },
+};

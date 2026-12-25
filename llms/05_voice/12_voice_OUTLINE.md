@@ -61,7 +61,7 @@ each kind prints everything). Every cell works on a recorded clip; the live micr
 |---|---|---|
 | A. Sound | load a clip, look at it, play it; LIVE: record yourself | `data/questions.json` |
 | B. The first cascade | the three calls one by one, everything printed; the voice rules against a written answer | `results/v12_for_the_ear.json` (saved) |
-| C. Where the seconds go | `one_turn`, one fresh run, then 5 runs of 3 questions; the choice of the model | `v12_cascade.json`, `v12_llm.json` |
+| C. Where the seconds go | `turn_in_order`, one fresh run, then 5 runs of 3 questions; the choice of the model | `v12_cascade.json`, `v12_llm.json` |
 | D. Streaming | the streaming loop, the splitter, one fresh run, five versions compared | `v12_cascade.json`, `v12_livekit_splitter.json` |
 | E. Whose turn | the VAD curve computed live, the silence sweep | `v12_vad.json` |
 | F. Barge-in | `Speaker`, `converse`; LIVE: a minute of conversation; the echo simulation | `v12_bargein.json` |

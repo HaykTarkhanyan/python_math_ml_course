@@ -1,6 +1,6 @@
 # ML interview prep platform: plan for review
 
-**Status:** approved 25 December 2026 (DECISIONS #144, #145): one shared codebase, built together in class; all four parts below; the
+**Status:** approved 25 December 2026 (DECISIONS #144, #145): one codebase, a project showcase built together in class; all four parts below; the
 user picks Armenian or English. **Q142** FastAPI and one page. **Q143** Postgres from day one (Neon). **Q144** typed first, as in the
 table. **Q145** clips from the lecture videos, fewer than 20, no corrections by hand. Open: the dates. **Built the same day:** session 1's
 app (`app/`), the spoken demo (`voice_demo.py`), the speech test (`speech_test/`), the outline (`SESSION_1_OUTLINE.md`).
@@ -33,7 +33,7 @@ Each session ends with something that runs.
 |---|---|---|
 | 1 | **An interview, typed.** 20 questions chosen by hand, the interviewer with follow-ups, every answer saved | a full interview on a page, by keyboard |
 | 2 | **Out loud.** The browser's microphone, the transcript you can correct, the spoken question | the same interview, spoken |
-| 3 | **Is the grade fair?** Everyone grades the same 30 answers by hand, then we compare the model with the class | a score we can defend, with a number for how often it agrees with people |
+| 3 | **Is the grade fair?** 30 answers graded by hand, then the model's grades next to them | a score we can defend, with a number for how often it agrees with people |
 | 4 | **Questions from our own course, and weak topics.** The question bank grows from 20 to a few hundred, with sources | the platform picks your next question |
 
 After that, videos 14 (cloud) and 15 (shipping) put it on an address that anybody can open.
@@ -89,5 +89,5 @@ the correct text.
 
 1. The mixed-speech test: the hosted recognizers catch 7 to 9 of 9 English terms, the free one on the laptop 4 (`speech_test/README.md`).
 2. A spoken interviewer for the end of the voice lesson (`voice_demo.py`). Its voice is not tested yet: too little credit.
-3. The app of session 1: 20 questions with their points (**for you to check**), the page, 22 tests (`app/`).
+3. The app of session 1: 20 questions with their points, checked against the decks, the page, 23 tests (`app/`).
 4. The outline of session 1 (`SESSION_1_OUTLINE.md`).

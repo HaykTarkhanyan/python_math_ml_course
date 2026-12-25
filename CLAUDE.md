@@ -19,6 +19,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `make push render=false msg="message"` — quick commit+push without rendering
 - Site: https://hayktarkhanyan.github.io/python_math_ml_course/
 
+## What not to raise with the instructor
+
+A class project is a showcase: don't plan or ask about student copies, accounts or logistics. Never mention that something is long. Verify
+content (questions, answers, Armenian wording) yourself instead of asking for a proofread. Details: `CONVENTIONS.md`, "Projects and what to
+raise with the instructor". (Instructor, 2026-12-25: "this is as a general rule".)
+
 ## LaTeX / Beamer Slides
 
 - **pdflatex** via TeX Live 2025; compile with `pdflatex -interaction=nonstopmode FILE.tex` — run it **twice** so `\tableofcontents` (the Outline frame) and cross-references resolve. A single pass after deleting the `.toc` leaves the Outline blank.

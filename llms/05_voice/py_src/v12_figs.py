@@ -1,5 +1,5 @@
 """Figures for deck 12 (voice in and out). Every number is read from results/*.json, written by v12_local.py (free) and
-v12_runs.py (paid, once); nothing is typed in by hand. Armenian text is drawn in the figures, because pdflatex does not
+v12_runs.py (paid, once); nothing is typed in by hand. Figures marked IDEA are drawings, not measurements. Armenian text is drawn in the figures, because pdflatex does not
 typeset it, in DejaVu Sans, which covers the Armenian block.
 
   01 REAL  cold open: one spoken question, the first version, and the silence before the answer
@@ -16,6 +16,10 @@ typeset it, in DejaVu Sans, which covers the Armenian block.
   12 REAL  "2 ... 20": what the voice said in five takes
   13 REAL  cascade against speech-to-speech: every run
   14 REAL  one heard sentence, three scores
+  15 REAL  what sound is: our question, three zoom levels
+  16 IDEA  inside the two new boxes: sound to text, text to sound
+  17 IDEA  the whole loop, with the detector and the interruption
+  18 REAL  Armenian with English terms: ten clips of our own lectures (interview_prep/speech_test)
 
 Run (~15 s): ./ma/.venv/Scripts/python.exe llms/05_voice/py_src/v12_figs.py [01 05 ...]
 """
@@ -156,6 +160,7 @@ def fig02():
         ax.text(total + 0.15, y + 0.3, f"{min(all_):.1f} to {max(all_):.1f}", va="center", fontsize=6.5, color=GREY)
     ax.set_yticks(range(3), QUESTION.values())
     ax.invert_yaxis()
+    ax.tick_params(axis="y", length=0)
     ax.set(xlabel="seconds from the end of the question to the first sound of the answer")
     ax.set_xlim(0, ax.get_xlim()[1] * 1.08)
     stage_legend(ax, loc="lower center", bbox_to_anchor=(0.4, 1.0))
@@ -199,6 +204,7 @@ def fig04():
         y += 1.6
     ax.set_yticks([t[0] for t in ticks], [t[1] for t in ticks], fontsize=7)
     ax.invert_yaxis()
+    ax.tick_params(axis="y", length=0)
     ax.set(xlabel="seconds to the first sound, middle run, the weather tool's own time left out")
     ax.legend([plt.Rectangle((0, 0), 1, 1, color=STAGE[k][1]) for k in ("wait", "ears", "model", "voice")],
               ["waiting (a setting)", "speech to text", "the model", "text to speech"], frameon=False, ncol=4, handlelength=1.1,
@@ -280,7 +286,7 @@ def fig09():
     ref, heard = V.tidy(REFERENCE), V.tidy(HEARD)
     loose_ref, loose_heard = V.normalize(REFERENCE), V.normalize(HEARD)
     for j, (r, h, lr, lh) in enumerate(zip(ref, heard, loose_ref, loose_heard)):
-        x = (0.225, 0.335, 0.475, 0.59, 0.70)[j]
+        x = (0.255, 0.355, 0.50, 0.615, 0.715)[j]
         strict_ok, loose_ok = r == h, lr == lh
         for y, text, color in ((0.88, r, "black"), (0.66, h, "black" if strict_ok else RED)):
             ax.text(x, y, text, ha="center", fontsize=9.5, color=color, transform=ax.transAxes)
@@ -328,6 +334,7 @@ def fig10():
         log.info(f"{name}: strict {r['strict']:.3f} loose {r['loose']:.3f} [{lo:.3f}, {hi:.3f}]")
     ax.set_yticks(range(len(order)), [NAMES[k] for k in order])
     ax.invert_yaxis()
+    ax.tick_params(axis="y", length=0)
     ax.set(xlabel="wrong words in 100; blue: marks and capitals removed, 95% interval; white: strict", xlim=(0, None))
     ax.set_xlim(0, ax.get_xlim()[1] * 1.22)
     save(fig, "v12_10_wer")
@@ -395,6 +402,7 @@ def fig13():
         ax.plot([], [], m, color=GREY, ms=4, label={"sky": "no tool", "ararat": "one call", "warmer": "two calls"}[q])
     ax.set_yticks(range(len(rows)), [r[0] for r in rows])
     ax.invert_yaxis()
+    ax.tick_params(axis="y", length=0)
     ax.set(xlabel="seconds from the end of the question to the first sound; every run", xlim=(0, 18))
     ax.legend(frameon=False, ncol=3, loc="lower center", bbox_to_anchor=(0.4, 1.0))
     save(fig, "v12_13_realtime")
@@ -422,6 +430,124 @@ def fig14():
         ax.text(0.62, 0.38 - i * 0.15, f"{e} of {n} words wrong", fontsize=8, transform=ax.transAxes, va="top",
                 fontweight="bold", color=RED if e > 1 else GREEN)
     save(fig, "v12_14_three_scores")
+
+
+def fig15():
+    q = json.loads((V.DATA / "questions.json").read_text(encoding="utf-8"))["questions"]["ararat"]
+    sound, rate = V.read_wav(V.DATA / q["wav"])
+    middle_ = int(np.argmax(np.abs(sound[8000:24000]))) + 8000
+    parts = [(0, len(sound), f"the whole question: {len(sound) / rate:.1f} s"), (middle_ - 320, middle_ + 320, "40 ms of it"),
+             (middle_ - 16, middle_ + 16, "2 ms of it: 32 numbers")]
+    fig, axes = plt.subplots(1, 3, figsize=(5.5, 1.5), gridspec_kw={"wspace": 0.12})
+    for k, (ax, (a, b, title)) in enumerate(zip(axes, parts)):
+        x = np.arange(a, b)
+        ax.plot(x, sound[a:b], color=BLUE, lw=(0.4, 0.9, 0.7)[k], marker="o" if k == 2 else None, ms=2.6)
+        ax.set(xlim=(a, b), xticks=[], yticks=[])
+        ax.set_title(title, fontsize=7.5)
+        ax.spines[:].set_visible(True)
+        ax.spines[:].set_color("#bbbbbb")
+        if k < 2:                                                      # the red window is the next picture
+            ax.axvspan(parts[k + 1][0], max(parts[k + 1][1], parts[k + 1][0] + (b - a) // 90), color=RED, alpha=0.45, lw=0)
+    axes[0].set_xlabel(f"{len(sound):,} numbers", fontsize=7.5)
+    axes[2].set_xlabel(", ".join(str(v) for v in sound[middle_ - 16:middle_ - 12]) + ", ...", fontsize=7.5)
+    log.info(f"{len(sound)} samples, {2 * len(sound) / 1000:.0f} KB")
+    save(fig, "v12_15_sound")
+
+
+def box(ax, x, y, w, h, text, color, **kw):
+    ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0,rounding_size=0.12", fc=color + "22", ec=color, lw=0.9))
+    ax.text(x + w / 2, y + h / 2, text, ha="center", va="center", **{"fontsize": 7.5, **kw})
+
+
+def arrow(ax, a, b, color="#444444", **kw):
+    ax.annotate("", b, a, arrowprops={"arrowstyle": "-|>", "color": color, "lw": 1.0, "shrinkA": 0, "shrinkB": 0, **kw})
+
+
+def fig16():
+    q = json.loads((V.DATA / "questions.json").read_text(encoding="utf-8"))["questions"]["ararat"]
+    sound, _ = V.read_wav(V.DATA / q["wav"])
+    wave_ = sound[::60] / np.abs(sound).max()
+    fig, ax = plt.subplots(figsize=(5.5, 2.15))
+    ax.set(xlim=(0, 11.4), ylim=(0, 4.3))
+    ax.axis("off")
+
+    def picture(x, y, w):                                              # sound, cut into short pieces
+        ax.plot(np.linspace(x, x + w, len(wave_)), y + 0.42 * wave_, color=BLUE, lw=0.4)
+        for cut in np.linspace(x, x + w, 11):
+            ax.plot([cut, cut], [y - 0.5, y + 0.5], color="#bbbbbb", lw=0.6)
+
+    for y, name, model, color in ((3.3, "speech to text", "a model that\nwrites text", BLUE), (1.0, "text to speech", "a model that\nwrites sound", RED)):
+        ax.text(0, y + 0.72, name, fontsize=8, fontweight="bold", color=color)
+        box(ax, 4.0, y - 0.55, 2.2, 1.1, model, color)
+        arrow(ax, (3.2, y), (3.95, y))
+        arrow(ax, (6.25, y), (7.0, y))
+        ax.annotate("", (4.5, y - 0.56), (5.7, y - 0.56), arrowprops={"arrowstyle": "-|>", "color": color, "lw": 0.9, "connectionstyle": "arc3,rad=-0.55"})
+        ax.text(5.1, y - 1.12, "one piece after another", fontsize=6.3, color=color, ha="center")
+    picture(0.1, 3.3, 3.0)
+    picture(7.3, 1.0, 3.0)
+    for y, x0, words in ((3.3, 7.1, ("Վաղն", "առավոտյան", "...")), (1.0, 0.1, ("Այո,", "կերևա։"))):
+        x = x0
+        for word in words:
+            w = 0.3 + 0.19 * len(word)
+            box(ax, x, y - 0.25, w, 0.5, word, ORANGE)
+            x += w + 0.12
+    for k in range(10):                                                # the sound tokens under the finished sound
+        ax.text(7.45 + k * 0.3, 0.32, "▪", fontsize=7, color=RED, ha="center")
+    ax.text(8.8, 0.0, "25 sound tokens a second", fontsize=6.3, color=RED, ha="center", va="center")
+    save(fig, "v12_16_inside")
+
+
+def fig17():
+    fig, ax = plt.subplots(figsize=(5.5, 2.35))
+    ax.set(xlim=(0, 11), ylim=(0, 4.7))
+    ax.axis("off")
+    top = [("microphone", "32 ms blocks,\nalways on", GREY), ("detector", "is anyone\nspeaking?", GREEN), ("speech to text", "after 500 ms\nof silence", BLUE), ("the agent", "and its tools", ORANGE)]
+    bottom = [("loudspeaker", "plays what\nis waiting", GREY), ("text to speech", "one sentence\nat a time", RED), ("sentences", "cut at ։ : . ? !", ORANGE)]
+    for k, (name, note, color) in enumerate(top):
+        x = 0.05 + k * 2.8
+        box(ax, x, 3.15, 2.4, 0.75, name, color)
+        ax.text(x + 1.2, 2.98, note, fontsize=6.3, color="#555555", ha="center", va="top")
+        if k:
+            arrow(ax, (x - 0.38, 3.52), (x - 0.03, 3.52))
+    for k, (name, note, color) in enumerate(bottom):
+        x = 0.05 + k * 4.2
+        box(ax, x, 0.75, 2.4, 0.75, name, color)
+        ax.text(x + 1.2, 0.6, note, fontsize=6.3, color="#555555", ha="center", va="top")
+        if k:
+            arrow(ax, (x - 0.03, 1.12), (x - 1.77, 1.12))
+    arrow(ax, (9.6, 2.35), (9.6, 1.55))
+    ax.annotate("", (2.2, 1.56), (3.8, 2.35), arrowprops={"arrowstyle": "-|>", "color": "#D90012", "lw": 1.3, "ls": "--"})
+    ax.annotate("", (5.3, 1.56), (4.3, 2.35), arrowprops={"arrowstyle": "-|>", "color": "#D90012", "lw": 1.3, "ls": "--"})
+    ax.text(5.35, 2.05, "the user speaks while the bot\nis talking: stop all of this", fontsize=6.4, color=RED, fontweight="bold", va="center")
+    ax.text(0.05, 4.2, "the user's turn", fontsize=7.5, color=GREY)
+    ax.text(0.05, 1.68, "the bot's turn", fontsize=7.5, color=GREY)
+    save(fig, "v12_17_loop")
+
+
+def fig18():
+    data = json.loads((V.HERE.parent / "interview_prep" / "speech_test" / "results" / "terms.json").read_text(encoding="utf-8"))["terms"]
+    names = {"scribe_v2": "Scribe v2", "gemini_3_flash": "Gemini 3 Flash", "mai_transcribe": "MAI 2.5", "nvidia_laptop": "NVIDIA, laptop"}
+    shown = ["split", "train, test", "Optuna", "exploration exploitation", "dataset", "Adjusted Rand Index"]
+    fig, ax = plt.subplots(figsize=(5.6, 2.15))
+    ax.axis("off")
+    ax.set(xlim=(0, 1), ylim=(-0.7, len(shown) + 1.5))
+    xs = (0.24, 0.43, 0.64, 0.82)
+    short = {"exploration exploitation": "in English", "exploration-exploitation": "in English", "Adjusted Rand Index": "in English", "էքստորոշեն էքստոյթթեշն": "էքստորոշեն..."}
+    for x, name in zip(xs, names.values()):
+        ax.text(x, len(shown) + 0.75, name, fontsize=7.3, fontweight="bold")
+    ax.text(0, len(shown) + 0.75, "said", fontsize=7.3, fontweight="bold")
+    for k, term in enumerate(shown):
+        y, row = len(shown) - 0.2 - k, next(t for t in data if t["term"] == term)
+        ax.plot([0, 1], [y + 0.62] * 2, color="#cccccc", lw=0.5)
+        ax.text(0, y, term.replace("exploration exploitation", "exploration\nexploitation").replace("Adjusted Rand Index", "Adjusted\nRand Index"), fontsize=6.6, va="center")
+        for x, name in zip(xs, names):
+            wrote, heard = row[name]["wrote"], row[name]["heard"]
+            ax.text(x, y, short.get(wrote, wrote), fontsize=6.8, va="center", color="black" if heard else RED, fontweight="normal" if heard else "bold")
+    ax.plot([0, 1], [0.42] * 2, color="black", lw=0.7)
+    ax.text(0, -0.2, "heard, of 9 terms", fontsize=7.3, fontweight="bold", va="center")
+    for x, name in zip(xs, names):
+        ax.text(x, -0.2, sum(t[name]["heard"] for t in data), fontsize=8, fontweight="bold", va="center")
+    save(fig, "v12_18_own_speech")
 
 
 if __name__ == "__main__":

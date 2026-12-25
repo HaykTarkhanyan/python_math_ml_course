@@ -286,6 +286,19 @@ Reason: during ch10 four runs were compared (2-level, 1-level, 24px, 32px). With
 
 ---
 
+## Projects and what to raise with the instructor (2026-12-25)
+
+- **A class project is a showcase:** one well-made codebase that shows how such a thing is put together. Do not plan or ask about student
+  copies, accounts, setup, permissions or homework logistics.
+- **Never raise length:** not of a session, a deck, a project or a list. Do not offer to trim and do not mention that something is long
+  (the same rule as in `ml/SLIDE_STYLE.md`, now for everything).
+- **Content is Claude's to verify,** not the instructor's to proofread: questions, answer points, Armenian wording. Check them against the
+  decks, the glossary and the lint, fix what is wrong, and only then hand them over. Ask only when a real choice is open.
+- **Finished code is reread for readability** before it is called ready: the notebook rules above (one step per line, numbered steps, full
+  names, functions of about 20-30 lines) hold for project code too.
+
+---
+
 ## When to update this file
 
 - Whenever a decision gets made twice — that's a convention waiting to be written.

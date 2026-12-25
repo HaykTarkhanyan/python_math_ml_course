@@ -1,0 +1,46 @@
+"""When something goes wrong: a code for the page, a sentence for people, the reason for our log."""
+import logging
+
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from openai import APIStatusError, APITimeoutError
+
+from interview_app import config
+from interview_app.database import AlreadyAnswered
+from interview_app.limits import Refused
+
+log = logging.getLogger("uvicorn.error")
+
+
+def explain(error):
+    """Every failure becomes a Refused: what the visitor may know, and nothing else."""
+    if isinstance(error, Refused):
+        return error
+    if isinstance(error, AlreadyAnswered):
+        return Refused(409, "already_answered", "This question already has an answer.")
+    if isinstance(error, APITimeoutError):
+        return Refused(504, "timeout", "The interviewer did not answer in time. Send your answer again.")
+    if isinstance(error, APIStatusError) and error.status_code == 429:
+        return Refused(503, "busy", "The interviewer is busy. Try again in a moment.", retry_after=20)
+    if isinstance(error, APIStatusError) and error.status_code in (402, 403):    # our key is empty or not allowed
+        return Refused(503, "unavailable", "The interviewer is not available right now. The owner has to fix this.")
+    return Refused(500, "broken", "Something broke on our side. Send your answer again.")
+
+
+def answer_politely(app):
+    @app.middleware("http")
+    async def catch_everything(request, call_next):
+        try:
+            return await call_next(request)
+        except Exception as error:
+            refused = explain(error)
+            # the type and the status, never the message: it can contain the candidate's answer
+            log.error("%s %s: %s, because of %s %s", request.method, request.url.path, refused.code, type(error).__name__,
+                      getattr(error, "status_code", ""))
+            headers = {"Retry-After": str(refused.retry_after)} if refused.retry_after else None
+            return JSONResponse({"error": refused.code, "message": refused.message}, refused.status, headers)
+
+    @app.exception_handler(RequestValidationError)
+    async def bad_request(request, error):
+        message = f"Send an answer of 1 to {config.MAX_ANSWER_CHARS} characters."
+        return JSONResponse({"error": "bad_request", "message": message}, 422)

@@ -5,14 +5,14 @@ see what a good answer contains, with a link to the lesson. This is the state at
 
 ## Start it
 
-You need [uv](https://docs.astral.sh/uv/) and a Postgres database. Free one: [neon.com](https://neon.com), new project > Connect > switch
-"Connection pooling" off > copy the string.
+You need [uv](https://docs.astral.sh/uv/) and a Postgres database, for example a free project on [neon.com](https://neon.com): Connect >
+switch "Connection pooling" off > copy the string.
 
 ```bash
 cp .env.example .env             # put the string into DATABASE_URL
 uv sync                          # makes .venv with the pinned versions
 uv run python -m interview_app   # then open http://127.0.0.1:8000
-uv run pytest                    # 22 tests: a real Postgres, in a schema of their own that is thrown away; no model, no bill
+uv run pytest                    # 23 tests: a real Postgres, in a schema of their own that is thrown away; no model, no bill
 ```
 
 It starts with a **fake model** that always asks the same follow-up. For a real one, fill in `MODEL` and `OPENROUTER_API_KEY` in `.env`.
@@ -24,10 +24,11 @@ It starts with a **fake model** that always asks the same follow-up. For a real 
 |---|---|
 | `interview_app/questions.json` | 20 questions in Armenian and English, what a good answer contains, the lesson |
 | `interview_app/questions.py` | picks the questions of one interview |
-| `interview_app/database.py` | all the SQL: two tables, four functions |
+| `interview_app/database.py` | all the SQL: two tables, three functions |
 | `interview_app/main.py` | the three requests (start, answer, read), and `what_comes_next`: the order of the interview |
 | `interview_app/interviewer.py` | the prompt, the one model call, and the check of what comes back |
-| `interview_app/index.html` | the page |
+| `interview_app/page/` | the page: `index.html` (what is on it), `texts.js` (every sentence, in two languages), `interview.js` (what it does), `style.css` |
+| `interview_app/errors.py` | what the visitor is told when something fails |
 | `interview_app/limits.py`, `fake_model.py`, `config.py` | from the shipping lesson's template (`llms/08_shipping/app`) |
 
 ## Three rules of this code

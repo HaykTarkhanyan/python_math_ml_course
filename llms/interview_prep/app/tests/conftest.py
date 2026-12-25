@@ -55,6 +55,10 @@ def saved(app, interview):
     return app.get(f"/interviews/{interview['id']}").json()
 
 
+def answers(app, interview):
+    return [turn["answer"] for part in saved(app, interview)["parts"] for turn in part["turns"]]
+
+
 def replies(*texts):
     return FakeClient([t if isinstance(t, Exception) else text_reply(t) for t in texts], seconds=0)
 

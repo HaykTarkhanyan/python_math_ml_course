@@ -47,7 +47,7 @@ def one(job):
     question, started = QUESTIONS[question_id], time.perf_counter()
     reply = client.chat.completions.create(model=model, max_tokens=1500, messages=[
         {"role": "system", "content": PROMPT.format(language=LANGUAGES[language])},
-        {"role": "user", "content": json.dumps({"question": question[language], "a good answer contains": question["checklist"],
+        {"role": "user", "content": json.dumps({"question": question["question"][language], "a good answer contains": question["points"]["en"],
                                                 "answer": answer[language]}, ensure_ascii=False)}])
     text = reply.choices[0].message.content
     try:

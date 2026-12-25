@@ -1,13 +1,19 @@
-"""The question bank: questions.json, and how an interview is put together from it."""
+"""The question bank: questions.json, and how an interview is put together from it.
+
+One question holds:  question  the text, in Armenian and English
+                     points    what a good answer contains, 3 to 5 points in both languages
+                     lessons   where the course taught it
+"""
 import json
 import random
 from pathlib import Path
 
-QUESTIONS = {q["id"]: q for q in json.loads((Path(__file__).parent / "questions.json").read_text(encoding="utf-8"))}
-TOPICS = list(dict.fromkeys(q["topic"] for q in QUESTIONS.values()))         # in the order of the file
+BANK = json.loads((Path(__file__).parent / "questions.json").read_text(encoding="utf-8"))
+QUESTIONS = {question["id"]: question for question in BANK}
+TOPICS = list(dict.fromkeys(question["topic"] for question in BANK))         # each once, in the order of the file
 
 
 def choose(topic, how_many):
     """Different questions, in random order. The topic "all" takes them from everywhere."""
-    ids = [q["id"] for q in QUESTIONS.values() if topic in ("all", q["topic"])]
+    ids = [question["id"] for question in BANK if topic in ("all", question["topic"])]
     return random.sample(ids, min(how_many, len(ids)))

@@ -180,11 +180,11 @@ def silence(limit):
 
 
 KINDS = {                                                # each step changes one thing
-    "one_after_another": {"streamed": False},
-    "streamed": {"streamed": True},
-    "short_first": {"streamed": True, "rules": V.SHORT_FIRST},
-    "short_first_latin": {"streamed": True, "rules": V.SHORT_FIRST, "ends": V.LATIN_ENDS},
-    "short_first_lite": {"streamed": True, "rules": V.SHORT_FIRST, "voice_model": "google/gemini-3.8-flash-lite-tts"},
+    "one_after_another": (V.turn_in_order, {}),
+    "streamed": (V.turn_streamed, {}),
+    "short_first": (V.turn_streamed, {"rules": V.SHORT_FIRST}),
+    "short_first_latin": (V.turn_streamed, {"rules": V.SHORT_FIRST, "ends": V.LATIN_ENDS}),
+    "short_first_lite": (V.turn_streamed, {"rules": V.SHORT_FIRST, "voice_model": "google/gemini-3.8-flash-lite-tts"}),
 }
 REPEATS = {"short_first_latin": 3, "short_first_lite": 3}   # the others 5
 
@@ -195,14 +195,14 @@ def cascade(limit, repeats=5):
     made = 0
     for k in range(repeats):                              # round robin, so a slow minute hits every version
         for q in QUESTIONS:
-            for kind, settings in KINDS.items():
+            for kind, (one_turn, settings) in KINDS.items():
                 have = sum(r["question"] == q and r["kind"] == kind and "tool_error" not in r for r in out["runs"])
                 if k >= REPEATS.get(kind, repeats) or have > k or (limit and made >= limit):
                     continue
                 room_left()
                 time.sleep(8)                             # let the last calls settle on the account; not part of any timing
                 before = V.spent()
-                run, audio = patient(V.one_turn, V.read_wav(V.DATA / "questions" / f"{q}.wav")[0], **settings)
+                run, audio = patient(one_turn, V.read_wav(V.DATA / "questions" / f"{q}.wav")[0], **settings)
                 out["runs"].append({"question": q, "kind": kind, "at": time.strftime("%H:%M:%S"),
                                     "cost": round(V.spent() - before, 6), **run})
                 save_quietly("v12_cascade.json", out)

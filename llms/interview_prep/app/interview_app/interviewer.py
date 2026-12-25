@@ -41,7 +41,7 @@ def make_client():
 
 
 def check(text):
-    """A fluent model still slips: empty text, half a page, a word in another alphabet."""
+    """The follow-up, if we may show it. A fluent model still slips: empty text, half a page, a word in another alphabet."""
     text = (text or "").strip()
     if not text or len(text) > 400:
         raise BadFollowUp(f"{len(text)} characters")
@@ -51,24 +51,33 @@ def check(text):
 
 
 def write_follow_up(question, answer, language, client, budget):
+    facts = {
+        "question": question["question"][language],
+        "a good answer contains": question["points"]["en"],
+        "answer": answer,
+    }
     messages = [
         {"role": "system", "content": PROMPT.format(language=LANGUAGES[language])},
-        {"role": "user", "content": json.dumps(
-            {"question": question[language], "a good answer contains": question["checklist"], "answer": answer},
-            ensure_ascii=False)},
+        {"role": "user", "content": json.dumps(facts, ensure_ascii=False)},
     ]
     try:
         return check(ask_model(messages, client, budget))
-    except BadFollowUp:                     # once more: the second try is usually fine. If not, the error goes up
+    except BadFollowUp:                     # one more try. If that fails too, the error goes up
         return check(ask_model(messages, client, budget))
 
 
 def ask_model(messages, client, budget):
-    # the shipping lesson's rule: set the money aside before the call, put the real price in after it
+    # 1. set aside the most this call can cost; at the cap this raises, and no call is made
     budget.reserve(config.MAX_COST_PER_CALL)
     cost = config.MAX_COST_PER_CALL         # stays, if the call breaks: we may have to pay for it anyway
+
+    # 2. the call
     try:
-        reply = client.chat.completions.create(model=config.MODEL, messages=messages, max_tokens=config.MAX_FOLLOW_UP_TOKENS)
+        reply = client.chat.completions.create(
+            model=config.MODEL,
+            messages=messages,
+            max_tokens=config.MAX_FOLLOW_UP_TOKENS,
+        )
         if not reply.choices:               # OpenRouter reports a host's failure this way, with status 200
             raise RuntimeError("the reply has no choices")
         cost = reply.usage.cost
@@ -77,5 +86,7 @@ def ask_model(messages, client, budget):
         if error.status_code < 500:         # refused at the door: nothing was computed
             cost = 0.0
         raise
+
+    # 3. replace the reservation by the real price
     finally:
         budget.settle(config.MAX_COST_PER_CALL, cost)

@@ -1,23 +1,26 @@
-"""The app: start an interview, answer, read it at the end. Our code decides what comes next, the model writes the follow-up."""
-import logging
+"""The app: start an interview, answer, read it at the end.
+
+Our code runs the interview: it decides what comes next. The model only writes the follow-up questions.
+"""
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
 from uuid import UUID
 
 from fastapi import FastAPI, Request
-from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
-from openai import APIStatusError, APITimeoutError
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from interview_app import config
 from interview_app.database import AlreadyAnswered, Database
+from interview_app.errors import answer_politely
 from interview_app.interviewer import make_client, write_follow_up
 from interview_app.limits import Budget, Refused, RequestLimit
 from interview_app.questions import QUESTIONS, TOPICS, choose
 
-log = logging.getLogger("uvicorn.error")
+PAGE = Path(__file__).parent / "page"
+
 database = Database(config.DATABASE_URL)
 client = make_client()
 budget = Budget(config.DAILY_BUDGET)
@@ -32,6 +35,8 @@ async def lifespan(app):
 
 
 app = FastAPI(title="Mock interview", lifespan=lifespan)
+app.mount("/page", StaticFiles(directory=PAGE))
+answer_politely(app)                                             # every failure becomes a code and a sentence
 
 
 class Start(BaseModel):
@@ -40,13 +45,13 @@ class Start(BaseModel):
 
 
 class Answer(BaseModel):
-    position: int                                                # which turn this answers: a double click cannot answer the next one
+    position: int                                                # which turn it answers: a double click cannot answer the next one
     text: str = Field(min_length=1, max_length=config.MAX_ANSWER_CHARS)
 
 
 @app.get("/")
 async def page():
-    return FileResponse(Path(__file__).parent / "index.html")
+    return FileResponse(PAGE / "index.html")
 
 
 @app.get("/topics")
@@ -54,15 +59,21 @@ async def topics():
     return ["all", *TOPICS]
 
 
+# ---------------------------------------------------------------- the interview
 @app.post("/interviews")
-def start(wish: Start, request: Request):                        # def, not async def: each request gets its own thread
+def start(wanted: Start, request: Request):                      # def, not async def: each request gets its own thread
     request_limit.check(request.client.host)
-    if wish.topic not in ("all", *TOPICS):
+    if wanted.topic not in ("all", *TOPICS):
         raise Refused(422, "bad_request", "There is no such topic.")
-    ids = choose(wish.topic, config.QUESTIONS_PER_INTERVIEW)
-    first = QUESTIONS[ids[0]][wish.language]
-    interview_id = database.start_interview(wish.topic, wish.language, ids, first)
-    return {"id": interview_id, "questions": len(ids), "turn": {"position": 1, "number": 1, "kind": "question", "asked": first}}
+
+    question_ids = choose(wanted.topic, config.QUESTIONS_PER_INTERVIEW)
+    first = ask_question(question_ids[0], wanted.language)
+    interview_id = database.start_interview(wanted.topic, wanted.language, question_ids, first)
+    return {
+        "id": interview_id,
+        "questions": len(question_ids),
+        "turn": show(first, question_ids, position=1),
+    }
 
 
 @app.post("/interviews/{interview_id}/answers")
@@ -73,34 +84,58 @@ def answer(interview_id: UUID, given: Answer, request: Request):
     if turn["answer"] is not None or turn["position"] != given.position:
         raise AlreadyAnswered
 
-    # 1. what comes next? If the model fails here, nothing is saved and the visitor can send the same answer again
-    following = what_comes_next(interview, turn, given.text)
+    # 1. what comes next? If the model fails here, nothing is saved and the same answer can be sent again
+    next_turn = what_comes_next(interview, turn, given.text)
+
     # 2. the answer and the next turn, in one transaction
-    database.save_answer(interview_id, turn["position"], given.text, following)
-    if following is None:
-        return {"turn": None}
-    number = interview["question_ids"].index(following["question_id"]) + 1
-    return {"turn": {"position": turn["position"] + 1, "number": number, "kind": following["kind"], "asked": following["asked"]}}
+    database.save_answer(interview_id, turn["position"], given.text, next_turn)
+    return {"turn": next_turn and show(next_turn, interview["question_ids"], turn["position"] + 1)}
 
 
 @app.get("/interviews/{interview_id}")
 def read(interview_id: UUID):
-    """The whole interview. What a good answer contains is shown only after the end."""
+    """Question by question: what was asked and answered. What a good answer contains is shown only after the end."""
     interview = find(interview_id)
-    if interview["finished_at"]:
-        interview["review"] = {i: {k: QUESTIONS[i][k] for k in ("checklist", "source")} for i in interview["question_ids"]}
-    return interview
+    finished = interview["finished_at"] is not None
+    parts = []
+    for question_id in interview["question_ids"]:
+        turns = [turn for turn in interview["turns"] if turn["question_id"] == question_id]
+        part = {"turns": [{"asked": turn["asked"], "answer": turn["answer"]} for turn in turns]}
+        if finished:
+            part["points"] = QUESTIONS[question_id]["points"][interview["language"]]
+            part["lessons"] = QUESTIONS[question_id]["lessons"]
+        parts.append(part)
+    return {"finished": finished, "parts": parts}
 
 
-def what_comes_next(interview, turn, text):
-    ids, now = interview["question_ids"], turn["question_id"]
-    if turn["kind"] == "question":                               # every question gets exactly one follow-up
-        asked = write_follow_up(QUESTIONS[now], text, interview["language"], client, budget)
-        return {"question_id": now, "kind": "follow_up", "asked": asked}
-    if now == ids[-1]:
-        return None                                              # that was the last one
-    following = ids[ids.index(now) + 1]
-    return {"question_id": following, "kind": "question", "asked": QUESTIONS[following][interview["language"]]}
+# ---------------------------------------------------------------- the plan
+def what_comes_next(interview, turn, answer_text):
+    """Every question gets exactly one follow-up, then comes the next question. After the last one: None."""
+    question_ids, language = interview["question_ids"], interview["language"]
+    question_id = turn["question_id"]
+
+    if turn["kind"] == "question":
+        asked = write_follow_up(QUESTIONS[question_id], answer_text, language, client, budget)
+        return {"question_id": question_id, "kind": "follow_up", "asked": asked}
+
+    done = question_ids.index(question_id) + 1
+    if done == len(question_ids):
+        return None
+    return ask_question(question_ids[done], language)
+
+
+def ask_question(question_id, language):
+    return {"question_id": question_id, "kind": "question", "asked": QUESTIONS[question_id]["question"][language]}
+
+
+def show(turn, question_ids, position):
+    """What the page needs to know about a turn."""
+    return {
+        "position": position,
+        "number": question_ids.index(turn["question_id"]) + 1,
+        "kind": turn["kind"],
+        "asked": turn["asked"],
+    }
 
 
 def find(interview_id):
@@ -108,37 +143,3 @@ def find(interview_id):
     if interview is None:
         raise Refused(404, "not_found", "There is no such interview.")
     return interview
-
-
-# ---------------------------------------------------------------- when something goes wrong
-def explain(error):
-    """Every failure becomes a Refused: what the visitor may know, and nothing else."""
-    if isinstance(error, Refused):
-        return error
-    if isinstance(error, AlreadyAnswered):
-        return Refused(409, "already_answered", "This question already has an answer.")
-    if isinstance(error, APITimeoutError):
-        return Refused(504, "timeout", "The interviewer did not answer in time. Send your answer again.")
-    if isinstance(error, APIStatusError) and error.status_code == 429:
-        return Refused(503, "busy", "The interviewer is busy. Try again in a moment.", retry_after=20)
-    if isinstance(error, APIStatusError) and error.status_code in (402, 403):    # our key is empty or not allowed
-        return Refused(503, "unavailable", "The interviewer is not available right now. The owner has to fix this.")
-    return Refused(500, "broken", "Something broke on our side. Send your answer again.")
-
-
-@app.middleware("http")
-async def say_no_politely(request, call_next):
-    try:
-        return await call_next(request)
-    except Exception as error:
-        refused = explain(error)
-        # the type and the status, never the message: it can contain the candidate's answer
-        log.error("%s %s -> %s: %s %s", request.method, request.url.path.split("/")[1], refused.code, type(error).__name__,
-                  getattr(error, "status_code", ""))
-        headers = {"Retry-After": str(refused.retry_after)} if refused.retry_after else None
-        return JSONResponse({"error": refused.code, "message": refused.message}, refused.status, headers)
-
-
-@app.exception_handler(RequestValidationError)
-async def bad_request(request, error):
-    return JSONResponse({"error": "bad_request", "message": f"Send an answer of 1 to {config.MAX_ANSWER_CHARS} characters."}, 422)

@@ -2,11 +2,9 @@
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
-from interview_app import config
-
 TABLES = """
 CREATE TABLE IF NOT EXISTS interviews (
-    id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),     -- nobody can guess it, and it is the only key to an interview
+    id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),     -- long and random: nobody can guess it
     topic        text NOT NULL,
     language     text NOT NULL CHECK (language IN ('hy', 'en')),
     question_ids text[] NOT NULL,                                -- the plan, chosen at the start
@@ -46,39 +44,56 @@ class Database:
     def close(self):
         self.pool.close()
 
-    def start_interview(self, topic, language, question_ids, first_question):
+    def start_interview(self, topic, language, question_ids, first_turn):
         with self.pool.connection() as db:                       # both rows are saved, or neither
-            interview = db.execute(
-                "INSERT INTO interviews (topic, language, question_ids) VALUES (%s, %s, %s) RETURNING id",
-                (topic, language, question_ids)).fetchone()
-            db.execute(
-                "INSERT INTO turns (interview_id, position, question_id, kind, asked) VALUES (%s, 1, %s, 'question', %s)",
-                (interview["id"], question_ids[0], first_question))
+            interview = db.execute("""
+                INSERT INTO interviews (topic, language, question_ids)
+                VALUES (%s, %s, %s)
+                RETURNING id
+            """, (topic, language, question_ids)).fetchone()
+            add_turn(db, interview["id"], 1, first_turn)
         return interview["id"]
 
     def read_interview(self, interview_id):
         with self.pool.connection() as db:
-            interview = db.execute("SELECT * FROM interviews WHERE id = %s", (interview_id,)).fetchone()
+            interview = db.execute("""
+                SELECT * FROM interviews
+                WHERE id = %s
+            """, (interview_id,)).fetchone()
             if interview is None:
                 return None
-            interview["turns"] = db.execute(
-                "SELECT * FROM turns WHERE interview_id = %s ORDER BY position", (interview_id,)).fetchall()
+            interview["turns"] = db.execute("""
+                SELECT * FROM turns
+                WHERE interview_id = %s
+                ORDER BY position
+            """, (interview_id,)).fetchall()
         return interview
 
     def save_answer(self, interview_id, position, answer, next_turn):
         """Save the answer and what comes next: a new turn, or the end."""
         with self.pool.connection() as db:
-            saved = db.execute(
-                "UPDATE turns SET answer = %s, answered_at = now() "
-                "WHERE interview_id = %s AND position = %s AND answer IS NULL",
-                (answer, interview_id, position))
+            # 1. the answer, but only if there is none yet
+            saved = db.execute("""
+                UPDATE turns
+                SET answer = %s, answered_at = now()
+                WHERE interview_id = %s AND position = %s AND answer IS NULL
+            """, (answer, interview_id, position))
             if saved.rowcount == 0:
                 raise AlreadyAnswered
+
+            # 2. what comes next
             if next_turn:
-                db.execute(
-                    "INSERT INTO turns (interview_id, position, question_id, kind, asked) VALUES (%s, %s, %s, %s, %s)",
-                    (interview_id, position + 1, next_turn["question_id"], next_turn["kind"], next_turn["asked"]))
+                add_turn(db, interview_id, position + 1, next_turn)
             else:
-                db.execute("UPDATE interviews SET finished_at = now() WHERE id = %s", (interview_id,))
+                db.execute("""
+                    UPDATE interviews
+                    SET finished_at = now()
+                    WHERE id = %s
+                """, (interview_id,))
 
 
+def add_turn(db, interview_id, position, turn):
+    db.execute("""
+        INSERT INTO turns (interview_id, position, question_id, kind, asked)
+        VALUES (%s, %s, %s, %s, %s)
+    """, (interview_id, position, turn["question_id"], turn["kind"], turn["asked"]))
