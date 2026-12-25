@@ -9,9 +9,35 @@ this file holds the choice and a pointer.
 
 ---
 
+## #145 - The interview prep platform: the shipping template (FastAPI and one page), Postgres from the first session, typed before spoken
+
+**Date:** 2026-12-25 · **Status:** active, being built. Plan: `llms/interview_prep/PLAN.md`. Fills in #144.
+
+**Decision.** The instructor's answers. **Q142:** FastAPI and one HTML page, growing from `llms/08_shipping/app/`. **Q143:** Postgres from
+day one, on Neon's free plan. **Q144:** four sessions: typed interview with follow-ups; voice; scoring checked against the class's own
+grades; questions from our course and weak topics. **Q145:** Armenian mixed with English terms is tested on clips from his published
+lectures, fewer than the 20 proposed, and nobody corrects the texts.
+
+**Why.** The template already has limits, a spending cap and tests, and goes online in video 15 as it is; the browser removes the
+bot's echo, so no headphones. Scoring, saving and follow-ups all work on text, so the interview survives a broken microphone.
+
+**Alternatives rejected.** Gradio (microphone and sound ready-made, but a second example for the shipping lesson); Streamlit (#139);
+SQLite first (recommended: nothing to install, one move later; the instructor preferred no move); voice in session 1.
+
+**Consequences.** Every student needs a Neon account and a connection string in session 1. The speech test has no human-checked
+text, so it can show agreement between recognizers and how they write English terms, not an error rate.
+
+**Built the same day.** `app/` (22 tests on a real Postgres), `voice_demo.py`, `speech_test/`. The hosted recognizers catch 7 to 9 of 9
+English terms in lecture speech, NVIDIA's model on the laptop 4 of 9, so the free route does not fit this app. GPT-6 Luna writes the
+follow-ups: as good as DeepSeek V4.1 Flash and Gemini 3 Flash on 10 test answers, half their price or less ($0.0001 each, 3 s).
+
+**What would change this.** Accounts eating the first session (then one shared database with a schema per student).
+
+---
+
 ## #144 - The class project is one ML interview prep platform, built together in class
 
-**Date:** 2026-12-25 · **Status:** active, direction only; the plan, the stack and the first date are open. Replaces the list of
+**Date:** 2026-12-25 · **Status:** active; stack and sessions in #145, the first date is open. Replaces the list of
 #106 and #107 as the class project (those ideas stay as a list). Settles Q14: interview prep, not exam prep.
 
 **Decision.** One shared codebase that grows in class over several sessions (Q137), instead of teams picking from eight projects.
