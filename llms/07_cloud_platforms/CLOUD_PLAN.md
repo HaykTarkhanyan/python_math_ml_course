@@ -1,7 +1,7 @@
-# Plan: video 15, Cloud AI platforms
+# Plan: video 14, Cloud AI platforms
 
 **Status:** choices answered 2026-12-22 (below); everything that needs no Azure account is built the same day. The account
-is not open yet. Outline: `15_cloud_platforms_OUTLINE.md`. Account checklist: `AZURE_SETUP.md`. Plan page:
+is not open yet. Outline: `14_cloud_platforms_OUTLINE.md`. Account checklist: `AZURE_SETUP.md`. Plan page:
 `llms/TWO_STREAMS_PROPOSAL.html`, node `bc`. Decisions behind it: DECISIONS #132 (the session exists, right before shipping),
 #110 (OpenRouter with the `openai` SDK stays the default client), #116 (no record/replay layer).
 
@@ -180,15 +180,15 @@ credit by card, not per request [O3]. A closed model is the other pattern: `gpt-
 | **Q103** who pays | Azure's free account, not opened yet; he never had an AWS account | the AWS free plan stays possible as a way out |
 | **Q104** format | short deck and notebook (Claude's recommendation, not asked) | 33 frames |
 | **Q105** app | video 05's agent (Claude's recommendation, not asked) | no recorder, a `backend` argument |
-| **Q106** video 16's deploy | left for video 16 | the "Next" line stays general |
+| **Q106** video 15's deploy | left for video 15 | the "Next" line stays general |
 
 **Still open, only for Aik:**
 - **If the new account shows no usable chat model** (step 4 of `AZURE_SETUP.md`): (a) upgrade to pay-as-you-go with a card and use
   `gpt-6-luna`; no promise of a quota; (b) Bedrock on the AWS free plan: no card for most, cannot charge [A1, A2, A3, A24], but new accounts there have had
   quota 0 too [A15, A16], with one tutorial since the new sign-up where it works [A17]; (c) Azure stays cited, the live part runs on OpenRouter. Claude's order: (c) for the class, (a) only if he wants
   Azure live.
-- **The 40 filter questions** (`data/v15_filter_questions.md`): OK, or what to change.
-- For video 16, kept from the research: a Docker or Gradio Space on Hugging Face now needs a paid plan [D2]; AWS App Runner is closed
+- **The 40 filter questions** (`data/v14_filter_questions.md`): OK, or what to change.
+- For video 15, kept from the research: a Docker or Gradio Space on Hugging Face now needs a paid plan [D2]; AWS App Runner is closed
   to new customers [D3]; Render still has free web services [D1].
 
 ## Risks
@@ -198,10 +198,10 @@ credit by card, not per request [O3]. A closed model is the other pattern: `gpt-
 3. **Surprise bills.** On the free account the only way to be charged is to press "Upgrade" or "Remove spending limit". `AZURE_SETUP.md` marks the
    three money moments. A budget alert is not a stop.
 4. **Never "Provisioned".** That deployment type is billed by the hour, used or not.
-5. **Prices, names and models move.** Re-run `v15_prices.py` and re-read the retirement schedule in the week of the class. Microsoft's quota page
+5. **Prices, names and models move.** Re-run `v14_prices.py` and re-read the retirement schedule in the week of the class. Microsoft's quota page
    shows an August date but lists a September model, so its date cannot be trusted.
 6. **The filter test touches hard topics.** Only harmless questions, no attempt to get harmful text, and the instructor reads the list first.
-7. **Deck 13 promises something else.** Its frame "Cloud document services" says video 15 "uses one of them" (a cloud OCR service). It does not.
+7. **Deck 13 promises something else.** Its frame "Cloud document services" says video 14 "uses one of them" (a cloud OCR service). It does not.
    One line there needs a change before video 13 is taught.
 8. **Private data.** Only public course data goes to any platform. The key goes into `.env`, never into a chat or a screenshot.
 9. **The laptop's network.** The free weather service reset a connection during a test run; the agent now reports that to the model instead of
@@ -213,7 +213,7 @@ Done on 2026-12-22, without an account: prices, job counts, figures, the agent a
 notebook (Azure cells written, not run), the deck (red TBD where a number waits), the homework, the checklist.
 
 Next, in this order:
-1. Aik reads `data/v15_filter_questions.md`.
+1. Aik reads `data/v14_filter_questions.md`.
 2. `azure-identity==1.27.1` into `ma`. Resolved against a copy of the lock file: it adds azure-core 1.41.0, msal 1.40.0 and msal-extensions 1.3.1 and
    moves nothing else.
 3. About 3 weeks before the class: open the account, steps 1-9 of the checklist.
@@ -224,7 +224,7 @@ Next, in this order:
 
 | | Arithmetic | Cost |
 |---|---|---|
-| OpenRouter, so far | see `results/v15_calls.jsonl`; hard cap $0.10 in code | **$0.0032**, 102 calls (two runs) |
+| OpenRouter, so far | see `results/v14_calls.jsonl`; hard cap $0.10 in code | **$0.0032**, 102 calls (two runs) |
 | Azure, agent: 15 runs | like the OpenRouter run of `gpt-oss-120b`, at 0.15 / 0.60 | about $0.01 |
 | Azure, filter: 40 questions | 40 x (60 in + 600 out) at 0.15 / 0.60 | about $0.015 |
 | Azure, latency and quota | about 25 short calls | under $0.01 |

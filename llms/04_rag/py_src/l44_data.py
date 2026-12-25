@@ -1,4 +1,4 @@
-"""Shared material for the L44 figures (deck 11: RAG beyond the standard pipeline).
+"""Shared material for the L44 figures (xx_rag_advanced: RAG beyond the standard pipeline).
 
 L44 keeps the cheese factory. Deck 10 ended its graph-RAG frame on the question
 "Which suppliers are involved in the incidents that led to a recall?"; this module builds the
@@ -67,7 +67,7 @@ ARCHIVE = {
 ARCHIVE_IDS = list(ARCHIVE)
 ARCHIVE_CHUNKS = [ARCHIVE[k] for k in ARCHIVE_IDS]
 
-# The full corpus deck 11 retrieves over: deck 10's 20 chunks, then the archive.
+# The full corpus xx_rag_advanced retrieves over: deck 10's 20 chunks, then the archive.
 CORPUS = L43_CORPUS + ARCHIVE_CHUNKS
 ARCHIVE_OFFSET = len(L43_CORPUS)          # index of ARCHIVE_IDS[0] inside CORPUS
 

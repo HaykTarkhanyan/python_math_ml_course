@@ -1,4 +1,4 @@
-# Azure setup for video 15, click by click
+# Azure setup for video 14, click by click
 
 For Aik. Written 2026-12-22 from Microsoft's own pages (linked at each step); no step has been tried on a real account
 yet, so a button may have another name. **Do step 4 on the first day: it decides whether the rest makes sense.**
@@ -31,9 +31,9 @@ running it. Show the saved run, and run the OpenRouter doors live.
 
 **3. Create the project, the resource and the resource group in one go.** https://learn.microsoft.com/en-us/azure/foundry/tutorials/quickstart-create-foundry-resources
 - https://ai.azure.com > sign in > switch "New Foundry" on.
-- "Create a new project". Name: `video15`. Open **Advanced options**: new resource group `rg-video15`, location **Sweden
+- "Create a new project". Name: `video14`. Open **Advanced options**: new resource group `rg-video14`, location **Sweden
   Central** (in the EU).
-- Everything of this class goes into `rg-video15` and nothing else does. That makes step 12 one click.
+- Everything of this class goes into `rg-video14` and nothing else does. That makes step 12 one click.
 
 **4. GATE: read your real quota, before anything else.** https://learn.microsoft.com/en-us/azure/foundry/openai/quotas-limits
 - In the project: **Manage > Quota**. Note the "tokens per minute" of these models: `gpt-oss-120b`, `gpt-6-luna`, `gpt-5-mini`,
@@ -84,7 +84,7 @@ AZURE_DEPLOYMENTS=agent-global,agent-eu
 ```
 
 **8. The role (for the "no key" part).** https://learn.microsoft.com/en-us/azure/foundry/concepts/rbac-foundry
-- https://portal.azure.com > `rg-video15` > the Foundry resource > **Access control (IAM) > Role assignments**.
+- https://portal.azure.com > `rg-video14` > the Foundry resource > **Access control (IAM) > Role assignments**.
 - "Foundry User" (old name: "Azure AI User") should already be there with your name: the portal adds it for you. If not: **Add role assignment > Foundry User > yourself**.
 - For the demo cell "remove the role": delete that one assignment here, wait 5 minutes, run the cell, add it back. You stay
   Owner; Microsoft's table shows that Owner alone may not call models.
@@ -98,12 +98,12 @@ AZURE_DEPLOYMENTS=agent-global,agent-eu
   models; the list there shows whether your deployment counts. On the free account the spending limit of step 2 is the real stop.
 
 **10. Tell Claude "the account is ready".** Then `build_cloud_nb.py --azure` runs the Azure cells (about 10 minutes, about 5 cents of
-credit), and the red TBD marks on the slides get their numbers. First read `data/v15_filter_questions.md` and say OK or what to change.
+credit), and the red TBD marks on the slides get their numbers. First read `data/v14_filter_questions.md` and say OK or what to change.
 
 **11. The lecture.** Before class: does the deployment still answer (step 6)? Is it before day 30?
 
 **12. Delete everything, the same evening.** https://learn.microsoft.com/en-us/azure/azure-resource-manager/management/delete-resource-group
-- Foundry > Build > Models: delete the deployments. Then portal > **Resource groups > `rg-video15` > Delete resource group**, type its name.
+- Foundry > Build > Models: delete the deployments. Then portal > **Resource groups > `rg-video14` > Delete resource group**, type its name.
 - Run the last notebook cell: it must say "closed". Delete the four `AZURE_` lines from `.env`.
 - The name of the resource stays reserved for 48 hours ([page](https://learn.microsoft.com/en-us/azure/ai-services/recover-purge-resources)). That is normal.
 - Done with Azure for good? Portal > Subscriptions > **Cancel subscription**

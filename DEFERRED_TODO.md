@@ -6,9 +6,10 @@ Last updated: 2026-11-27
 
 ---
 
-## RAG practical (video 12): what was left (2026-12-25)
+## RAG practical (video 11): what was left (2026-12-25)
 
-- **Project kickoff** (teams and topics): taken out of video 12, no date yet.
+- **Project kickoff** (teams and topics): taken out of video 11. Since 2026-12-25 the project is an ML interview prep platform built
+  together in class (DECISIONS #143); its first session has no date yet.
 - **Reranker scores** on the 46 staff questions: `reranking.py` is ready, it needs a GPU for a few minutes. The instructor
   said it is not needed for now.
 - **Notebook 2 on Colab**: the setup cell has never been run.
@@ -16,10 +17,10 @@ Last updated: 2026-11-27
   `scripts/build_data.py --check-chunks`); probably edited on the site since, not checked.
 - **Homework** at the end of notebook 2: check citations in code, a `count_articles` tool for the agent.
 
-## RAG deck 11: three sections parked (2026-11-27, Q3)
+## Graph RAG deck (`xx_rag_advanced`): not taught, and three sections parked (2026-11-27, Q3)
 
-Cut from `llms/04_rag/11_rag_advanced.tex` when the instructor kept the deck to graph RAG and chunk fixes. Built,
-sourced and laid out (13 frames), saved verbatim in `llms/04_rag/parked/11_rag_advanced_sections_3-5.tex`:
+Cut from `llms/04_rag/xx_rag_advanced.tex` when the instructor kept the deck to graph RAG and chunk fixes. Built,
+sourced and laid out (13 frames), saved verbatim in `llms/04_rag/parked/xx_rag_advanced_sections_3-5.tex`:
 
 - **Pipelines that check their own work**: Adaptive-RAG (router right 55% of the time), CRAG (figure
   `fig/l44_10_crag.pdf`), Self-RAG, deep research as the agent loop with a budget.

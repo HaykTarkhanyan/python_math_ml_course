@@ -1,4 +1,4 @@
-"""Measure every quantitative claim L44 (deck 11) wants to make, BEFORE any slide is written.
+"""Measure every quantitative claim L44 (xx_rag_advanced) wants to make, BEFORE any slide is written.
 
 Same discipline as l43_probe_claims.py: the inputs in l44_data.py were committed before this
 ran, and nothing goes on a slide until it has appeared in this log and in the JSON.

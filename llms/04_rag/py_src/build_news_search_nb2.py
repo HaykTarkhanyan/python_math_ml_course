@@ -1,8 +1,8 @@
-"""Assemble and execute 12_news_search/notebooks/2_search_and_answer.ipynb: Weaviate, three searches, reranking, prompt
-assembly, answers with sources, the agent (video 12).
+"""Assemble and execute 11_news_search/notebooks/2_search_and_answer.ipynb: Weaviate, three searches, reranking, prompt
+assembly, answers with sources, the agent (video 11).
 
 Needs the data files, OPENROUTER_API_KEY in the repository's .env, and a running Weaviate: on Windows start it in WSL
-(12_news_search/README.md) and set NEWS_SEARCH_WEAVIATE=local; on Linux and Colab the notebook starts its own.
+(11_news_search/README.md) and set NEWS_SEARCH_WEAVIATE=local; on Linux and Colab the notebook starts its own.
 The reranker needs a GPU; without one it reads data/rerank_scores.json, which nobody has made yet (DECISIONS #142).
 
 Run with the project venv (builds, executes, exports HTML; about 6 min on the laptop, about $0.01;
@@ -14,7 +14,7 @@ from news_search_nb_tools import build, code, md
 md(r"""
 # Search a year of news, part 2: from a question to an answer
 
-*Video 12.*
+*Video 11.*
 
 Notebook 1 cut 20,548 articles into 25,797 chunks. Now we search in them and let a model answer.
 
@@ -39,8 +39,8 @@ if "google.colab" in sys.modules:
 
     # 1. the project folder
     !git clone -q --depth 1 --filter=blob:none --sparse https://github.com/HaykTarkhanyan/python_math_ml_course.git
-    !cd python_math_ml_course && git sparse-checkout set llms/04_rag/12_news_search
-    %cd python_math_ml_course/llms/04_rag/12_news_search/notebooks
+    !cd python_math_ml_course && git sparse-checkout set llms/04_rag/11_news_search
+    %cd python_math_ml_course/llms/04_rag/11_news_search/notebooks
 
     # 2. the packages that Colab does not have
     !pip install -q weaviate-client==4.25.1 tiktoken==0.14.0 python-dotenv==1.1.1

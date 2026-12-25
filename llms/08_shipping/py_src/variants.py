@@ -1,4 +1,4 @@
-"""The template with ONE thing changed at a time, for the measurements of deck 16. Not for students to copy.
+"""The template with ONE thing changed at a time, for the measurements of deck 15. Not for students to copy.
 
   POST /ask_async      the same function as /ask, but declared with `async def`
   GET  /health_def     the same health check, but declared with `def`
@@ -6,7 +6,7 @@
   NEW_CONNECTIONS=1    the weather tool opens a new connection for every request, as our first version did
   NO_SCOPE=1           the system prompt without the two lines that say what the demo is for
 
-Started by v16_measure.py, with the app's own environment.
+Started by v15_measure.py, with the app's own environment.
 """
 import os
 

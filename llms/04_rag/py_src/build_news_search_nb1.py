@@ -1,6 +1,6 @@
-"""Assemble and execute 12_news_search/notebooks/1_articles_and_chunks.ipynb: the articles, token counts, chunking (video 12).
+"""Assemble and execute 11_news_search/notebooks/1_articles_and_chunks.ipynb: the articles, token counts, chunking (video 11).
 
-Needs no GPU and no paid calls, only the data files (12_news_search/data/README.md). The second notebook covers the search
+Needs no GPU and no paid calls, only the data files (11_news_search/data/README.md). The second notebook covers the search
 and the answers, and runs on Colab.
 
 Run with the project venv (builds, executes, exports HTML; about 3 min; --markdown-only refreshes the text in seconds):
@@ -11,7 +11,7 @@ from news_search_nb_tools import build, code, md
 md(r"""
 # Search a year of news, part 1: the articles and their chunks
 
-*Video 12.*
+*Video 11.*
 
 Before we build a search, we look at what we will search in. This notebook answers three questions:
 

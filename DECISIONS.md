@@ -9,9 +9,60 @@ this file holds the choice and a pointer.
 
 ---
 
+## #144 - The class project is one ML interview prep platform, built together in class
+
+**Date:** 2026-12-25 · **Status:** active, direction only; the plan, the stack and the first date are open. Replaces the list of
+#106 and #107 as the class project (those ideas stay as a list). Settles Q14: interview prep, not exam prep.
+
+**Decision.** One shared codebase that grows in class over several sessions (Q137), instead of teams picking from eight projects.
+It has all four parts from the start of the plan (Q138): a spoken mock interview with follow-up questions, scoring and feedback
+against a rubric, questions taken from our own course with a link to the source, and progress with weak topics. The user picks the
+language of the interview, Armenian with English terms or English (Q139).
+
+**Why.** The instructor's choice. Each part uses a lecture the class has had or gets next: voice (video 12), evaluation (10),
+RAG (08 to 11), cloud and shipping (14, 15). It is also the one project of #106 that students can use themselves.
+
+**Alternatives rejected.** Teams picking from the list; the interviewer as the voice lesson's own example (its notebook, timings
+and slides would be measured again); one entry on a list.
+
+**Known risk.** Speech recognition was measured on read Armenian only. Armenian mixed with English ML terms, which is how an
+interview sounds, was never tested.
+
+**What would change this.** Mixed speech recognised so badly that scoring breaks (then the user sees and corrects the transcript
+before it is scored, or the interview is in English).
+
+---
+
+## #143 - Voice is taught before vision; graph RAG loses its video number, and everything after it moves down by one
+
+**Date:** 2026-12-25 · **Status:** active. Changes the numbers in #125, #126, #132, #133, #136, #137, #139 and #142, not their content.
+
+**Decision.** The instructor's words: "yes swap also i think it should be one less even because we didnt to the graph rag in class".
+
+| Session | Was | Now | Files |
+|---|---|---|---|
+| Graph RAG | 11 | none | `04_rag/xx_rag_advanced.*` |
+| RAG practical (taught 2026-12-24) | 12 | 11 | `04_rag/11_news_search/`, `11_rag_practical_OUTLINE.md` |
+| Voice | 14 | 12 | `05_voice/` (was `06_voice/`), `12_voice.*`, `v12_*` |
+| Vision and documents | 13 | 13 | `06_vision_docs/` (was `05_vision_docs/`) |
+| Cloud AI platforms | 15 | 14 | `07_cloud_platforms/14_cloud_platforms.*`, `v14_*` |
+| Shipping it | 16 | 15 | `08_shipping/15_shipping.*`, `v15_*` |
+| Theory | from 17 | from 16 | - |
+
+Older entries, review files, session logs and learnings keep the numbers and paths they were written with; read them with this table.
+`v14_` in a text from before this date means voice, after it cloud; `v15_` meant cloud, now shipping.
+
+**Why.** The class project (#144) needs voice, and graph RAG was skipped, so its number would have stayed empty.
+
+**Alternatives rejected.** Leaving the files as they were (the file number would stop matching the video). Keeping 11 empty.
+
+**What would change this.** Graph RAG getting a date: it takes the next free number then, nothing moves back.
+
+---
+
 ## #142 - The RAG practical (video 12) is a project folder that searches Infocom news with ATE-2 and Weaviate; the data stays out of git
 
-**Date:** 2026-12-24 · **Status:** active, **taught 2026-12-24**. Folder: `llms/04_rag/12_news_search/`; outline:
+**Date:** 2026-12-24 · **Status:** active, **taught 2026-12-24** (video 11 since #143). Folder: `llms/04_rag/12_news_search/`; outline:
 `llms/04_rag/12_rag_practical_OUTLINE.md`. Closes Q23 and Q25. Changes #118 (no plain numpy, no BM25 by hand), #120 (no
 project kickoff in it) and #121 (it does not rerun the Kargin questions).
 
@@ -1021,7 +1072,7 @@ whole-line frame and the code run, and cut the two piece-1 frames.
 
 ## #107 - Three more LLM projects join #106's six: an Armenian embedding fine-tune, a 1B model taught to call tools (both on a rented GPU), and an MCP server for the "great sketch show"
 
-**Date:** 2026-10-28 · **Status:** active, extends #106 (instructor, by phone through a voice bot, picking from a
+**Date:** 2026-10-28 · **Status:** active as a list; the class project is #144, extends #106 (instructor, by phone through a voice bot, picking from a
 second list of ten ideas). Written down only; nothing built. **Project 9 dropped 2026-11-24 (#121).**
 
 **Decision.**
@@ -1057,7 +1108,7 @@ fiddly for students to do themselves (then the instructor runs the jobs, student
 
 ## #106 - The LLM part's student projects: textbook RAG, an Armenian voice prep assistant, a text-to-SQL agent, an Armenian benchmark, a QLoRA translit fixer, and something on-prem
 
-**Date:** 2026-10-28 · **Status:** active (instructor, by phone, picking from fifteen ideas offered after the
+**Date:** 2026-10-28 · **Status:** active as a list; the class project is #144 (instructor, by phone, picking from fifteen ideas offered after the
 job-market snapshot). Each project's details are still open (below).
 
 **Decision.** Six portfolio projects, each tied to stream-B sessions (#105):

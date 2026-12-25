@@ -1,4 +1,4 @@
-"""Shared by the two notebook builders of video 12: collect cells, execute, export HTML, or refresh only the text."""
+"""Shared by the two notebook builders of video 11: collect cells, execute, export HTML, or refresh only the text."""
 import argparse
 import logging
 import subprocess
@@ -11,7 +11,7 @@ from nbclient import NotebookClient
 from nbclient.exceptions import CellExecutionError
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-NOTEBOOK_DIR = Path(__file__).resolve().parents[1] / "12_news_search" / "notebooks"
+NOTEBOOK_DIR = Path(__file__).resolve().parents[1] / "11_news_search" / "notebooks"
 CELLS = []
 log = logging.getLogger("news_search_nb")
 

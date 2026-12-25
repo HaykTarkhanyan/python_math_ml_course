@@ -1,4 +1,4 @@
-"""Figures for L44 (deck 11: RAG beyond the standard pipeline).
+"""Figures for L44 (xx_rag_advanced: RAG beyond the standard pipeline).
 
 REAL figures read their numbers from results/l44_probe.json (written by l44_probe_claims.py)
 or compute them here from l44_data.py; nothing is typed in by hand. ILLUSTRATIVE figures are

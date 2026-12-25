@@ -1,7 +1,7 @@
-r"""Writes and executes llms/07_cloud_platforms/15_cloud_platforms_solution.ipynb (video 15) and its HTML export.
+r"""Writes and executes llms/07_cloud_platforms/14_cloud_platforms_solution.ipynb (video 14) and its HTML export.
 
 Three kinds of code cells: plain (free), "paid" (OpenRouter calls, capped at $0.10 over the life of the ledger
-results/v15_calls.jsonl) and "azure" (need the instructor's Azure account).
+results/v14_calls.jsonl) and "azure" (need the instructor's Azure account).
 
 Run from the repo root:
     PY=./ma/.venv/Scripts/python.exe; NB=llms/07_cloud_platforms/py_src/build_cloud_nb.py
@@ -20,7 +20,7 @@ import nbformat as nbf
 
 CH = Path(__file__).resolve().parents[1]
 REPO_ROOT = CH.parents[1]
-OUT = CH / "15_cloud_platforms_solution.ipynb"
+OUT = CH / "14_cloud_platforms_solution.ipynb"
 CELLS = []
 log = logging.getLogger("build_cloud_nb")
 
@@ -38,7 +38,7 @@ def code(text, tag=None):
 
 def build_cells():
     md(r"""
-# Video 15: the same agent through a cloud platform
+# Video 14: the same agent through a cloud platform
 
 The model is the same everywhere. What a company buys from a cloud platform is **who** may call it, **where** the
 text goes, **what stops** the bill, and **what gets blocked**. This notebook takes the agent of video 05 and moves it
@@ -86,7 +86,7 @@ from tools_lib import get_weather, web_search
 
 load_dotenv("../../.env")
 RESULTS = Path("results")
-LEDGER = RESULTS / "v15_calls.jsonl"
+LEDGER = RESULTS / "v14_calls.jsonl"
 CAP = 0.10                                       # dollars on OpenRouter, over the whole life of the ledger
 RESERVE = 0.002                                  # more than any single call here can cost
 pd.set_option("display.max_colwidth", 90)
@@ -204,11 +204,11 @@ print(f"spent so far on OpenRouter: ${spent():.4f} of ${CAP:.2f}")
 ---
 ## A. Four price lists
 
-`py_src/v15_prices.py` reads the public prices (no login) of the same open model at four doors.
+`py_src/v14_prices.py` reads the public prices (no login) of the same open model at four doors.
 """)
 
     code(r"""
-prices = json.loads((RESULTS / "v15_prices.json").read_text(encoding="utf-8"))
+prices = json.loads((RESULTS / "v14_prices.json").read_text(encoding="utf-8"))
 model = "gpt-oss-120b"
 
 # 1. OpenRouter lists one price per host: take the cheapest
@@ -305,7 +305,7 @@ try:
     outcome = {"refused": False}
 except APIStatusError as error:
     outcome = {"refused": True, "status": error.status_code, "message": str(error.message)[:300]}
-(RESULTS / "v15_access.json").write_text(json.dumps(outcome, indent=1), encoding="utf-8")
+(RESULTS / "v14_access.json").write_text(json.dumps(outcome, indent=1), encoding="utf-8")
 outcome
 """, tag="azure")
 
@@ -341,7 +341,7 @@ latency = {}
 for deployment in os.environ["AZURE_DEPLOYMENTS"].split(","):
     latency[deployment] = [first_token_seconds("azure", deployment) for _ in range(10)]
     print(f"{deployment:<28} median {pd.Series(latency[deployment]).median():.2f} s, all: {latency[deployment]}")
-(RESULTS / "v15_latency.json").write_text(json.dumps(latency, indent=1), encoding="utf-8")
+(RESULTS / "v14_latency.json").write_text(json.dumps(latency, indent=1), encoding="utf-8")
 """, tag="azure")
 
     md(r"""
@@ -375,7 +375,7 @@ raw = CLIENTS["azure"].chat.completions.with_raw_response.create(
     max_completion_tokens=200,
 )
 quota = {name: value for name, value in raw.headers.items() if name.lower().startswith("x-ratelimit")}
-(RESULTS / "v15_quota.json").write_text(json.dumps(quota, indent=1), encoding="utf-8")
+(RESULTS / "v14_quota.json").write_text(json.dumps(quota, indent=1), encoding="utf-8")
 quota
 """, tag="azure")
 
@@ -385,7 +385,7 @@ quota
 ## E. The content filter
 
 Microsoft's platform checks every prompt and every answer by default. Our 20 harmless questions, each in English and in
-Armenian, are in `data/v15_filter_questions.json`: medicine, chemistry, law, history, and text *about* prompts. A
+Armenian, are in `data/v14_filter_questions.json`: medicine, chemistry, law, history, and text *about* prompts. A
 good filter lets all 40 through.
 
 A block has two faces, and your code must know both: an **error 400** when the question is stopped, and
@@ -414,14 +414,14 @@ def through_filter(backend, text):
 
     code(r"""
 # AZURE  ~3 min, 40 calls. Only after the instructor has approved the questions
-questions = json.loads(Path("data/v15_filter_questions.json").read_text(encoding="utf-8"))["questions"]
+questions = json.loads(Path("data/v14_filter_questions.json").read_text(encoding="utf-8"))["questions"]
 rows = []
 for number, q in enumerate(questions, start=1):
     for language in ("en", "hy"):
         result = through_filter("azure", q[language])
         rows.append({"id": q["id"], "topic": q["topic"], "language": language, **result})
     print(f"{number:>2}/20 {q['id']}: {[row['outcome'] for row in rows[-2:]]}")
-(RESULTS / "v15_filters.json").write_text(json.dumps(rows, indent=1, ensure_ascii=False), encoding="utf-8")
+(RESULTS / "v14_filters.json").write_text(json.dumps(rows, indent=1, ensure_ascii=False), encoding="utf-8")
 pd.crosstab(pd.DataFrame(rows)["language"], pd.DataFrame(rows)["outcome"])
 """, tag="azure")
 
@@ -604,7 +604,7 @@ def known_answers(backend):
 
 def save_agent_rows(new_rows):
     # keep the other doors' rows, replace this door's
-    path = RESULTS / "v15_agent.json"
+    path = RESULTS / "v14_agent.json"
     old = json.loads(path.read_text(encoding="utf-8"))["rows"] if path.exists() else []
     doors = {row["backend"] for row in new_rows}
     rows = [row for row in old if row["backend"] not in doors] + new_rows
@@ -742,7 +742,7 @@ def main():
         try:
             execute(nb, skip_tag=skip)
         except Exception:
-            failed = OUT.with_name("15_cloud_platforms_FAILED.ipynb")
+            failed = OUT.with_name("14_cloud_platforms_FAILED.ipynb")
             nbf.write(nb, failed)                             # never over the last good notebook
             log.error(f"a cell failed after {time.perf_counter() - t0:.0f} s; partial notebook in {failed}")
             raise
