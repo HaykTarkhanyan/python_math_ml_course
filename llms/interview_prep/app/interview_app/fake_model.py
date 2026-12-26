@@ -1,5 +1,8 @@
 """Models that cost nothing: the same interface as the `openai` client, with answers written in advance."""
+import asyncio
+import base64
 import io
+import json
 import time
 import wave
 from types import SimpleNamespace
@@ -49,3 +52,39 @@ class FakeClient:
             raise reply
         usage = SimpleNamespace(prompt_tokens=100, completion_tokens=20, cost=self.cost)
         return SimpleNamespace(choices=[SimpleNamespace(message=reply)], usage=usage)
+
+
+class FakeLiveModel:
+    """The live model's side of the connection. It plays back `events`; without them it goes through all steps and says one sentence."""
+
+    def __init__(self, events=None):
+        answer = {"type": "conversation.item.input_audio_transcription.completed", "transcript": "(a fake answer)"}
+        next_step = {"type": "response.function_call_arguments.done", "name": "next_step", "call_id": "1", "arguments": "{}"}
+        silence = base64.b64encode(bytes(24_000)).decode()       # half a second
+        self.events = events or [
+            *[answer, next_step] * (config.LIVE_QUESTIONS + 3),
+            {"type": "response.created"},
+            {"type": "response.output_audio.delta", "delta": silence},
+            {"type": "response.output_audio_transcript.delta", "delta": "I am a fake interviewer. Set MODEL in .env. Goodbye!"},
+            {"type": "response.done"},
+        ]
+        self.sent = []                      # what our code sent to it
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *error):
+        return False
+
+    async def send(self, message):
+        self.sent.append(json.loads(message))
+
+    async def __aiter__(self):
+        for event in self.events:
+            if isinstance(event, Exception):
+                raise event
+            if event["type"] == "wait":     # for tests: until our code has sent something of this kind
+                while not any(event["for"] in json.dumps(message, ensure_ascii=False) for message in self.sent):
+                    await asyncio.sleep(0.01)
+                continue
+            yield json.dumps(event)

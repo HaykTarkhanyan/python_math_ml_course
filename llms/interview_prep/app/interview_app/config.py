@@ -28,13 +28,21 @@ SOUNDS = Path(os.environ.get("SOUNDS", PROJECT / "sounds"))    # every sentence 
 PRICE_PER_SPOKEN_SECOND = 25 * 18 / 1e6     # 25 sound tokens a second, $18 per million: Google's price from 1 January 2027
 MAX_RECORDING_BYTES = 6_000_000             # the page stops after 3 minutes, which is far less than this
 
-# the interview
+# the live interview: one speech-to-speech model over one open connection
+LIVE_MODEL = os.environ.get("LIVE_MODEL", "google/gemini-live-1")
+LIVE_URL = "wss://openrouter.ai/api/alpha/realtime"            # an alpha: it can change without notice
+LIVE_QUESTIONS = int(os.environ.get("LIVE_QUESTIONS", "5"))    # each with one to three follow-ups
+LIVE_MINUTES = float(os.environ.get("LIVE_MINUTES", "25"))     # then the interviewer wraps up; OpenRouter cuts at 30
+LIVE_MAX_COST = float(os.environ.get("LIVE_MAX_COST", "1.50"))
+SILENCE_SECONDS = 25                        # then the interviewer asks whether the candidate needs help
+
+# the interview question by question
 QUESTIONS_PER_INTERVIEW = int(os.environ.get("QUESTIONS_PER_INTERVIEW", "3"))        # each with one follow-up
 MAX_ANSWER_CHARS = 3000
 
 # what visitors may use
 REQUESTS_PER_MINUTE = int(os.environ.get("REQUESTS_PER_MINUTE", "20"))                # one visitor
-DAILY_BUDGET = float(os.environ.get("DAILY_BUDGET", "1.00"))                          # dollars, everybody together
+DAILY_BUDGET = float(os.environ.get("DAILY_BUDGET", "5.00"))                          # dollars, everybody together
 MAX_COST_PER_CALL = float(os.environ.get("MAX_COST_PER_CALL", "0.002"))               # the most one follow-up can cost
 MAX_COST_PER_RECORDING = 0.012              # 3 minutes of speech to text
 MAX_COST_PER_SENTENCE = 0.015               # half a minute of our voice

@@ -39,7 +39,7 @@ def server():
 def app(server, monkeypatch):
     """The app with fresh limits and a fake model. Tests change what they need."""
     monkeypatch.setattr(main, "client", FakeClient(seconds=0))
-    monkeypatch.setattr(main, "budget", Budget(cap=1.0))
+    monkeypatch.setattr(main, "budget", Budget(cap=10.0))
     monkeypatch.setattr(main, "request_limit", RequestLimit(per_minute=1000))
     return server
 

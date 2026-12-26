@@ -1,4 +1,4 @@
-"""All the SQL of the app. Two tables: an interview, and its turns (one thing asked, one answer)."""
+"""All the SQL of the app. An interview, and what was said in it: `turns` when it goes question by question, `lines` when it is live."""
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
@@ -20,6 +20,14 @@ CREATE TABLE IF NOT EXISTS turns (
     answer       text,                                           -- NULL = we are waiting for it
     answered_at  timestamptz,
     PRIMARY KEY (interview_id, position)
+);
+CREATE TABLE IF NOT EXISTS lines (
+    id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    interview_id uuid NOT NULL REFERENCES interviews ON DELETE CASCADE,
+    who          text NOT NULL CHECK (who IN ('interviewer', 'candidate')),
+    text         text NOT NULL,
+    question_id  text,                                           -- the question they were talking about
+    said_at      timestamptz NOT NULL DEFAULT now()
 );
 """
 
@@ -44,14 +52,15 @@ class Database:
     def close(self):
         self.pool.close()
 
-    def start_interview(self, topic, language, question_ids, first_turn):
+    def start_interview(self, topic, language, question_ids, first_turn=None):
         with self.pool.connection() as db:                       # both rows are saved, or neither
             interview = db.execute("""
                 INSERT INTO interviews (topic, language, question_ids)
                 VALUES (%s, %s, %s)
                 RETURNING id
             """, (topic, language, question_ids)).fetchone()
-            add_turn(db, interview["id"], 1, first_turn)
+            if first_turn:
+                add_turn(db, interview["id"], 1, first_turn)
         return interview["id"]
 
     def read_interview(self, interview_id):
@@ -67,7 +76,23 @@ class Database:
                 WHERE interview_id = %s
                 ORDER BY position
             """, (interview_id,)).fetchall()
+            interview["lines"] = db.execute("""
+                SELECT who, text, question_id FROM lines
+                WHERE interview_id = %s
+                ORDER BY id
+            """, (interview_id,)).fetchall()
         return interview
+
+    def add_line(self, interview_id, who, text, question_id):
+        with self.pool.connection() as db:
+            db.execute("""
+                INSERT INTO lines (interview_id, who, text, question_id)
+                VALUES (%s, %s, %s, %s)
+            """, (interview_id, who, text, question_id))
+
+    def finish(self, interview_id):
+        with self.pool.connection() as db:
+            finish(db, interview_id)
 
     def save_answer(self, interview_id, position, answer, next_turn):
         """Save the answer and what comes next: a new turn, or the end."""
@@ -85,11 +110,15 @@ class Database:
             if next_turn:
                 add_turn(db, interview_id, position + 1, next_turn)
             else:
-                db.execute("""
-                    UPDATE interviews
-                    SET finished_at = now()
-                    WHERE id = %s
-                """, (interview_id,))
+                finish(db, interview_id)
+
+
+def finish(db, interview_id):
+    db.execute("""
+        UPDATE interviews
+        SET finished_at = now()
+        WHERE id = %s
+    """, (interview_id,))
 
 
 def add_turn(db, interview_id, position, turn):

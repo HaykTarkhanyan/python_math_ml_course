@@ -9,6 +9,31 @@ this file holds the choice and a pointer.
 
 ---
 
+## #147 - A live interview, one speech-to-speech model, with the plan in our code
+
+**Date:** 2026-12-26 · **Status:** active, built. Instructor: "i want a full continues discussion like the person joins and full interview
+goes on" (Q148). Reopens what #146 rejected, a live connection, for this second kind of interview; question by question stays as it was.
+
+**Decision.** Gemini Live 1 through OpenRouter, voice Sadaltager, relayed by our server so that the key never reaches the page. The model
+talks; our code has the plan. A single tool, `next_step`, hands out one step at a time: the candidate's project, five questions of the
+bank, the candidate's own question, feedback. Our code ends the call three seconds after the last word of the feedback.
+
+**Why.** The instructor chose it by ear from two recordings of the same interview: the live model answered 1.0 to 1.2 s after the candidate, our three
+models in a row after 5.2 to 7.2 s. The plan is in the code because the first version left it to the model: in a real call it skipped the second question,
+gave no feedback and hung up in the middle of its goodbye. The tool holds the next step back while a question is unanswered: the model asked and went on in the
+same breath, and a rule in the prompt did not stop it. Measured: two questions, 4.3 minutes, $0.134, answers after 1.2 s (middle of 9).
+
+**Alternatives rejected.** Our three models in a row (cheaper, every part ours, too slow for a conversation); the same with Flash-Lite (not
+recorded); a tool that lets the model end the call.
+
+**Known limits.** OpenRouter calls the connection an alpha. A session may last 30 minutes, so the interviewer wraps up after 25. The model's own
+history does not know where it was interrupted. "Nobody speaks" is judged by loudness in our code, because the model announces speech only
+when it is interrupted.
+
+**What would change this.** The alpha ending or changing; an Armenian interviewer that judges better at the same speed.
+
+---
+
 ## #146 - The voice of the interview platform lives in the page: a "done" button instead of a silence threshold, and the text is sent, never the sound
 
 **Date:** 2026-12-26 · **Status:** active, built. Extends #145 (session 2 is ready before session 1 was held; instructor: "i want one for

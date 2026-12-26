@@ -1,22 +1,25 @@
-"""The app: start an interview, answer, read it at the end.
+"""The app: start an interview, hold it, read it at the end.
 
-Our code runs the interview: it decides what comes next. The model only writes the follow-up questions.
+There are two kinds. Live: a conversation, see live.py. Question by question: our code decides what comes next, and a model only writes
+the follow-up questions.
 """
+import asyncio
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import Body, FastAPI, Request
+from fastapi import Body, FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from interview_app import config
 from interview_app.database import AlreadyAnswered, Database
-from interview_app.errors import answer_politely
+from interview_app.errors import answer_politely, log, report
 from interview_app.interviewer import make_client, write_follow_up
 from interview_app.limits import Budget, Refused, RequestLimit
+from interview_app.live import LiveInterview, connect_to_model
 from interview_app.questions import QUESTIONS, TOPICS, choose
 from interview_app.voice import hear, speak
 
@@ -43,6 +46,7 @@ answer_politely(app)                                             # every failure
 class Start(BaseModel):
     topic: str
     language: Literal["hy", "en"]
+    live: bool = False
 
 
 class Answer(BaseModel):
@@ -67,6 +71,10 @@ def start(wanted: Start, request: Request):                      # def, not asyn
     if wanted.topic not in ("all", *TOPICS):
         raise Refused(422, "bad_request", "There is no such topic.")
 
+    if wanted.live:
+        question_ids = choose(wanted.topic, config.LIVE_QUESTIONS)
+        return {"id": database.start_interview(wanted.topic, wanted.language, question_ids)}
+
     question_ids = choose(wanted.topic, config.QUESTIONS_PER_INTERVIEW)
     first = ask_question(question_ids[0], wanted.language)
     interview_id = database.start_interview(wanted.topic, wanted.language, question_ids, first)
@@ -81,6 +89,8 @@ def start(wanted: Start, request: Request):                      # def, not asyn
 def answer(interview_id: UUID, given: Answer, request: Request):
     request_limit.check(request.client.host)
     interview = find(interview_id)
+    if not interview["turns"]:
+        raise Refused(422, "bad_request", "This is a live interview: it has no written answers.")
     turn = interview["turns"][-1]
     if turn["answer"] is not None or turn["position"] != given.position:
         raise AlreadyAnswered
@@ -95,18 +105,48 @@ def answer(interview_id: UUID, given: Answer, request: Request):
 
 @app.get("/interviews/{interview_id}")
 def read(interview_id: UUID):
-    """Question by question: what was asked and answered. What a good answer contains is shown only after the end."""
+    """What was said, and question by question what a good answer contains. That part is shown only after the end."""
     interview = find(interview_id)
     finished = interview["finished_at"] is not None
+    talked_about = {said["question_id"] for said in [*interview["turns"], *interview["lines"]]}
     parts = []
     for question_id in interview["question_ids"]:
+        if question_id not in talked_about:
+            continue
         turns = [turn for turn in interview["turns"] if turn["question_id"] == question_id]
         part = {"turns": [{"asked": turn["asked"], "answer": turn["answer"]} for turn in turns]}
         if finished:
+            part["question"] = QUESTIONS[question_id]["question"][interview["language"]]
             part["points"] = QUESTIONS[question_id]["points"][interview["language"]]
             part["lessons"] = QUESTIONS[question_id]["lessons"]
         parts.append(part)
-    return {"finished": finished, "parts": parts}
+    lines = [{"who": line["who"], "text": line["text"]} for line in interview["lines"]]
+    return {"finished": finished, "lines": lines, "parts": parts}
+
+
+@app.websocket("/interviews/{interview_id}/live")
+async def live(browser: WebSocket, interview_id: UUID):
+    """The conversation itself. Connecting again to an interview that has begun goes on where it stopped."""
+    await browser.accept()
+    try:
+        interview = await asyncio.to_thread(find, interview_id)
+        if interview["finished_at"] or interview["turns"]:
+            raise AlreadyAnswered
+        with budget.paying(config.LIVE_MAX_COST) as bill:
+            bill.cost = 0.0                                      # until the model tells us what it has cost so far
+            async with connect_to_model() as model:
+                conversation = LiveInterview(browser, model, interview, database)
+                try:
+                    await conversation.run()
+                finally:
+                    bill.cost = conversation.cost
+                    log.info("live interview: $%.3f", conversation.cost)
+        await browser.close()
+    except WebSocketDisconnect:
+        pass                                                     # the candidate has left. What was said is saved
+    except Exception as error:
+        await browser.send_json({"type": "problem", "code": report(error, "live interview").code})
+        await browser.close()
 
 
 # ---------------------------------------------------------------- the voice

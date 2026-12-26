@@ -1,5 +1,6 @@
-// The page of the interview: start, question and answer (again and again), and everything together at the end.
-// By voice it is the same interview. The question is read aloud, and what you say is written into the same text box.
+// The page: start, the interview, and everything together at the end. There are two kinds of interview:
+//   live                  a conversation, see live.js
+//   question by question  read or hear a question, type or say the answer, correct it, send it
 const $ = (id) => document.getElementById(id);
 
 let language = "hy";
@@ -13,14 +14,72 @@ let listening;          // the recording that is running, if any
 $("start").addEventListener("submit", (event) => {
   event.preventDefault();
   whileWaiting($("start"), async () => {
-    interview = await call("/interviews", { topic: $("topic").value, language });
+    const live = $("how").value === "live";
+    interview = await call("/interviews", { topic: $("topic").value, language, live });
+    if (live) return converse();
+
     $("start").hidden = true;
     $("voice").hidden = $("how").value !== "voice";
     ask(interview.turn);
   });
 });
 
-// ---------------------------------------------------------------- 2. the interview
+// ---------------------------------------------------------------- 2a. live
+let conversation;       // the call that is open, if any
+
+async function converse() {
+  const words = TEXTS[language];
+  const problem = $("call").querySelector(".problem");
+  const states = { waiting: words.waiting_for_call, listening: words.call_listening, speaking: words.call_speaking };
+
+  conversation = await joinCall(interview.id, {
+    state(name) {
+      $("face").className = name;
+      $("call_state").textContent = states[name];
+    },
+    level(value) { $("face").style.setProperty("--level", value); },
+    saying(text) { $("caption").textContent = text; },
+    line(who, text) { addLine($("lines"), who, text); },
+    finished: showReview,
+    problem(code) {
+      conversation = null;
+      problem.textContent = PROBLEMS[language][code] ?? PROBLEMS[language].broken;
+      $("hang_up").textContent = words.go_on;
+      $("hang_up").disabled = false;
+    },
+  });
+  problem.textContent = "";
+  $("hang_up").textContent = words.hang_up;
+  $("hang_up").disabled = false;
+  $("start").hidden = true;
+  $("call").hidden = false;
+}
+
+$("hang_up").addEventListener("click", async () => {
+  $("hang_up").disabled = true;
+  if (conversation) {
+    conversation.wrapUp();                                       // the interviewer gives the feedback and says goodbye
+    $("hang_up").textContent = TEXTS[language].wrapping_up;
+    return;
+  }
+  try {
+    await converse();                                            // the connection was lost: go on where we stopped
+  } catch (error) {
+    $("call").querySelector(".problem").textContent = error.message;
+    $("hang_up").disabled = false;
+  }
+});
+
+function addLine(place, who, text) {
+  // one sentence may come in several pieces: they belong to the same line as long as nobody else speaks
+  const last = place.lastElementChild;
+  if (last?.classList.contains(who)) return last.append(` ${text}`);
+  const line = element("p", `line ${who}`);
+  line.append(element("b", "", `${TEXTS[language][who]}: `), text);
+  place.append(line);
+}
+
+// ---------------------------------------------------------------- 2b. question by question
 function ask(next) {
   turn = next;
   $("where").textContent = whereAreWe();
@@ -103,19 +162,24 @@ function whereAreWe() {
 
 // ---------------------------------------------------------------- 3. the end
 async function showReview() {
-  const { parts } = await call(`/interviews/${interview.id}`);
+  const { parts, lines } = await call(`/interviews/${interview.id}`);
   const again = element("button", "", TEXTS[language].again);
   again.addEventListener("click", () => location.reload());
 
   $("review").replaceChildren(element("h2", "", TEXTS[language].finished), ...parts.map(reviewCard), again);
+  if (lines.length) {
+    const whole = element("section");
+    for (const { who, text } of lines) addLine(whole, who, text);
+    $("review").append(element("h2", "", TEXTS[language].conversation), whole);
+  }
   $("review").hidden = false;
-  $("turn").hidden = true;
-  $("past").hidden = true;
+  for (const id of ["turn", "past", "call", "lines"]) $(id).hidden = true;
   scrollTo(0, 0);
 }
 
 function reviewCard(part) {
   const card = element("div", "card");
+  if (!part.turns.length) card.append(element("p", "asked", part.question));       // live: the words were free, this is the question behind them
   for (const { asked, answer } of part.turns) card.append(element("p", "asked", asked), element("p", "said", answer));
 
   const points = element("ul");

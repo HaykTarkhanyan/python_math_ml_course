@@ -4,6 +4,7 @@ import logging
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from openai import APIStatusError, APITimeoutError
+from websockets.exceptions import ConnectionClosed, InvalidStatus
 
 from interview_app import config
 from interview_app.database import AlreadyAnswered
@@ -22,9 +23,19 @@ def explain(error):
         return Refused(504, "timeout", "The interviewer did not answer in time. Send your answer again.")
     if isinstance(error, APIStatusError) and error.status_code == 429:
         return Refused(503, "busy", "The interviewer is busy. Try again in a moment.", retry_after=20)
-    if isinstance(error, APIStatusError) and error.status_code in (402, 403):    # our key is empty or not allowed
+    if isinstance(error, (ConnectionClosed, ConnectionError)):
+        return Refused(503, "connection_lost", "The connection to the interviewer broke. Join again to go on.")
+    status = error.response.status_code if isinstance(error, InvalidStatus) else getattr(error, "status_code", None)
+    if status in (402, 403):                                     # our key is empty or not allowed
         return Refused(503, "unavailable", "The interviewer is not available right now. The owner has to fix this.")
     return Refused(500, "broken", "Something broke on our side. Send your answer again.")
+
+
+def report(error, where):
+    """The reason goes to our log: the type and the status, never the message. That can contain what the candidate said."""
+    refused = explain(error)
+    log.error("%s: %s, because of %s %s", where, refused.code, type(error).__name__, getattr(error, "status_code", ""))
+    return refused
 
 
 def answer_politely(app):
@@ -33,10 +44,7 @@ def answer_politely(app):
         try:
             return await call_next(request)
         except Exception as error:
-            refused = explain(error)
-            # the type and the status, never the message: it can contain the candidate's answer
-            log.error("%s %s: %s, because of %s %s", request.method, request.url.path, refused.code, type(error).__name__,
-                      getattr(error, "status_code", ""))
+            refused = report(error, f"{request.method} {request.url.path}")
             headers = {"Retry-After": str(refused.retry_after)} if refused.retry_after else None
             return JSONResponse({"error": refused.code, "message": refused.message}, refused.status, headers)
 
