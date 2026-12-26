@@ -21,6 +21,9 @@ typeset it, in DejaVu Sans, which covers the Armenian block.
   17 IDEA  the whole loop, with the detector and the interruption
   18 REAL  Armenian with English terms: ten clips of our own lectures (interview_prep/speech_test)
   20 REAL  what a long live conversation costs, turn by turn (19 is a screenshot of the project's page)
+  21 REAL  PCM and WAV: numbers and label of one of our own files
+  22 IDEA  the whole answer first: round numbers (1 s to write, 2 s to make, 4 s to hear a sentence)
+  23 IDEA  the same work sentence by sentence
 
 Run (~15 s): ./ma/.venv/Scripts/python.exe llms/05_voice/py_src/v12_figs.py [01 05 ...]
 """
@@ -567,6 +570,70 @@ def fig20():
     ax.text(end + 4, 1.25, "only goodbyes", ha="left", va="top", fontsize=6.5, color="#555555")
     ax.set(xlabel="turns of the interviewer", ylabel="dollars so far", xlim=(0, n + 1), ylim=(0, 1.3))
     save(fig, "v12_20_live_cost")
+
+
+def fig21():
+    q = json.loads((V.DATA / "questions.json").read_text(encoding="utf-8"))["questions"]["ararat"]
+    file = (V.DATA / q["wav"]).read_bytes()
+    channels, rate, bits = (int.from_bytes(file[a:b], "little") for a, b in ((22, 24), (24, 28), (34, 36)))
+    sound, _ = V.read_wav(V.DATA / q["wav"])
+    start = int(np.argmax(np.abs(sound[8000:24000]))) + 8000 - 16           # the same numbers as on the right of figure 15
+    numbers = [f"{x:,}" for x in sound[start:start + 5]] + ["..."]
+    fig, ax = plt.subplots(figsize=(5.6, 1.35))
+    ax.axis("off")
+    ax.set(xlim=(0, 14), ylim=(0, 3.1))
+
+    def row(y, x0, name):
+        ax.text(0, y + 0.45, name, fontsize=10, fontweight="bold", va="center")
+        for k, number in enumerate(numbers):
+            x = x0 + k * 1.3
+            ax.add_patch(FancyBboxPatch((x, y), 1.2, 0.9, boxstyle="round,pad=0,rounding_size=0.12", fc="#dbe4f7", ec=BLUE, lw=0.7))
+            ax.text(x + 0.6, y + 0.45, number, ha="center", va="center", fontsize=6.1)
+
+    row(1.95, 6.2, "PCM")
+    row(0.35, 6.2, "WAV")
+    ax.add_patch(FancyBboxPatch((1.4, 0.35), 4.65, 0.9, boxstyle="round,pad=0,rounding_size=0.12", fc="#fdebc4", ec=ORANGE, lw=1.0))
+    ax.text(3.72, 0.8, f"{channels} channel, {rate:,} a second,\n{bits} bits (2 bytes) each", ha="center", va="center", fontsize=6.6)
+    ax.text(3.72, 0.02, "the label: 44 bytes", ha="center", va="center", fontsize=6.5, color="#555555")
+    ax.text(10.1, 0.02, f"the sound: {len(sound):,} numbers, {2 * len(sound):,} bytes", ha="center", va="center", fontsize=6.5, color="#555555")
+    save(fig, "v12_21_pcm_wav")
+
+
+WRITE, MAKE, HEAR, SENTENCES = 1, 2, 4, 3       # seconds for one sentence, and how many: round numbers for figures 22 and 23
+
+
+def timeline(rows, first_sound, name):
+    """rows: what each of the three does, as the start of every sentence and its length."""
+    colors = (RED, BLUE, ORANGE)
+    fig, ax = plt.subplots(figsize=(5.7, 1.4))
+    for y, (label, starts, length) in zip((2, 1, 0), rows):
+        for k, start in enumerate(starts):
+            ax.barh(y, length, left=start, height=0.62, color=colors[k], alpha=0.85, ec="white", lw=1.2)
+            ax.text(start + length / 2, y, str(k + 1), ha="center", va="center", color="white", fontsize=8, fontweight="bold")
+        ax.text(-0.3, y, label, ha="right", va="center", fontsize=7.5)
+    ax.axvline(first_sound, color="#333333", lw=1, ls="--")
+    ax.text(first_sound, 2.52, f"first sound: {first_sound} s", ha="center", va="bottom", fontsize=7.5, fontweight="bold")
+    end = SENTENCES * (WRITE + MAKE + HEAR)
+    ax.set(xlim=(0, end + 0.2), ylim=(-0.45, 2.5), yticks=[], xticks=range(0, end + 1, 1 if end < 15 else 3), xlabel="seconds since the question was understood")
+    ax.spines["left"].set_visible(False)
+    save(fig, name)
+
+
+def fig22():
+    writes = [k * WRITE for k in range(SENTENCES)]
+    makes = [SENTENCES * WRITE + k * MAKE for k in range(SENTENCES)]
+    first = SENTENCES * (WRITE + MAKE)
+    hears = [first + k * HEAR for k in range(SENTENCES)]
+    timeline([("the model writes", writes, WRITE), ("the voice makes sound", makes, MAKE), ("the user hears", hears, HEAR)], first, "v12_22_whole_first")
+
+
+def fig23():
+    writes, makes, hears = [], [], []
+    for k in range(SENTENCES):
+        writes.append(k * WRITE)
+        makes.append(max(writes[k] + WRITE, makes[-1] + MAKE if makes else 0))        # when it is written and the voice is free
+        hears.append(max(makes[k] + MAKE, hears[-1] + HEAR if hears else 0))          # when it is made and the one before has been heard
+    timeline([("the model writes", writes, WRITE), ("the voice makes sound", makes, MAKE), ("the user hears", hears, HEAR)], hears[0], "v12_23_by_sentence")
 
 
 if __name__ == "__main__":
