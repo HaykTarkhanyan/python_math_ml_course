@@ -116,9 +116,9 @@ if __name__ == "__main__":
     runs = int(sys.argv[1]) if len(sys.argv) > 1 else 1
     V.connect()
     out = json.loads(OUT.read_text(encoding="utf-8")) if OUT.exists() else {}
-    out["date"], out["now"] = time.strftime("%Y-%m-%d"), []
+    out.setdefault("now", [])                                     # earlier runs stay
     for _ in range(runs):
         for scene in SCENES:
-            out["now"].append(play(scene))
+            out["now"].append({**play(scene), "date": time.strftime("%Y-%m-%d")})
             OUT.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     log.info(f"finished in {now():.0f} s, ledger ${V.spent():.4f}")

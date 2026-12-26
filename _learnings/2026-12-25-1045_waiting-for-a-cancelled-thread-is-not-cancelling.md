@@ -8,7 +8,8 @@ and 3.7 s behind the microphone, and the next answer came 6.9 s after the user's
 arrived, and it was blocked in `queue.get()` until the voice service had made the whole clip.
 
 **Fix.** Every wait has to notice the cancel: `get(timeout=0.05)` in a loop that checks the event, no new request after it, and
-`join(0.2)` instead of `join()`. Now: at most 0.26 s behind, next answer after 4.2 s (one run each, `results/v12_bargein_live.json`).
+`join(0.2)` instead of `join()`. Now: at most 0.42 s behind in 4 runs; the next
+answer after 4.2 and 5.6 s (`results/v12_bargein_live.json`). One run had suggested a bigger gain than two did.
 
 **Why the tests missed it.** The fake services answered at once, so there was nothing to wait for. A fake that stands in for a slow
 service has to be slow.
