@@ -33,8 +33,12 @@ LIVE_MODEL = os.environ.get("LIVE_MODEL", "google/gemini-live-1")
 LIVE_URL = "wss://openrouter.ai/api/alpha/realtime"            # an alpha: it can change without notice
 LIVE_QUESTIONS = int(os.environ.get("LIVE_QUESTIONS", "5"))    # each with one to three follow-ups
 LIVE_MINUTES = float(os.environ.get("LIVE_MINUTES", "25"))     # then the interviewer wraps up; OpenRouter cuts at 30
-LIVE_MAX_COST = float(os.environ.get("LIVE_MAX_COST", "1.50"))
-SILENCE_SECONDS = 25                        # then the interviewer asks whether the candidate needs help
+LIVE_MAX_COST = float(os.environ.get("LIVE_MAX_COST", "1.50"))  # dollars, set aside for one interview
+LIVE_WRAP_UP_COST = 0.8 * LIVE_MAX_COST     # then the interviewer wraps up: the rest pays for the feedback
+SILENCE_SECONDS = 25                        # nobody speaks: the interviewer asks whether the candidate needs help
+QUIET_BEFORE_FEEDBACK = 2                   # seconds after the candidate's own question was answered
+QUIET_AFTER_FEEDBACK = 3                    # seconds after the last word, then our code ends the call
+LONGEST_END = 90                            # seconds for the feedback and the goodbye, whatever happens
 
 # the interview question by question
 QUESTIONS_PER_INTERVIEW = int(os.environ.get("QUESTIONS_PER_INTERVIEW", "3"))        # each with one follow-up

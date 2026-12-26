@@ -1,7 +1,7 @@
 """The live interview: a real conversation, with nothing to press.
 
 The browser is connected to us, and we are connected to one speech-to-speech model. Sound goes through in both directions all the time.
-The model does the talking, our code has the plan: the model gets every step from it, through a tool, and our code ends the call.
+The model does the talking. What comes next is decided in plan.py, and this file also ends the call.
 """
 import asyncio
 import base64
@@ -14,7 +14,7 @@ from starlette.websockets import WebSocketDisconnect
 
 from interview_app import config
 from interview_app.fake_model import FakeLiveModel
-from interview_app.questions import QUESTIONS
+from interview_app.plan import STEPS, Plan
 
 BYTES_PER_SECOND = 48_000                   # both ways: 24,000 numbers a second, two bytes each
 LOUD = 1_500                                # of 32,768: a voice is far above it, a quiet room below
@@ -48,16 +48,6 @@ TOOLS = [{
     "description": "The current step is done. Returns what to do next.",
     "parameters": {"type": "object", "properties": {}},
 }]
-STEPS = {                                   # the steps around the questions
-    "project": "Ask them to tell you shortly about a machine learning project they have done. Ask one or two questions about it.",
-    "their question": "Ask whether they have a question for you, and answer it shortly. This is a practice interview: there is no company, "
-                      "no team and no later answer. If they ask about those, say so, and say what is usual in such jobs instead. "
-                      "Do not say goodbye yet: call next_step, the feedback comes after this.",
-    "feedback": "Give honest feedback in three or four sentences: what was good, with an example from this conversation, and what to study. "
-                "Then thank them and say goodbye. This is the last thing you say.",
-}
-NOT_YET = """This step is not done. If you have not asked yet, ask now. If you have asked, say nothing and wait for the answer.
-If they have just answered, react to it and call next_step again."""
 OPENING = "(The candidate has joined. Begin with the greeting.)"
 SILENCE = """(Nobody has said anything for a while. If this step is done, call next_step.
 If the candidate is thinking, ask kindly whether they need more time or a simpler question.)"""
@@ -74,44 +64,37 @@ def connect_to_model():
     return websockets.connect(f"{config.LIVE_URL}?model={config.LIVE_MODEL}", additional_headers=headers, max_size=None)
 
 
+def session_settings(language):
+    """What the model is told once, before anybody speaks."""
+    sound = {"type": "audio/pcm", "rate": 24_000}
+    return {
+        "type": "realtime",
+        "instructions": RULES.format(language=LANGUAGES[language]),
+        "output_modalities": ["audio"],
+        "audio": {
+            "input": {"format": sound, "turn_detection": {"type": "server_vad"}, "transcription": {}},
+            "output": {"format": sound, "voice": config.VOICE},
+        },
+        "tools": TOOLS,
+    }
+
+
 class LiveInterview:
     """One conversation. `browser` and `model` are the two open connections."""
 
     def __init__(self, browser, model, interview, database):
         self.browser, self.model, self.database = browser, model, database
         self.id, self.language, self.lines = interview["id"], interview["language"], interview["lines"]
-
-        asked = [line["question_id"] for line in self.lines if line["question_id"]]
-        self.question_id = asked[-1] if asked else None          # the one we are talking about
-        questions = [i for i in interview["question_ids"] if i not in asked]
-        self.plan = [*([] if self.lines else ["project"]), *questions, "their question", "feedback"]
+        self.plan = Plan(interview["question_ids"], self.language, self.lines)
 
         self.saying = ""                                         # what the interviewer is saying right now
-        self.step = {"step": "greeting"}                         # what next_step gave out last
-        self.spoke_last = None
-        self.answered = False                                    # has the candidate said anything since that step, or since the last question?
         self.silent_since = time.monotonic()                     # nobody speaks since then; in the future while a voice is still playing
         self.asked_if_there = False
-        self.last_step = False                                   # the model has been told to give the feedback
-        self.feedback_since = None                               # this is when it began to
-        self.feedback_given = False
+        self.giving_feedback = self.feedback_given = False
         self.cost = 0.0
 
     async def run(self):
-        await self.send("session.update", session={
-            "type": "realtime",
-            "instructions": RULES.format(language=LANGUAGES[self.language]),
-            "output_modalities": ["audio"],
-            "audio": {
-                "input": {
-                    "format": {"type": "audio/pcm", "rate": 24_000},
-                    "turn_detection": {"type": "server_vad"},
-                    "transcription": {},
-                },
-                "output": {"format": {"type": "audio/pcm", "rate": 24_000}, "voice": config.VOICE},
-            },
-            "tools": TOOLS,
-        })
+        await self.send("session.update", session=session_settings(self.language))
         if self.lines:
             await self.tell(GO_ON.format(lines="\n".join(f"{line['who']}: {line['text']}" for line in self.lines)))
         else:
@@ -139,115 +122,95 @@ class LiveInterview:
             "type": "message", "role": "user", "content": [{"type": "input_text", "text": note}]})
         await self.send("response.create")
 
+    async def wrap_up(self):
+        if not self.plan.at_the_end:
+            self.plan.skip_to_feedback()
+            await self.tell(WRAP_UP)
+
+    async def keep(self, who, text):
+        text = " ".join(text.split())
+        if text:
+            await asyncio.to_thread(self.database.add_line, self.id, who, text, self.plan.question_id)
+            await self.browser.send_json({"type": "line", "who": who, "text": text})
+
     # ------------------------------------------------------------ the three jobs
     async def hear_the_candidate(self):
         while True:
             message = await self.browser.receive()
             if message["type"] == "websocket.disconnect":
                 raise WebSocketDisconnect
-            if sound := message.get("bytes"):
-                if max(array("h", sound), key=abs, default=0) > LOUD:
-                    # we listen ourselves: the model tells us that somebody speaks only when it is interrupted
-                    self.silent_since, self.asked_if_there = max(self.silent_since, time.monotonic()), False
-                await self.send("input_audio_buffer.append", audio=base64.b64encode(sound).decode())
-            elif message.get("text") == "wrap_up":
+            if message.get("text") == "wrap_up":
                 await self.wrap_up()
+            elif sound := message.get("bytes"):
+                if is_loud(sound):                               # the model tells us that somebody speaks only when it is interrupted
+                    self.silent_since = max(self.silent_since, time.monotonic())
+                    self.asked_if_there = False
+                await self.send("input_audio_buffer.append", audio=base64.b64encode(sound).decode())
 
     async def hear_the_model(self):
         async for message in self.model:
             await self.on_event(json.loads(message))
-        if not self.feedback_since:
+        if not self.plan.at_the_end:
             raise ConnectionError("the model closed the connection")
 
     async def watch_the_clock(self):
-        started = time.monotonic()
+        """Once a second: is it over, is it time for the feedback, or has everybody gone silent?"""
+        started, end_began = time.monotonic(), None
         while True:
             await asyncio.sleep(1)
             now = time.monotonic()
             quiet = now - self.silent_since                      # seconds
-            if self.feedback_given and quiet > 3:
-                return                                           # the last word has been heard: the interview is over
-            if self.feedback_since and now - self.feedback_since > 90:
-                return                                           # and it does not end in an exchange of goodbyes
-            if now - started > config.LIVE_MINUTES * 60 or self.cost > config.LIVE_MAX_COST * 0.8 or self.questions_are_over(quiet):
+
+            if self.plan.at_the_end:
+                end_began = end_began or now
+                if self.feedback_given and quiet > config.QUIET_AFTER_FEEDBACK:
+                    return                                       # the last word has been heard
+                if now - end_began > config.LONGEST_END:
+                    return                                       # and it does not turn into an exchange of goodbyes
+            elif self.limit_reached(now - started) or self.plan.feedback_is_due(quiet):
                 await self.wrap_up()
             elif quiet > config.SILENCE_SECONDS and not self.asked_if_there:
                 self.asked_if_there = True                       # once, until somebody speaks again
-                self.answered = True                             # no answer is an answer too: the next step may come
+                self.plan.nobody_answers()
                 await self.tell(SILENCE)
 
-    def questions_are_over(self, quiet):
-        # after the candidate's own question the model likes to say goodbye by itself and to forget the feedback
-        if self.step["step"] != "their question" or self.spoke_last != "interviewer":
-            return False
-        return quiet > (2 if self.answered else config.SILENCE_SECONDS)
-
-    async def wrap_up(self):
-        if not self.last_step:
-            self.last_step = True
-            await self.tell(WRAP_UP)
+    def limit_reached(self, seconds):
+        return seconds > config.LIVE_MINUTES * 60 or self.cost > config.LIVE_WRAP_UP_COST
 
     # ------------------------------------------------------------ what the model can tell us
     async def on_event(self, event):
         kind = event["type"]
-        if kind == "response.output_audio.delta":                # a piece of its voice
+        if kind == "response.created":                           # it begins to speak
+            self.giving_feedback = self.plan.at_the_end
+        elif kind == "response.output_audio.delta":              # a piece of its voice
             sound = base64.b64decode(event["delta"])
             self.silent_since = max(self.silent_since, time.monotonic()) + len(sound) / BYTES_PER_SECOND
             await self.browser.send_bytes(sound)
         elif kind == "response.output_audio_transcript.delta":   # the same in words
             self.saying += event["delta"]
-            if "?" in event["delta"] or "՞" in event["delta"]:
-                self.answered = False
+            self.plan.interviewer_said(event["delta"])
             await self.browser.send_json({"type": "saying", "text": self.saying})
-        elif kind == "response.created" and self.last_step and not self.feedback_since:
-            self.feedback_since = time.monotonic()
-        elif kind == "response.done":
+        elif kind == "response.done":                            # it has finished, or was interrupted
+            self.feedback_given = self.feedback_given or bool(self.giving_feedback and self.saying)
             await self.keep("interviewer", self.saying)
-            self.feedback_given = bool(self.feedback_since and self.saying) or self.feedback_given
             self.saying = ""
         elif kind == "input_audio_buffer.speech_started":        # the candidate interrupts: whatever is still playing has to stop
             self.silent_since = time.monotonic()
             await self.browser.send_json({"type": "interrupted"})
-        elif kind == "conversation.item.input_audio_transcription.completed":
-            self.answered = True
+        elif kind == "conversation.item.input_audio_transcription.completed":        # what the candidate has said
+            self.plan.candidate_said()
             await self.keep("candidate", event.get("transcript") or "")
-        elif kind == "response.function_call_arguments.done":
+        elif kind == "response.function_call_arguments.done":    # it asks for the next step, the only tool it has
             await self.send("conversation.item.create", item={
                 "type": "function_call_output",
                 "call_id": event["call_id"],
-                "output": json.dumps(self.next_step(), ensure_ascii=False),
+                "output": json.dumps(self.plan.next_step(), ensure_ascii=False),
             })
         elif kind == "openrouter.session.cost":
             self.cost = event["cost_dollars"]
         elif kind == "error":
             raise ConnectionError(f"the model reports {event['error'].get('code')}")
 
-    def next_step(self):
-        # the model likes to ask and to go on in the same breath, or to take two steps at once
-        if not self.answered:
-            return {"step": "not yet", "do": NOT_YET, "the step": self.step}
 
-        self.step, self.answered = self.take_step(), False
-        return self.step
-
-    def take_step(self):
-        step = self.plan.pop(0) if self.plan else "feedback"
-        self.question_id = step if step in QUESTIONS else None
-        if step == "feedback":
-            self.last_step = True
-        if step in STEPS:
-            return {"step": step, "do": STEPS[step]}
-
-        question = QUESTIONS[step]
-        return {
-            "step": "a question",
-            "question": question["question"][self.language],
-            "a good answer contains": question["points"]["en"],
-        }
-
-    async def keep(self, who, text):
-        text = " ".join(text.split())
-        if text:
-            self.spoke_last = who
-            await asyncio.to_thread(self.database.add_line, self.id, who, text, self.question_id)
-            await self.browser.send_json({"type": "line", "who": who, "text": text})
+def is_loud(sound):
+    return max(array("h", sound), key=abs, default=0) > LOUD

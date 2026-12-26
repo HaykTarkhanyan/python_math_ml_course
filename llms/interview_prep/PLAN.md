@@ -32,7 +32,7 @@ Each session ends with something that runs.
 | # | Session | At the end of the class |
 |---|---|---|
 | 1 | **An interview, typed.** 20 questions chosen by hand, the interviewer with follow-ups, every answer saved | a full interview on a page, by keyboard |
-| 2 | **Out loud.** The browser's microphone, the transcript you can correct, the spoken question | the same interview, spoken |
+| 2 | **Out loud.** The browser's microphone, the transcript you can correct, the spoken question; then a live conversation, with the plan in our code | the same interview, spoken, and a live one |
 | 3 | **Is the grade fair?** 30 answers graded by hand, then the model's grades next to them | a score we can defend, with a number for how often it agrees with people |
 | 4 | **Questions from our own course, and weak topics.** The question bank grows from 20 to a few hundred, with sources | the platform picks your next question |
 
@@ -82,6 +82,8 @@ the correct text.
 - **Money.** An interview of 8 questions with follow-ups costs about $0.12 from January, when Google doubles the price of our voice:
   about $0.07 voice, $0.04 speech to text, under $0.01 for the model. That assumes answers of 40 seconds and voice turns of 10. 30
   people doing 5 interviews each: about $18.
+- **A live interview costs more:** about 1 cent a turn and rising, 13 cents for two questions in 4.3 minutes. It needs its own limits, in minutes
+  and in dollars (#147).
 - **Voices are personal data.** We save the text, not the recording.
 - **The repository is public.** The code is public; what people answered is not.
 
@@ -89,5 +91,5 @@ the correct text.
 
 1. The mixed-speech test: the hosted recognizers catch 7 to 9 of 9 English terms, the free one on the laptop 4 (`speech_test/README.md`).
 2. A spoken interviewer in the terminal (`voice_demo.py`), and since 26 December the voice in the page itself (#146) and a live interview, a conversation with nothing to press (#147).
-3. The app of session 1: 20 questions with their points, checked against the decks, the page, 56 tests (`app/`).
-4. The outline of session 1 (`SESSION_1_OUTLINE.md`).
+3. The app of session 1: 23 questions with their points, checked against the decks, the page, 67 tests (`app/`).
+4. The outlines of session 1 (`SESSION_1_OUTLINE.md`) and session 2 (`SESSION_2_OUTLINE.md`).

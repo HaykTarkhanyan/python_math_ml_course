@@ -26,6 +26,10 @@ A rule in the prompt ("never call it in the same breath as a question") made it 
 **Test runs need their own limit.** The app's limit ($1.20) is right for a person and far too high for a test that nobody watches: set
 `LIVE_MAX_COST=0.25` and `LIVE_MINUTES=5` for a run with a synthetic candidate, and test the ending alone with `LIVE_QUESTIONS=0`.
 
+**It may also skip a tool that it needs.** The voice lesson's question about Ararat, one tool, nothing else to do: on 22 December Gemini Live asked for
+the weather in 12 of 12 runs, on 26 December in 3 of 5. Without it, one answer said the opposite of the checked ones, in the same calm voice
+(`llms/05_voice/results/v12_realtime_no_tool.json`). If an answer must rest on a tool, our code has to look at the log of calls.
+
 **Two facts about the events that cost time.**
 
 - `input_audio_buffer.speech_started` comes only when the candidate interrupts, not whenever they speak. "Nobody has said anything for 25 seconds"

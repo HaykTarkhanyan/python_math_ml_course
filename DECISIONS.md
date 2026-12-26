@@ -33,6 +33,9 @@ recorded); a tool that lets the model end the call.
 history does not know where it was interrupted. "Nobody speaks" is judged by loudness in our code, because the model announces speech only
 when it is interrupted.
 
+**Later the same day** (review, Q149): the decisions moved out of `live.py` into `plan.py`, a class without sound or network that ten tests check in
+0.1 s. That uncovered a bug: when the time was up and the model asked for one more step, it still got a question. Now only the feedback is left.
+
 **What would change this.** The alpha ending or changing; an Armenian interviewer that judges better at the same speed.
 
 ---

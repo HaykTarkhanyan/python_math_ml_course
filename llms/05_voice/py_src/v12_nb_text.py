@@ -77,6 +77,8 @@ for name, q in questions.items():
 ## A. Sound is a list of numbers
 
 16,000 numbers a second, each the position of the microphone's membrane at that moment.
+
+> **Work it out before you run.** The question below takes 2.3 seconds. How many numbers is that? At two bytes each, how many kilobytes?
 """)
     code(r"""
 question, rate = read_wav(DATA / questions["ararat"]["wav"])
@@ -172,6 +174,9 @@ voice **makes the whole clip first and then sends it**. Remember this for part D
 
 The simplest version first: every stage waits for the one before it. `turn_in_order` puts the three calls together, and a stopwatch
 writes down when each thing happened.
+
+> **Predict before you run.** Ears, model, tool, mouth: which one will take the longest? Write your order down. The answer is in the
+> second cell after this one, and five runs of it a little later.
 """)
     show("hear", "Stopwatch", "note_tools", "turn_in_order")
     code(r"""
@@ -310,6 +315,9 @@ for piece in agent_stream("Ինչո՞ւ է երկինքը կապույտ։"):
 """)
     md(r"""
 A voice cannot read half a word, so we collect the pieces into **sentences** and send each one as soon as it is complete.
+
+> **Predict before you run.** Below the function, an English and an Armenian text of two sentences each are split. First with `. ! ?`, as
+> every tutorial does. How many sentences will that find in the Armenian text?
 """)
     show("sentences", before='LATIN_ENDS, ARMENIAN_ENDS = ".!?", "։:.!?"')
     code(r"""
@@ -355,7 +363,10 @@ print("sentences ready at", [p["ready"] for p in turn["spoken"]], "| silence ins
 Audio(np.frombuffer(sound, dtype=np.int16), rate=24000)
 """)
     md(r"""
-All versions, each changing one thing:
+All versions, each changing one thing.
+
+> **Predict before you run.** One after another, the question without a tool took 7.5 s. What is left when we stream? And when the first
+> sentence is short as well?
 """)
     code(r"""
 VERSIONS = {"one_after_another": "one after another", "streamed": "streamed", "short_first": "+ short first sentence",
@@ -413,6 +424,8 @@ Audio(speech, rate=16000)
     md(r"""
 How long must a silence be before we decide that the turn is over? Too short, and we cut people off in the middle of a
 sentence. Too long, and we add that wait to **every** answer.
+
+> **Predict before you run.** 40 sentences, read aloud. How many of them does a wait of 200 ms cut off in the middle? And 500 ms?
 """)
     code(r"""
 for s in load("v12_vad.json")["sweep"]:
@@ -466,9 +479,19 @@ model itself decides when you have finished. The tool is the same function. Firs
 """)
     show("realtime_session", "realtime_cost", before='REALTIME, REALTIME_PRICES = voice_lib.REALTIME, voice_lib.REALTIME_PRICES')
     md(r"""
-Then the conversation. Read `on_event` first: it is the list of everything the model can tell us, and what we do about it.
+Then our side of the line: ten times a second we send a tenth of a second of sound, and we keep sending when nobody speaks. The rest is
+a log of what happened when. Skim it.
 """)
-    show("RealtimeTurn", "realtime_turn", before="import base64\nimport itertools")
+    show("OpenLine", before="import base64\nimport itertools")
+    md(r"""
+**Read this one carefully.** `on_event` is the list of everything the model can tell us, and what we do about it: a piece of its voice, a
+request for a tool, "I have finished", what it heard, an error.
+""")
+    show("RealtimeTurn")
+    md(r"""
+And one question from start to end: open the line, say what the model has to know, talk and listen at the same time.
+""")
+    show("realtime_turn")
     code(r"""
 # ~15 s, $0.005; the times count from the end of the question
 turn, sound = await realtime_turn(question, "google/gemini-live-1", show=lambda when, kind: print(f"   {when}  {kind}"))
@@ -509,14 +532,28 @@ the same weather service. GPT-Realtime's quick first sound there is "one moment"
 instead of tomorrow, and talked for 21 seconds after being told to use one or two sentences. That is one session per question: it shows
 what can happen, not how often.
 
+**Look at the `tools` line of the run above.** If it is empty, the model did not ask for the weather and talked about it anyway. On 22 December
+Gemini Live asked in all 12 runs; on 26 December it did not in 2 of 5, and one of those answers was the opposite of the checked ones: cloudy,
+probably not visible (`results/v12_realtime_no_tool.json`). The voice sounds equally sure. Only the log tells you, so let your code check it.
+
 What you give up: you cannot choose the voice you like, and when it mishears, the first sign is a strange answer. The endpoint is an alpha,
 so this part of the notebook may break first.
+
+Two things show up only in a longer conversation, when we built the live interviewer of our project (`llms/interview_prep/app`):
+
+- **The model does not keep a plan.** It skipped a question, and it said goodbye without the feedback it had been told to give. So the plan is
+  ordinary code (`plan.py`), and the model gets one step at a time from it, through a tool.
+- **Every turn is billed with the whole conversation before it.** The first turn cost 0.6 cents. Later, a goodbye of two words cost 1.0 to 1.3
+  cents, more than a real answer at the start (`results/v12_live_cost.json`).
 
 ---
 ## H. Can it hear Armenian?
 
 Every vendor lists Armenian. The question is how well, and the unit is the **word error rate**: the fewest wrong,
 missing and invented words that explain the difference (the edit distance, counted in words), divided by the number of words that were said.
+
+> **Do it by hand first.** Said: «Վաղը ժամը քանիսի՞ն է դասը։» Heard: «Վաղը ժամը քանիսին է դաս։» Five words. How many are wrong if the marks
+> count? And if they do not?
 """)
     show("tidy", "normalize", "word_errors", before=r'''
 HYPHENS = re.compile(r"[-֊‐‑–]")
@@ -565,6 +602,9 @@ display(Markdown("\n".join(rows)))
 """)
     md(r"""
 Which differences are real? Two models heard the same sentences, so we resample the sentences and look at the **gap**.
+
+> **Decide before you run.** Look at the table above and pick one pair of models that you would call different, and one pair that you would
+> call level.
 """)
     code(r"""
 for a, b in (("Gemini 3 Flash", "ElevenLabs Scribe v2"), ("NVIDIA FastConformer, this laptop", "ElevenLabs Scribe v2"),
@@ -596,7 +636,9 @@ for i in ("f08", "f22"):
 empty. The same open model served by another company reads the same clips. Nova-3 does something else: it stops before the
 end. A second of silence after the clip did not help, and we do not know the reason.
 
-**And now give them nothing to hear.** Ten seconds of silence, of faint hiss, of electrical hum:
+**And now give them nothing to hear.** Ten seconds of silence, of faint hiss, of electrical hum.
+
+> **Predict before you run.** What should a recognizer answer here? And what will a chat model answer that was asked to write down speech?
 """)
     code(r"""
 names = {"scribe_v2": "Scribe v2", "gemini_3_flash": "Gemini 3 Flash", "mai_transcribe": "MAI-Transcribe 2.5", "nvidia": "NVIDIA",
@@ -634,6 +676,9 @@ print(f"speed: {characters / seconds:.1f} characters a second, {characters / sec
     md(r"""
 **One known mistake.** In a real video this voice read «2 մոդել» as «քսան մոդել», because a 20 followed in the same sentence.
 That changes a fact, and no listener can notice it. Was it bad luck?
+
+> **Predict before you run.** We asked for the sentence five more times with the digit and five times with the word. How often does the voice
+> say "twenty models" in each case?
 """)
     code(r"""
 for form in ("digits", "words"):

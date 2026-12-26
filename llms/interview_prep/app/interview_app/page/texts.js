@@ -83,6 +83,7 @@ const TOPICS = {
     clustering: "Clustering և PCA",
     neural_networks: "Նեյրոնային ցանցեր",
     llm: "LLM-ներ",
+    voice: "Ձայնային օգնականներ",
   },
   en: {
     all: "All topics",
@@ -92,6 +93,7 @@ const TOPICS = {
     clustering: "Clustering and PCA",
     neural_networks: "Neural networks",
     llm: "LLMs",
+    voice: "Voice assistants",
   },
 };
 

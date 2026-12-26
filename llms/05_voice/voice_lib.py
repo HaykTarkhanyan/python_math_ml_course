@@ -593,8 +593,8 @@ def realtime_cost(model, usage):
             + gave.get("text_tokens", 0) * price["text_out"] + gave.get("audio_tokens", 0) * price["audio_out"])
 
 
-class RealtimeTurn:
-    """One spoken question over one open connection. Both sides send small events; on_event says what we do with each of theirs."""
+class OpenLine:
+    """One open connection for one spoken question: how our side sends, and a log of what happened when."""
 
     def __init__(self, ws, model, show):
         self.ws, self.model, self.show = ws, model, show
@@ -618,6 +618,14 @@ class RealtimeTurn:
             piece = clip[start:start + tenth] if start < len(clip) else np.zeros(tenth, dtype=np.int16)
             await self.send("input_audio_buffer.append", audio=base64.b64encode(piece.tobytes()).decode())
             await asyncio.sleep(0.1)
+
+    def log_cost(self):
+        known = [realtime_cost(self.model, usage) for usage in self.log["usage"] if usage]
+        log_call("realtime", self.model, sum(known) if known else 0.005, usage=self.log["usage"], estimated=not known)
+
+
+class RealtimeTurn(OpenLine):
+    """Everything the model can tell us, and what we do about it."""
 
     async def on_event(self, event):
         # returns True when the answer is complete
@@ -654,10 +662,6 @@ class RealtimeTurn:
             self.log["tool_error"] = result["error"]
         await self.send("conversation.item.create", item={
             "type": "function_call_output", "call_id": event["call_id"], "output": json.dumps(result, ensure_ascii=False)})
-
-    def log_cost(self):
-        known = [realtime_cost(self.model, usage) for usage in self.log["usage"] if usage]
-        log_call("realtime", self.model, sum(known) if known else 0.005, usage=self.log["usage"], estimated=not known)
 
 
 async def realtime_turn(sound, model, show=lambda when, kind: None, patience=40):

@@ -20,6 +20,7 @@ typeset it, in DejaVu Sans, which covers the Armenian block.
   16 IDEA  inside the two new boxes: sound to text, text to sound
   17 IDEA  the whole loop, with the detector and the interruption
   18 REAL  Armenian with English terms: ten clips of our own lectures (interview_prep/speech_test)
+  20 REAL  what a long live conversation costs, turn by turn (19 is a screenshot of the project's page)
 
 Run (~15 s): ./ma/.venv/Scripts/python.exe llms/05_voice/py_src/v12_figs.py [01 05 ...]
 """
@@ -548,6 +549,24 @@ def fig18():
     for x, name in zip(xs, names):
         ax.text(x, -0.2, sum(t[name]["heard"] for t in data), fontsize=8, fontweight="bold", va="center")
     save(fig, "v12_18_own_speech")
+
+
+def fig20():
+    call = load("v12_live_cost.json")
+    dollars = [spent for _, spent in call["turns"]]
+    n, end = len(dollars), call["interview_ends_after_turn"]
+    x = np.arange(1, n + 1)
+    fig, ax = plt.subplots(figsize=(3.2, 2.3))
+    ax.axvspan(0, end, color=LIGHT, lw=0)
+    ax.plot(x, dollars, color=RED, lw=1.8)
+    ax.plot(x, x * dollars[0], color=GREY, lw=1.2, ls="--")
+    ax.annotate(f"${dollars[-1]:.2f}", (n, dollars[-1]), (-4, 0), textcoords="offset points", ha="right", va="center", color=RED, weight="bold")
+    ax.annotate(f"${dollars[end - 1]:.2f}", (end, dollars[end - 1]), (4, -7), textcoords="offset points", color=RED, weight="bold")
+    ax.text(n, 0.30, "if every turn cost\nas much as the first", ha="right", va="top", color="#555555", fontsize=6.5)
+    ax.text(end / 2, 1.25, "interview", rotation=90, ha="center", va="top", fontsize=6.5, color="#555555")
+    ax.text(end + 4, 1.25, "only goodbyes", ha="left", va="top", fontsize=6.5, color="#555555")
+    ax.set(xlabel="turns of the interviewer", ylabel="dollars so far", xlim=(0, n + 1), ylim=(0, 1.3))
+    save(fig, "v12_20_live_cost")
 
 
 if __name__ == "__main__":

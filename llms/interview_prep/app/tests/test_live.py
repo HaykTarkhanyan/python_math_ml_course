@@ -49,6 +49,15 @@ def hold(app, monkeypatch, events, interview=None, do=lambda browser: None):
                 return got, model.sent, interview
 
 
+def end_after(words):
+    """The candidate presses "end" when these words have appeared on the page."""
+    def do(browser):
+        while words not in (browser.receive().get("text") or ""):
+            pass
+        browser.send_text("wrap_up")
+    return do
+
+
 def steps(sent):
     """What our code answered when the model asked for the next step."""
     return [json.loads(m["item"]["output"]) for m in sent if m.get("item", {}).get("type") == "function_call_output"]
@@ -105,7 +114,7 @@ def test_the_model_cannot_end_the_interview_by_itself(app, monkeypatch):
 
 def test_the_review_covers_only_what_was_talked_about(app, monkeypatch):
     talk = [*DONE, *says("Your project?"), *DONE, *says("What is bagging?"), *heard("Many trees."), wait_for("has to end now"), CREATED]
-    _, _, interview = hold(app, monkeypatch, [*talk, *says("Goodbye!")], do=lambda browser: browser.send_text("wrap_up"))
+    _, _, interview = hold(app, monkeypatch, [*talk, *says("Goodbye!")], do=end_after("Many trees."))
     after = saved(app, interview)
     assert [(line["who"], line["text"]) for line in after["lines"]][3:5] == [("interviewer", "What is bagging?"), ("candidate", "Many trees.")]
     assert len(after["parts"]) == 1 and after["parts"][0]["points"] and after["parts"][0]["question"]
@@ -152,10 +161,16 @@ def test_the_candidate_can_ask_for_the_end(app, monkeypatch):
     assert notes(sent)[1].startswith("(The interview has to end now.")
 
 
+def test_after_the_end_was_asked_for_no_question_comes(app, monkeypatch):
+    talk = [*DONE, *says("Your project?"), wait_for("has to end now"), *DONE, CREATED, *says("Goodbye!")]     # it asks for one more step
+    _, sent, _ = hold(app, monkeypatch, talk, do=end_after("Your project?"))
+    assert [step["step"] for step in steps(sent)] == ["project", "feedback"]
+
+
 @pytest.mark.parametrize("setting, value, note", [
     ("SILENCE_SECONDS", 0, "Nobody has said anything"),
     ("LIVE_MINUTES", 0, "has to end now"),
-    ("LIVE_MAX_COST", 0.001, "has to end now"),
+    ("LIVE_WRAP_UP_COST", 0.001, "has to end now"),
 ])
 def test_the_clock(app, monkeypatch, setting, value, note):
     monkeypatch.setattr(config, setting, value)

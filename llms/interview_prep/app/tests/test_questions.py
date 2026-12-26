@@ -7,12 +7,14 @@ from interview_app.questions import QUESTIONS, TOPICS, choose
 
 
 def test_every_question_is_complete():
-    assert len(QUESTIONS) == 20
+    assert len(QUESTIONS) == 23
     for q in QUESTIONS.values():
         assert set(q) == {"id", "topic", "question", "points", "lessons"}, q["id"]
         assert q["question"]["en"].endswith(("?", ".")) and q["question"]["hy"].endswith("։"), q["id"]
         assert 3 <= len(q["points"]["en"]) == len(q["points"]["hy"]) <= 5, q["id"]
-        assert q["lessons"] and all(re.fullmatch(r"https://youtu\.be/[\w-]{11}", lesson["url"]) for lesson in q["lessons"]), q["id"]
+        # a lecture, or the slides of a lesson that has no recording yet
+        address = r"https://(youtu\.be/[\w-]{11}|github\.com/HaykTarkhanyan/python_math_ml_course/blob/main/[\w/]+\.pdf)"
+        assert q["lessons"] and all(re.fullmatch(address, lesson["url"]) for lesson in q["lessons"]), q["id"]
 
 
 def test_an_interview_never_repeats_a_question():
