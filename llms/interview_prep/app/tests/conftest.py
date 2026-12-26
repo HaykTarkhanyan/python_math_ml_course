@@ -1,5 +1,6 @@
-"""The tests use a real Postgres, the one in .env, but in a schema of their own that is thrown away. No model, no bill."""
+"""The tests use a real Postgres, the one in .env, but in a schema of their own that is thrown away. No models, no bill."""
 import os
+import tempfile
 import uuid
 
 import httpx
@@ -9,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 from psycopg.conninfo import make_conninfo
 
-os.environ.update(MODEL="fake", OPENROUTER_API_KEY="", FAKE_SECONDS="0")     # before the app is imported
+os.environ.update(MODEL="fake", OPENROUTER_API_KEY="", FAKE_SECONDS="0", SOUNDS=tempfile.mkdtemp())     # before the app is imported
 from interview_app import config  # noqa: E402
 
 if not config.DATABASE_URL:

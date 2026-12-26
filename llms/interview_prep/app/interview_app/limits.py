@@ -3,7 +3,11 @@ import math
 import threading
 import time
 from collections import defaultdict, deque
+from contextlib import contextmanager
 from datetime import datetime, timezone
+from types import SimpleNamespace
+
+from openai import APIStatusError
 
 
 class Refused(Exception):
@@ -48,6 +52,23 @@ class Budget:
         self.reserved = 0.0                 # calls that are running right now
         self.day = today()
         self.lock = threading.Lock()        # 30 visitors must not all see the same last cent
+
+    @contextmanager
+    def paying(self, most):
+        """Around one paid call. `most` is set aside before it; the caller writes the real price into bill.cost.
+
+        At the cap this raises before anything is sent. If the call breaks, all of `most` counts as spent: we may have to pay for it.
+        """
+        self.reserve(most)
+        bill = SimpleNamespace(cost=most)
+        try:
+            yield bill
+        except APIStatusError as error:
+            if error.status_code < 500:     # refused at the door: nothing was computed
+                bill.cost = 0.0
+            raise
+        finally:
+            self.settle(most, bill.cost)
 
     def reserve(self, dollars):
         with self.lock:

@@ -9,6 +9,26 @@ this file holds the choice and a pointer.
 
 ---
 
+## #146 - The voice of the interview platform lives in the page: a "done" button instead of a silence threshold, and the text is sent, never the sound
+
+**Date:** 2026-12-26 · **Status:** active, built. Extends #145 (session 2 is ready before session 1 was held; instructor: "i want one for
+speaking as well"). Code: `llms/interview_prep/app/interview_app/voice.py`, `page/sound.js`.
+
+**Decision.** The page reads the question aloud, opens the microphone by itself, and listens until the candidate presses "done". The
+recognizer's text goes into the text box, where it is corrected and then sent like a typed answer. Models: those of the voice lesson
+(Scribe v2, Gemini 3.8 Flash TTS with Sadaltager, #136). A sentence is spoken once and kept on disk. Recordings are not stored.
+
+**Why.** In an interview people pause to think, longer than the 0.5 s of the lesson or the 1.5 s of `voice_demo.py`. A wrong transcript would
+give a wrong judgement ("dataset" was misheard by three recognizers of four, #145), so a person sees the text first. The voice needs 3 to 5 s for a new
+sentence and nothing for a kept one.
+
+**Alternatives rejected.** Ending the turn after a silence; a live connection (LiveKit, a realtime model), which would answer sooner but
+sends the answer before anybody has read it; Gemini Flash-Lite, faster but not the voice the instructor chose.
+
+**What would change this.** A recognizer good enough that nobody corrects anything any more (then "done" can send the answer).
+
+---
+
 ## #145 - The interview prep platform: the shipping template (FastAPI and one page), Postgres from the first session, typed before spoken
 
 **Date:** 2026-12-25 · **Status:** active, being built. Plan: `llms/interview_prep/PLAN.md`. Fills in #144.

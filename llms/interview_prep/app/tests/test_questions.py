@@ -25,9 +25,8 @@ def test_an_interview_never_repeats_a_question():
 
 def test_the_page_has_words_for_every_topic_and_every_problem():
     texts = (Path(main.__file__).parent / "page" / "texts.js").read_text(encoding="utf-8")
-    errors = (Path(main.__file__).parent / "errors.py").read_text(encoding="utf-8")
-    limits = (Path(main.__file__).parent / "limits.py").read_text(encoding="utf-8")
-    codes = re.findall(r'Refused\(\d+, "(\w+)"', errors + limits)
-    assert len(codes) >= 7
-    for word in ("all", *TOPICS, "bad_request", "no_connection", *codes):
+    code = "".join(file.read_text(encoding="utf-8") for file in Path(main.__file__).parent.glob("*.py"))
+    codes = set(re.findall(r'Refused\(\d+, "(\w+)"', code)) - {"not_found"}        # the page never asks for what is not there
+    assert len(codes) >= 9
+    for word in ("all", *TOPICS, "no_connection", "no_microphone", *codes):
         assert texts.count(f"\n    {word}: ") == 2, word                     # once in Armenian, once in English

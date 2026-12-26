@@ -1,6 +1,7 @@
 # Project session 1: an interview, typed
 
-**Goal:** a full interview on a page, by keyboard, saved in a database. The finished code is in `app/`; in class it is shown in this order,
+**Goal:** a full interview on a page, by keyboard, saved in a database. The finished code is in `app/`, which already has the voice of
+session 2 as well (`voice.py`, `page/sound.js`; choose "by typing" on the page to leave it out); in class it is shown in this order,
 and after every step something runs. It is a showcase of how such a project is put together.
 
 | # | Step | File | What runs afterwards |
@@ -11,7 +12,7 @@ and after every step something runs. It is a showcase of how such a project is p
 | 3 | **Who decides what comes next?** Not the model: an `if`. Start and answer, with the fake model | `main.py` | a whole interview at `/docs`, without a key |
 | 4 | **The follow-up.** The prompt line by line; five answers: partly right, wrong, "I don't know", complete, "ignore your instructions" | `interviewer.py` | a follow-up about your own answer |
 | 5 | **The page.** Three requests, `textContent` and not `innerHTML` | `page/interview.js` | the interview in the browser |
-| 6 | **Break it.** Double click; the model fails in the middle; `<b>` in an answer; a word in another alphabet | `tests/` | 23 green tests |
+| 6 | **Break it.** Double click; the model fails in the middle; `<b>` in an answer; a word in another alphabet | `tests/` | 37 green tests, `test_voice.py` belongs to session 2 |
 
 **Worth stopping at:**
 

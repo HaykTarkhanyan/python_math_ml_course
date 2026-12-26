@@ -2,7 +2,7 @@
 import json
 import re
 
-from openai import APIStatusError, OpenAI
+from openai import OpenAI
 
 from interview_app import config
 from interview_app.fake_model import FakeClient
@@ -67,12 +67,7 @@ def write_follow_up(question, answer, language, client, budget):
 
 
 def ask_model(messages, client, budget):
-    # 1. set aside the most this call can cost; at the cap this raises, and no call is made
-    budget.reserve(config.MAX_COST_PER_CALL)
-    cost = config.MAX_COST_PER_CALL         # stays, if the call breaks: we may have to pay for it anyway
-
-    # 2. the call
-    try:
+    with budget.paying(config.MAX_COST_PER_CALL) as bill:
         reply = client.chat.completions.create(
             model=config.MODEL,
             messages=messages,
@@ -80,13 +75,5 @@ def ask_model(messages, client, budget):
         )
         if not reply.choices:               # OpenRouter reports a host's failure this way, with status 200
             raise RuntimeError("the reply has no choices")
-        cost = reply.usage.cost
+        bill.cost = reply.usage.cost
         return reply.choices[0].message.content
-    except APIStatusError as error:
-        if error.status_code < 500:         # refused at the door: nothing was computed
-            cost = 0.0
-        raise
-
-    # 3. replace the reservation by the real price
-    finally:
-        budget.settle(config.MAX_COST_PER_CALL, cost)

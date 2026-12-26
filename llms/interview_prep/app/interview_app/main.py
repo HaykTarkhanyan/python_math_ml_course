@@ -4,11 +4,11 @@ Our code runs the interview: it decides what comes next. The model only writes t
 """
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse
+from fastapi import Body, FastAPI, Request
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -18,6 +18,7 @@ from interview_app.errors import answer_politely
 from interview_app.interviewer import make_client, write_follow_up
 from interview_app.limits import Budget, Refused, RequestLimit
 from interview_app.questions import QUESTIONS, TOPICS, choose
+from interview_app.voice import hear, speak
 
 PAGE = Path(__file__).parent / "page"
 
@@ -106,6 +107,28 @@ def read(interview_id: UUID):
             part["lessons"] = QUESTIONS[question_id]["lessons"]
         parts.append(part)
     return {"finished": finished, "parts": parts}
+
+
+# ---------------------------------------------------------------- the voice
+@app.get("/interviews/{interview_id}/turns/{position}/sound")
+def sound(interview_id: UUID, position: int, request: Request):
+    """The interviewer's voice. It reads only what this interview has asked, so nobody can make it say something else."""
+    request_limit.check(request.client.host)
+    for turn in find(interview_id)["turns"]:
+        if turn["position"] == position:
+            return Response(speak(turn["asked"], client, budget), media_type="audio/wav")
+    raise Refused(404, "not_found", "This interview has no such question.")
+
+
+@app.post("/interviews/{interview_id}/recordings")
+def write_down(interview_id: UUID, recording: Annotated[bytes, Body()], request: Request):
+    """What was said in a recording. It is not the answer yet: the candidate reads the text, corrects it and sends it."""
+    request_limit.check(request.client.host)
+    interview = find(interview_id)
+    if interview["finished_at"]:
+        raise AlreadyAnswered
+    kind = request.headers.get("content-type", "audio/webm")
+    return {"text": hear(recording, kind, interview["language"], client, budget)}
 
 
 # ---------------------------------------------------------------- the plan

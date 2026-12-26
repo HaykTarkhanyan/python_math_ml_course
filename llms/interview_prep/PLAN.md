@@ -88,6 +88,6 @@ the correct text.
 ## Prepared for session 1 (25 December)
 
 1. The mixed-speech test: the hosted recognizers catch 7 to 9 of 9 English terms, the free one on the laptop 4 (`speech_test/README.md`).
-2. A spoken interviewer for the end of the voice lesson (`voice_demo.py`). Its voice is not tested yet: too little credit.
-3. The app of session 1: 20 questions with their points, checked against the decks, the page, 23 tests (`app/`).
+2. A spoken interviewer in the terminal (`voice_demo.py`), and since 26 December the voice in the page itself: session 2 is built (#146).
+3. The app of session 1: 20 questions with their points, checked against the decks, the page, 37 tests (`app/`).
 4. The outline of session 1 (`SESSION_1_OUTLINE.md`).
