@@ -16,12 +16,15 @@ goes on" (Q148). Reopens what #146 rejected, a live connection, for this second 
 
 **Decision.** Gemini Live 1 through OpenRouter, voice Sadaltager, relayed by our server so that the key never reaches the page. The model
 talks; our code has the plan. A single tool, `next_step`, hands out one step at a time: the candidate's project, five questions of the
-bank, the candidate's own question, feedback. Our code ends the call three seconds after the last word of the feedback.
+bank, the candidate's own question, feedback. Our code asks for the feedback if the model forgets it, and ends the call when nobody has
+spoken for three seconds after it, or after 90 seconds.
 
 **Why.** The instructor chose it by ear from two recordings of the same interview: the live model answered 1.0 to 1.2 s after the candidate, our three
 models in a row after 5.2 to 7.2 s. The plan is in the code because the first version left it to the model: in a real call it skipped the second question,
 gave no feedback and hung up in the middle of its goodbye. The tool holds the next step back while a question is unanswered: the model asked and went on in the
 same breath, and a rule in the prompt did not stop it. Measured: two questions, 4.3 minutes, $0.134, answers after 1.2 s (middle of 9).
+The limits on time and cost are not decoration: in one test the model said goodbye without asking for the feedback step, and the two sides wished each
+other well for 13 minutes, until `LIVE_MAX_COST` ended it at $1.23.
 
 **Alternatives rejected.** Our three models in a row (cheaper, every part ours, too slow for a conversation); the same with Flash-Lite (not
 recorded); a tool that lets the model end the call.

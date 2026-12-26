@@ -118,6 +118,15 @@ def test_the_feedback_is_heard_to_the_last_word(app, monkeypatch):
     assert got.count(b"\x00\x00\x00") == 2
 
 
+def test_a_forgotten_feedback_is_asked_for(app, monkeypatch):
+    monkeypatch.setattr(config, "LIVE_QUESTIONS", 1)
+    goodbye = [*says("That was our interview, goodbye!"), wait_for("has to end now")]      # it does not call next_step any more
+    talk = [*DONE * 3, *says("Any question for me?"), *heard("What is the job like?"), *goodbye, CREATED, *says("You know trees well.")]
+    _, sent, interview = hold(app, monkeypatch, [*talk, wait_for("never sent")])
+    assert steps(sent)[-1]["step"] == "their question" and "Give honest feedback" in notes(sent)[-1]
+    assert saved(app, interview)["finished"] and saved(app, interview)["lines"][-1]["text"] == "You know trees well."
+
+
 def test_the_candidate_is_heard_and_can_interrupt(app, monkeypatch):
     events = [wait_for("input_audio_buffer.append"), {"type": "input_audio_buffer.speech_started"}, *TO_THE_END]
     got, sent, _ = hold(app, monkeypatch, events, do=lambda browser: browser.send_bytes(b"\x01\x02" * 2400))

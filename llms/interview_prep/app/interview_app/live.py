@@ -51,7 +51,8 @@ TOOLS = [{
 STEPS = {                                   # the steps around the questions
     "project": "Ask them to tell you shortly about a machine learning project they have done. Ask one or two questions about it.",
     "their question": "Ask whether they have a question for you, and answer it shortly. This is a practice interview: there is no company, "
-                      "no team and no later answer. If they ask about those, say so, and say what is usual in such jobs instead.",
+                      "no team and no later answer. If they ask about those, say so, and say what is usual in such jobs instead. "
+                      "Do not say goodbye yet: call next_step, the feedback comes after this.",
     "feedback": "Give honest feedback in three or four sentences: what was good, with an example from this conversation, and what to study. "
                 "Then thank them and say goodbye. This is the last thing you say.",
 }
@@ -86,13 +87,14 @@ class LiveInterview:
         self.plan = [*([] if self.lines else ["project"]), *questions, "their question", "feedback"]
 
         self.saying = ""                                         # what the interviewer is saying right now
-        self.step = None                                         # what next_step gave out last
+        self.step = {"step": "greeting"}                         # what next_step gave out last
+        self.spoke_last = None
         self.answered = False                                    # has the candidate said anything since that step, or since the last question?
         self.silent_since = time.monotonic()                     # nobody speaks since then; in the future while a voice is still playing
         self.asked_if_there = False
         self.last_step = False                                   # the model has been told to give the feedback
-        self.feedback_since = None                               # and this is when it began to
-        self.last_sound = 0.0                                    # when the last piece of the interviewer's voice arrived
+        self.feedback_since = None                               # this is when it began to
+        self.feedback_given = False
         self.cost = 0.0
 
     async def run(self):
@@ -162,14 +164,23 @@ class LiveInterview:
         while True:
             await asyncio.sleep(1)
             now = time.monotonic()
-            if self.feedback_since and self.last_sound > self.feedback_since and now - self.last_sound > 3:
-                return                                           # the last word has arrived: the interview is over
-            if now - started > config.LIVE_MINUTES * 60 or self.cost > config.LIVE_MAX_COST * 0.8:
+            quiet = now - self.silent_since                      # seconds
+            if self.feedback_given and quiet > 3:
+                return                                           # the last word has been heard: the interview is over
+            if self.feedback_since and now - self.feedback_since > 90:
+                return                                           # and it does not end in an exchange of goodbyes
+            if now - started > config.LIVE_MINUTES * 60 or self.cost > config.LIVE_MAX_COST * 0.8 or self.questions_are_over(quiet):
                 await self.wrap_up()
-            elif now - self.silent_since > config.SILENCE_SECONDS and not self.asked_if_there:
+            elif quiet > config.SILENCE_SECONDS and not self.asked_if_there:
                 self.asked_if_there = True                       # once, until somebody speaks again
                 self.answered = True                             # no answer is an answer too: the next step may come
                 await self.tell(SILENCE)
+
+    def questions_are_over(self, quiet):
+        # after the candidate's own question the model likes to say goodbye by itself and to forget the feedback
+        if self.step["step"] != "their question" or self.spoke_last != "interviewer":
+            return False
+        return quiet > (2 if self.answered else config.SILENCE_SECONDS)
 
     async def wrap_up(self):
         if not self.last_step:
@@ -181,7 +192,6 @@ class LiveInterview:
         kind = event["type"]
         if kind == "response.output_audio.delta":                # a piece of its voice
             sound = base64.b64decode(event["delta"])
-            self.last_sound = time.monotonic()
             self.silent_since = max(self.silent_since, time.monotonic()) + len(sound) / BYTES_PER_SECOND
             await self.browser.send_bytes(sound)
         elif kind == "response.output_audio_transcript.delta":   # the same in words
@@ -193,6 +203,7 @@ class LiveInterview:
             self.feedback_since = time.monotonic()
         elif kind == "response.done":
             await self.keep("interviewer", self.saying)
+            self.feedback_given = bool(self.feedback_since and self.saying) or self.feedback_given
             self.saying = ""
         elif kind == "input_audio_buffer.speech_started":        # the candidate interrupts: whatever is still playing has to stop
             self.silent_since = time.monotonic()
@@ -237,5 +248,6 @@ class LiveInterview:
     async def keep(self, who, text):
         text = " ".join(text.split())
         if text:
+            self.spoke_last = who
             await asyncio.to_thread(self.database.add_line, self.id, who, text, self.question_id)
             await self.browser.send_json({"type": "line", "who": who, "text": text})

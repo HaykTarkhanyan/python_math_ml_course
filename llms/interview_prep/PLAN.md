@@ -89,5 +89,5 @@ the correct text.
 
 1. The mixed-speech test: the hosted recognizers catch 7 to 9 of 9 English terms, the free one on the laptop 4 (`speech_test/README.md`).
 2. A spoken interviewer in the terminal (`voice_demo.py`), and since 26 December the voice in the page itself (#146) and a live interview, a conversation with nothing to press (#147).
-3. The app of session 1: 20 questions with their points, checked against the decks, the page, 55 tests (`app/`).
+3. The app of session 1: 20 questions with their points, checked against the decks, the page, 56 tests (`app/`).
 4. The outline of session 1 (`SESSION_1_OUTLINE.md`).

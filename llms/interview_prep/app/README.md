@@ -19,13 +19,13 @@ switch "Connection pooling" off > copy the string.
 cp .env.example .env             # put the string into DATABASE_URL
 uv sync                          # makes .venv with the pinned versions
 uv run python -m interview_app   # then open http://127.0.0.1:8000
-uv run pytest                    # 55 tests: a real Postgres, in a schema of their own that is thrown away; no models, no bill
+uv run pytest                    # 56 tests: a real Postgres, in a schema of their own that is thrown away; no models, no bill
 ```
 
 It starts with **fake models**: the same follow-up every time, a silent voice, and ears that always hear the same sentence. For real ones,
 fill in `MODEL` and `OPENROUTER_API_KEY` in `.env`. A live interview with two questions took 4.3 minutes and cost 13
-cents. The price grows faster than the time, because every turn is billed with the whole conversation before it; the interviewer wraps up
-at $1.20 (`LIVE_MAX_COST`). Question by question, by voice, an interview is 2 to 5 cents, nearly all of it for the voice and the
+cents. The price goes by turns, 1 to 1.5 cents each and slowly rising, because every turn is billed with the conversation before it; the
+interviewer wraps up at $1.20 (80% of `LIVE_MAX_COST`). Question by question, by voice, an interview is 2 to 5 cents, nearly all of it for the voice and the
 ears. A question that was read once is kept in `sounds/`, so the next time it starts at once and costs nothing.
 
 The browser gives the microphone only to `localhost` or to an `https` address.

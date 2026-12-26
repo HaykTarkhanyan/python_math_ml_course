@@ -12,7 +12,7 @@ and after every step something runs. It is a showcase of how such a project is p
 | 3 | **Who decides what comes next?** Not the model: an `if`. Start and answer, with the fake model | `main.py` | a whole interview at `/docs`, without a key |
 | 4 | **The follow-up.** The prompt line by line; five answers: partly right, wrong, "I don't know", complete, "ignore your instructions" | `interviewer.py` | a follow-up about your own answer |
 | 5 | **The page.** Three requests, `textContent` and not `innerHTML` | `page/interview.js` | the interview in the browser |
-| 6 | **Break it.** Double click; the model fails in the middle; `<b>` in an answer; a word in another alphabet | `tests/` | 55 green tests, `test_voice.py` and `test_live.py` belong to session 2 |
+| 6 | **Break it.** Double click; the model fails in the middle; `<b>` in an answer; a word in another alphabet | `tests/` | 56 green tests, `test_voice.py` and `test_live.py` belong to session 2 |
 
 **Worth stopping at:**
 
