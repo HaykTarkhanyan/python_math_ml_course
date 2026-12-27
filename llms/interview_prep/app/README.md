@@ -4,7 +4,8 @@ You sign in, choose a job and a few topics, and get interviewed. Afterwards you 
 
 - **For one job.** Paste a job description and a text about the company. You get the topics that matter and why, five questions this company could
   ask, what they want that we do not cover, and what you could ask them. A plan for Metric AI Lab is there from the start.
-- **Several topics at once.** 52 questions in 12 topics, with the points of a good answer and the lecture that taught it. What went badly comes
+- **Several topics at once.** 52 questions in 12 topics, each with its difficulty (🧀 to 🧀🧀🧀, as on the homework pages), the points of a good answer and
+  the lecture that taught it. What went badly comes
   back sooner.
 - **Three ways to talk.** Live, a conversation with nothing to press; question by question by voice, where you correct what was heard; or typed.
 - **Every point is judged,** covered, partly or missing, with your own words next to it. You can object, and your word counts.
@@ -21,7 +22,7 @@ switch "Connection pooling" off > copy the string.
 cp .env.example .env             # put the string into DATABASE_URL
 uv sync                          # makes .venv with the pinned versions
 uv run python -m interview_app   # then open http://127.0.0.1:8000
-uv run pytest                    # 130 tests: a real Postgres, in a schema of their own that is thrown away; no models, no bill, no Google
+uv run pytest                    # 132 tests: a real Postgres, in a schema of their own that is thrown away; no models, no bill, no Google
 ```
 
 It starts with a **demo account**, one button and no password, and with **fake models**: always the same follow-up, a silent voice, verdicts that mean
@@ -37,7 +38,7 @@ address.
 | live, 10 minutes, three questions | 35 to 50 cents; 5.8 minutes were 16 cents | every turn is billed with the whole conversation before it, so the second five minutes cost more than the first |
 | the plan for a job | under half a cent | one call |
 
-Everybody has **$1 a month**, and all together **$5 a day**. Both are counted in the database, the money is set aside before each call, and a live
+Everybody has **$3 a month**, and all together **$5 a day**. Both are counted in the database, the money is set aside before each call, and a live
 call may cost at most what the person has left. The numbers are in `config.py`. **For a test that nobody watches, set lower ones**
 (`LIVE_MAX_COST=0.25 LIVE_MINUTES=5`): one of ours ran for 18 minutes and cost $1.23.
 
@@ -88,8 +89,8 @@ The first two sessions of the class use the small version from before there were
 | the sign-in | Google Cloud project `metric-academy-interview`, account of Metric Academy | Google shows our address, not the app's name, until the brand is verified |
 | the models | an OpenRouter key only for this app | at most $10 a month, renewed monthly; the key expires on 27 December 2027 |
 
-The values are in the owner's private notes, never in this repository. When the key's $10 are used up, people read that it cannot go on right now; the
-questions, reviews and progress keep working.
+The values are in the owner's private notes, never in this repository. When somebody's $3 or the key's $10 are used up, the
+page says so and links to our Telegram group. The questions, reviews and progress keep working.
 
 ## Put it online
 

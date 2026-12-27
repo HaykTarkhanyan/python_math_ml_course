@@ -65,7 +65,7 @@ class Budget:
         """Raises before anything is sent if there is not enough money left."""
         def allowed(today, this_month):
             if this_month + most > self.monthly:
-                raise Refused(402, "allowance", "You have used up your money for this month.")
+                raise Refused(402, "allowance", "You have used up your money for this month. Write to the owner of the app.")
             if today + most > self.daily:
                 raise Refused(503, "budget", "This app has used up its money for today. Come back tomorrow.")
 

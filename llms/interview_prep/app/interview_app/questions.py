@@ -1,8 +1,9 @@
 """The question bank: questions.json, and how an interview is put together from it.
 
-One question holds:  question  the text, in Armenian and English
-                     points    what a good answer contains, 3 to 5 points in both languages
-                     lessons   where the course taught it
+One question holds:  difficulty  1: you can answer it after the lecture, 2: you have to connect ideas, 3: it takes experience or several steps
+                     question    the text, in Armenian and English
+                     points      what a good answer contains, 3 to 5 points in both languages
+                     lessons     where the course taught it
 The questions that belong to one job (jobs.py) have the same form and the topic "job".
 """
 import json

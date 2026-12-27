@@ -234,9 +234,11 @@ def ask_question(question, language):
 
 # ---------------------------------------------------------------- what the page gets
 def show_turn(turn, questions, position):
+    index = [question["id"] for question in questions].index(turn["question_id"])
     return {
         "position": position,
-        "number": [question["id"] for question in questions].index(turn["question_id"]) + 1,
+        "number": index + 1,
+        "difficulty": questions[index].get("difficulty"),        # interviews from before 27 December 2026 have none
         "of": len(questions),
         "kind": turn["kind"],
         "asked": turn["asked"],

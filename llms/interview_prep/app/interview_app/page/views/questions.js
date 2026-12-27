@@ -1,6 +1,6 @@
 // All questions, to study: how each one went, what a good answer contains, where the course taught it.
 import { busy, call, fill, lessonLinks, make, problemPlace } from "../dom.js";
-import { legend, questionMarks, share } from "../marks.js";
+import { cheese, legend, questionMarks, share } from "../marks.js";
 import { state, t, topicName } from "../texts.js";
 import { practiseOne } from "./review.js";
 
@@ -15,7 +15,7 @@ export async function questions(place) {
   let filter = "all";
   const tools = make("div", { class: "tools" });
   const list = make("div");
-  fill(place, make("h1", {}, t("questions_title")), make("p", { class: "lead" }, t("questions_lead")), tools, Object.keys(progress).length > 0 && legend(), list);
+  fill(place, make("h1", {}, t("questions_title")), make("p", { class: "lead" }, t("questions_lead")), tools, make("p", { class: "soft small" }, t("cheese_legend")), Object.keys(progress).length > 0 && legend(), list);
   draw();
 
   function draw() {
@@ -34,7 +34,10 @@ export function questionLine(question, progress) {
   const points = question.points[state.language];
   const last = progress[question.id];
   return make("details", { class: "card question" },
-    make("summary", {}, make("span", { class: "asked" }, question.question[state.language]), questionMarks(last?.points)),
+    make("summary", {},
+      make("span", {}, make("span", { class: "asked" }, question.question[state.language]),
+        make("span", { class: "facts soft small" }, cheese(question.difficulty), last && t("practised", { n: last.times }))),
+      questionMarks(last?.points)),
     make("details", { class: "answer" }, make("summary", {}, t("show_points")),
       make("ul", { class: "points" }, points.map((text, i) => {
         const point = last?.points[i];

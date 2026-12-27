@@ -64,7 +64,7 @@ MAX_JOBS = 10                               # one person
 # what it may cost, in dollars
 REQUESTS_PER_MINUTE = int(os.environ.get("REQUESTS_PER_MINUTE", "120"))               # one person; opening a page takes five
 DAILY_BUDGET = float(os.environ.get("DAILY_BUDGET", "5.00"))                          # everybody together
-MONTHLY_ALLOWANCE = float(os.environ.get("MONTHLY_ALLOWANCE", "1.00"))                # one person
+MONTHLY_ALLOWANCE = float(os.environ.get("MONTHLY_ALLOWANCE", "3.00"))                # one person
 MAX_COST = {                                # the most ONE call can cost: set aside before it, corrected after it
     "follow-up": 0.002,
     "check": 0.004,

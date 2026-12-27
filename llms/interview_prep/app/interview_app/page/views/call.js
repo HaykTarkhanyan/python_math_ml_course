@@ -1,5 +1,5 @@
 // The live interview: a call, with nothing to press.
-import { busy, call as request, make, problemPlace } from "../dom.js";
+import { busy, call as request, make, problemPlace, showProblem } from "../dom.js";
 import { joinCall } from "../live.js";
 import { t } from "../texts.js";
 
@@ -25,9 +25,9 @@ export async function call(place, id) {
       saying(text) { caption.textContent = text; },
       line(who, text) { addLine(said, who, text); },
       finished() { if (!left) dispatchEvent(new Event("hashchange")); },                   // the same address now shows the review
-      problem({ message }) {
+      problem(error) {
         conversation = null;
-        problem.textContent = message;
+        showProblem(problem, error);
         face.className = "face";
         state.textContent = "";
         show("rejoin");

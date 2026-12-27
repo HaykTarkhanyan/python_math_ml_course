@@ -1,5 +1,6 @@
 // Question by question: read or hear the question, type or say the answer, correct it, send it.
-import { busy, call, go, make, problemPlace } from "../dom.js";
+import { busy, call, fill, make, problemPlace, showProblem } from "../dom.js";
+import { cheese } from "../marks.js";
 import { play, record } from "../sound.js";
 import { t } from "../texts.js";
 
@@ -34,7 +35,7 @@ export async function interview(place, id) {
 
   function ask(next) {
     turn = next;
-    where.textContent = t(turn.kind === "follow_up" ? "follow_up_of" : "question_of", turn);
+    fill(where, t(turn.kind === "follow_up" ? "follow_up_of" : "question_of", turn), " ", cheese(turn.difficulty));
     asked.textContent = turn.asked;
     text.value = "";
     form.scrollIntoView({ block: "nearest" });
@@ -72,7 +73,7 @@ export async function interview(place, id) {
     try {
       await reading.ended;
     } catch (error) {
-      if (voice === reading) says.textContent = error.message;
+      if (voice === reading) showProblem(says, error);
       return;
     }
     if (voice === reading && !text.value && !left) listen();
@@ -95,7 +96,7 @@ export async function interview(place, id) {
       text.value = `${text.value} ${heard.text}`.trim();           // a second recording is added to the first
       says.textContent = t("check_text");
     } catch (error) {
-      says.textContent = error.message;
+      showProblem(says, error);
     }
     talk.disabled = send.disabled = again.disabled = false;
   }

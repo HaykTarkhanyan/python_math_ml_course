@@ -65,7 +65,7 @@ def filled_in(request):
         return {"points": [{"verdict": verdicts[i % 3], "quote": ""} for i in range(len(points))],
                 "advice": "This is the fake model: the verdicts mean nothing. Set MODEL in .env."}
     plan = json.loads((Path(__file__).parent / "metric_ai_lab.json").read_text(encoding="utf-8"))["plan"]
-    questions = [{"question": q["question"], "points": q["points"]} for q in plan["questions"]]
+    questions = [{key: q[key] for key in ("difficulty", "question", "points")} for q in plan["questions"]]
     return {**plan, "company": "A fake company", "questions": questions}
 
 

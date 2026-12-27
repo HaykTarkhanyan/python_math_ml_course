@@ -10,7 +10,7 @@ from interview_app.questions import QUESTIONS, TOPICS
 
 PLAN = {key: value for key, value in DEFAULT["plan"].items() if key != "questions"} | {
     "company": "Tufenkian AI",
-    "questions": [{"question": q["question"], "points": q["points"]} for q in DEFAULT["plan"]["questions"]],
+    "questions": [{key: q[key] for key in ("difficulty", "question", "points")} for q in DEFAULT["plan"]["questions"]],
 }
 DESCRIPTION = "We look for a junior engineer who can build search over carpets, with Python and PyTorch."
 
@@ -42,6 +42,7 @@ def test_two_texts_become_a_plan(app, monkeypatch):
 @pytest.mark.parametrize("plan", [
     {**PLAN, "questions": PLAN["questions"][:2]},
     {**PLAN, "topics": []},
+    {**PLAN, "questions": [{**question, "difficulty": 5} for question in PLAN["questions"]]},
     {**PLAN, "topics": [{"topic": "cooking", "why": {"en": "x", "hy": "x"}}]},
     {**PLAN, "questions": [{**PLAN["questions"][0], "points": {"en": ["a", "b", "c"], "hy": ["a"]}}, *PLAN["questions"][1:]]},
 ])

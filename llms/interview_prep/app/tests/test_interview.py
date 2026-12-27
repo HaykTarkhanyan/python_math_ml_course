@@ -13,7 +13,7 @@ from interview_app.questions import QUESTIONS
 
 def test_an_interview_from_start_to_end(app):
     interview = start(app)
-    assert interview["waiting"]["of"] == 3 and interview["waiting"]["kind"] == "question"
+    assert interview["waiting"]["of"] == 3 and interview["waiting"]["kind"] == "question" and interview["waiting"]["difficulty"] in (1, 2, 3)
     seen = [("question", 1)]
     for position in range(1, 7):                                 # 3 questions, each with a follow-up
         turn = answer(app, interview, position, f"answer {position}").json()["turn"]

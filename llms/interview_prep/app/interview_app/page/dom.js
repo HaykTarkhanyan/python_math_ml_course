@@ -1,5 +1,5 @@
 // Small helpers for all views: make an element, talk to the server, keep a button busy.
-import { t, problem } from "./texts.js";
+import { ASK_THE_OWNER, TELEGRAM, problem, t } from "./texts.js";
 
 // make("p", { class: "soft", onclick: f }, "text", another element, null ...)
 // Text always becomes text, never HTML: an answer may contain <b> or worse
@@ -49,10 +49,15 @@ export async function busy(button, work, { waiting = t("waiting") } = {}) {
     await work();
   } catch (error) {
     if (!place) throw error;
-    place.textContent = error.message;
+    showProblem(place, error);
   }
   buttons.forEach((each) => { each.disabled = false; });
   button.textContent = label;
+}
+
+// The reason, and a link to Telegram if only the owner can help
+export function showProblem(place, error) {
+  fill(place, error.message, ASK_THE_OWNER.includes(error.code) && [" ", make("a", { href: TELEGRAM, target: "_blank", rel: "noopener" }, t("write_to_owner"))]);
 }
 
 export function problemPlace() {

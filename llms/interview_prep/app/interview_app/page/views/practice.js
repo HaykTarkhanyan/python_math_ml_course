@@ -1,13 +1,12 @@
 // Choose and start: for which job, which topics, how, how many questions. What was chosen the last time is chosen again.
-import { busy, call, fill, go, make, problemPlace } from "../dom.js";
-import { legend, share, topicMarks } from "../marks.js";
-import { state, t, topicName } from "../texts.js";
+import { busy, call, fill, go, make, problemPlace, showProblem } from "../dom.js";
+import { averageCheese, legend, share, topicMarks } from "../marks.js";
+import { dollars, problem, state, t, topicName } from "../texts.js";
 
 export async function practice(place, jobId) {
   const [bank, progress, jobs, history, me] = await Promise.all(
     ["/bank", "/progress", "/jobs", "/interviews", "/me"].map((path) => call("GET", path)));
   state.me = me;
-  const cents = Math.floor(me.left * 100);
 
   const last = JSON.parse(localStorage.choice ?? "null");
   const choice = last ?? { job: jobs.at(-1).id, topics: ["job"], kind: "live", questions: 3 };
@@ -67,19 +66,25 @@ export async function practice(place, jobId) {
             draw();
           },
         }),
-        make("b", {}, topicName(topic)), topicMarks(questionsOf(topic), progress)))),
+        make("b", {}, topicName(topic)),
+        make("span", { class: "facts" }, topicMarks(questionsOf(topic), progress), averageCheese(questionsOf(topic)))))),
       Object.keys(progress).length > 0 && legend(true));
   }
 
-  function summary({ minutes, dollars }) {
-    const price = Math.round(dollars * 100);
-    const tooLittle = choice.kind === "live" && cents < price;
+  function summary({ minutes, dollars: price }) {
+    const place = problemPlace();
+    if (me.left < 0.01) {                                        // nothing left: say it here, and not only after a click
+      showProblem(place, problem("allowance"));
+      return make("div", { class: "start" }, place);
+    }
+    const cents = Math.round(price * 100);
+    const tooLittle = choice.kind === "live" && me.left < price;
     return make("div", { class: "start" },
       make("div", {},
-        make("p", {}, price >= 1 && choice.kind !== "typed" ? t("about", { minutes, cents: price }) : t("about_free", { minutes })),
-        make("p", { class: "soft" }, tooLittle ? t("too_little") : t("left", { cents }))),
+        make("p", {}, cents >= 1 && choice.kind !== "typed" ? t("about", { minutes, cents }) : t("about_free", { minutes })),
+        make("p", { class: "soft" }, tooLittle ? t("too_little") : t("left", { dollars: dollars(me.left) }))),
       make("button", { disabled: choice.topics.length === 0, title: choice.topics.length === 0 ? t("choose_topic") : null }, t("begin")),
-      problemPlace());
+      place);
   }
 
   function start(event) {

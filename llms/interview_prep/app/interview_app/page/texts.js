@@ -21,8 +21,18 @@ export function problem(code) {
   return Object.assign(new Error(words[code] ?? words.broken), { code });
 }
 
+// These two only the owner can fix, so the page shows where to write
+export const TELEGRAM = "https://t.me/metric_academy";
+export const ASK_THE_OWNER = ["allowance", "unavailable"];
+
 export function number(value) {
   return state.language === "hy" ? String(value).replace(".", ",") : String(value);
+}
+
+// 2.847 -> "2.84": never more than there really is
+export function dollars(value) {
+  const text = (Math.floor(value * 100 + 1e-6) / 100).toFixed(2);
+  return state.language === "hy" ? text.replace(".", ",") : text;
 }
 
 export function date(value) {
@@ -82,8 +92,9 @@ const TEXTS = {
     how_many: "Քանի՞ հարց",
     about: "Մոտ {minutes} րոպե, մոտ {cents} ցենտ",
     about_free: "Մոտ {minutes} րոպե, գրեթե անվճար",
-    left: "Այս ամիս մնացել է {cents} ցենտ",
+    left: "Այս ամիս մնացել է {dollars} դոլար",
     begin: "Սկսել հարցազրույցը",
+    write_to_owner: "Գրել Telegram-ով",
     too_little: "Մնացած գումարն ամբողջ զրույցին չի բավականացնի. այն ավելի շուտ կավարտվի։",
     choose_topic: "Ընտրեք գոնե մեկ թեմա։",
 
@@ -170,6 +181,10 @@ const TEXTS = {
     bar_note: "Գիծը ցույց է տալիս, թե լավ պատասխանի կետերի որ մասն եք ասել՝ ամեն հարցի վերջին պատասխանում։",
     asked_of: "{of} հարցից տրվել է {asked}-ը",
     n_questions: "{n} հարց",
+    difficulty_of: "Բարդությունը՝ {n} / 3",
+    average_difficulty: "Միջին բարդությունը՝ {n} / 3",
+    cheese_legend: "🧀 հեշտ, 🧀🧀 միջին, 🧀🧀🧀 բարդ",
+    practised: "Պարապել եք {n} անգամ",
     history: "Հարցազրույցներ",
     not_finished: "կիսատ",
     not_checked: "դեռ չի ստուգվել",
@@ -181,8 +196,8 @@ const TEXTS = {
     // account
     account_title: "Հաշիվ",
     money_title: "Գումար այս ամսվա համար",
-    money_note: "Արհեստական բանականությունը գումար արժե։ Ամեն մեկն ամսական ունի {allowance} ցենտ, և ամսվա սկզբին այն նորից լրիվ է։",
-    money_left: "Մնացել է {left} ցենտ՝ {allowance}-ից",
+    money_note: "Արհեստական բանականությունը գումար արժե։ Ամեն մեկն ամսական ունի {allowance} դոլար, և ամսվա սկզբին այն նորից լրիվ է։ Եթե շուտ վերջանա, գրեք դասախոսին Telegram-ով։",
+    money_left: "Մնացել է {left} դոլար՝ {allowance}-ից",
     saved_title: "Ինչ ենք պահում",
     saved_note: "Պահում ենք Ձեր անունը, պատասխանների տեքստը և տեղադրած աշխատանքները։ Ձայնը չենք պահում։ Տեքստերը մշակում են OpenRouter-ի միջոցով հասանելի մոդելներ, ուստի անձնական տվյալներ մի գրեք։",
     more: "Ավելի մանրամասն",
@@ -240,8 +255,9 @@ const TEXTS = {
     how_many: "How many questions?",
     about: "About {minutes} minutes, about {cents} cents",
     about_free: "About {minutes} minutes, almost free",
-    left: "You have {cents} cents left this month",
+    left: "You have ${dollars} left this month",
     begin: "Start the interview",
+    write_to_owner: "Write on Telegram",
     too_little: "Your money will not last for the whole conversation. It will end sooner.",
     choose_topic: "Choose at least one topic.",
 
@@ -328,6 +344,10 @@ const TEXTS = {
     bar_note: "The bar shows how many points of a good answer you gave, in your latest answer to each question.",
     asked_of: "{asked} of {of} questions asked",
     n_questions: "{n} questions",
+    difficulty_of: "Difficulty {n} of 3",
+    average_difficulty: "Average difficulty {n} of 3",
+    cheese_legend: "🧀 easy, 🧀🧀 medium, 🧀🧀🧀 hard",
+    practised: "Practised {n}×",
     history: "Interviews",
     not_finished: "not finished",
     not_checked: "not checked yet",
@@ -339,8 +359,8 @@ const TEXTS = {
     // account
     account_title: "Account",
     money_title: "Money for this month",
-    money_note: "The AI costs money. Everybody has {allowance} cents a month, and at the beginning of the month it is full again.",
-    money_left: "{left} of {allowance} cents left",
+    money_note: "The AI costs money. Everybody has ${allowance} a month, and at the beginning of the month it is full again. If it runs out earlier, write to the instructor on Telegram.",
+    money_left: "${left} of ${allowance} left",
     saved_title: "What we keep",
     saved_note: "We keep your name, the text of your answers and the jobs you paste. We do not keep your voice. The texts are read by models reached through OpenRouter, so do not write personal data.",
     more: "More about it",
@@ -388,7 +408,7 @@ const PROBLEMS = {
     signed_out: "Նախ մուտք գործեք։",
     no_code: "Նախ գրեք դասընթացի ծածկագիրը։",
     wrong_code: "Ծածկագիրը սխալ է։ Նայեք Telegram խմբում։",
-    allowance: "Այս ամսվա Ձեր գումարը սպառվել է։ Հարցերն ու Ձեր պատասխանները կարող եք կրկնել նաև առանց դրա։",
+    allowance: "Այս ամսվա Ձեր գումարը սպառվել է։ Գրեք դասախոսին Telegram-ով, և կավելացնենք։ Հարցերն ու Ձեր պատասխանները կարող եք կրկնել նաև հիմա։",
     budget: "Այսօրվա ընդհանուր գումարը սպառվել է։ Վաղը նորից եկեք։",
     no_topic: "Ընտրեք գոնե մեկ թեմա։",
     too_many_jobs: "Արդեն տասն աշխատանք ունեք։ Նախ ջնջեք դրանցից մեկը։",
@@ -399,7 +419,7 @@ const PROBLEMS = {
     too_many: "Շատ արագ եք ուղարկում։ Մի րոպեից նորից փորձեք։",
     busy: "Մոդելը հիմա զբաղված է։ Քիչ հետո նորից փորձեք։",
     timeout: "Պատասխանը շատ ուշացավ։ Նորից փորձեք։",
-    unavailable: "Հիմա հնարավոր չէ շարունակել։ Խնդիրը պետք է լուծի էջի տերը։",
+    unavailable: "Արհեստական բանականության գումարը սպառվել է բոլորի համար։ Գրեք դասախոսին Telegram-ով։",
     broken: "Ինչ-որ բան խափանվեց։ Նորից փորձեք, Ձեր տեքստը տեղում է։",
     heard_nothing: "Ոչինչ չլսեցի։ Նորից խոսեք կամ գրեք պատասխանը։",
     too_long: "Ձայնագրությունը շատ երկար է։ Ավելի կարճ պատասխանեք։",
@@ -412,7 +432,7 @@ const PROBLEMS = {
     signed_out: "Sign in first.",
     no_code: "Enter the class code first.",
     wrong_code: "This is not the code. Look in the Telegram group.",
-    allowance: "You have used up your money for this month. The questions and your answers are still here to review.",
+    allowance: "You have used up your money for this month. Write to the instructor on Telegram and you will get more. You can still review the questions and your answers.",
     budget: "Today's money for everybody is used up. Come back tomorrow.",
     no_topic: "Choose at least one topic.",
     too_many_jobs: "You already have ten jobs. Delete one of them first.",
@@ -423,7 +443,7 @@ const PROBLEMS = {
     too_many: "Too fast. Try again in a minute.",
     busy: "The model is busy right now. Try again in a moment.",
     timeout: "That took too long. Try again.",
-    unavailable: "This cannot go on right now. The owner has to fix it.",
+    unavailable: "The money for the AI is used up for everybody. Write to the instructor on Telegram.",
     broken: "Something broke. Try again, your text is still here.",
     heard_nothing: "I heard nothing. Speak again, or type your answer.",
     too_long: "The recording is too long. Give a shorter answer.",

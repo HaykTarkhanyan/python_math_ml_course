@@ -1,6 +1,6 @@
 // After an interview: every question with the points of a good answer, which of them were there, and where to read more.
-import { busy, call, fill, go, lessonLinks, make, problemPlace } from "../dom.js";
-import { count, legend, questionMarks } from "../marks.js";
+import { busy, call, fill, go, lessonLinks, make, problemPlace, showProblem } from "../dom.js";
+import { cheese, count, legend, questionMarks } from "../marks.js";
 import { date, state, t, topicName } from "../texts.js";
 import { addLine } from "./call.js";
 
@@ -35,7 +35,8 @@ export async function review(place, id) {
     } catch (error) {
       const again = make("button", { type: "button", class: "quiet", onclick() { again.remove(); check(); } }, t("check_again"));
       note.className = "problem";
-      note.replaceChildren(`${error.message} `, again);
+      showProblem(note, error);
+      note.append(" ", again);
       return;
     }
     interview = await call("GET", `/interviews/${id}`);
@@ -45,7 +46,7 @@ export async function review(place, id) {
   function card(part) {
     const points = part.points[interview.language];
     return make("section", { class: "card question" },
-      make("p", { class: "soft" }, topicName(part.topic), " ", part.check && questionMarks(part.check.points)),
+      make("p", { class: "facts soft" }, topicName(part.topic), cheese(part.difficulty), part.check && questionMarks(part.check.points)),
       make("h2", { class: "asked" }, part.question[interview.language]),
       make("ul", { class: "points" }, points.map((text, i) => pointLine(part, text, i))),
       part.check && make("div", { class: "advice" }, make("b", {}, t("advice")), make("p", {}, part.check.advice)),

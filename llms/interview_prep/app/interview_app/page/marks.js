@@ -28,6 +28,19 @@ export function questionMarks(points) {
   return make("span", { class: "marks", role: "img", "aria-label": label, title: label }, points.map((point) => make("i", { class: verdictOf(point) })));
 }
 
+// How hard it is, in cheeses, as on the homework pages of the course. Questions saved before there were cheeses have none
+export function cheese(level, name = "difficulty_of") {
+  if (!level) return null;
+  const label = t(name, { n: level });
+  return make("span", { class: "cheese", role: "img", "aria-label": label, title: label }, "🧀".repeat(Math.round(level)));
+}
+
+export function averageCheese(questions) {
+  const levels = questions.map(({ difficulty }) => difficulty).filter(Boolean);
+  const average = levels.reduce((sum, level) => sum + level, 0) / levels.length;
+  return cheese(levels.length ? Math.round(average * 10) / 10 : null, "average_difficulty");
+}
+
 // One dot for a whole question: used where a topic is one line. A topic that nobody has asked about only says how many questions it has
 export function topicMarks(questions, progress) {
   if (!questions.some(({ id }) => progress[id])) return make("span", { class: "soft" }, t("n_questions", { n: questions.length }));
@@ -38,7 +51,8 @@ export function topicMarks(questions, progress) {
   });
   const asked = marks.filter((mark) => mark !== "unasked").length;
   const label = t("asked_of", { asked, of: questions.length });
-  return make("span", { class: "marks", role: "img", "aria-label": label, title: label }, marks.map((mark) => make("i", { class: mark })));
+  return make("span", { class: "marks", role: "img", "aria-label": label, title: label },
+    marks.map((mark) => make("i", { class: mark })), make("small", { class: "soft" }, `${asked}/${questions.length}`));
 }
 
 export function legend(whole = false) {

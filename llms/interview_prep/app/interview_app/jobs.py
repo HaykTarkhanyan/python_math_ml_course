@@ -35,6 +35,8 @@ description, both pasted by the candidate. Fill in the plan.
 - points: for every question the 3 to 5 things a good answer contains, at most 20 words each, without a full stop at the end. Write the
   fact or the step itself, so that somebody can learn from it: "Accuracy misleads when fraud is rare: always saying no is 99% right",
   never "Notes that accuracy can mislead". Correct, and specific to the question.
+- difficulty of a question: 1 if somebody can answer it after a first course, 2 if they have to connect ideas, 3 if it takes experience or
+  several steps. Not all the same.
 - ask_them: three questions the candidate could ask at the end, about things these texts leave open.
 
 Our topics: {{topics}}.
@@ -77,6 +79,7 @@ class Topic(Form):
 
 
 class JobQuestion(Form):
+    difficulty: Literal[1, 2, 3]
     question: Text
     points: Texts
 

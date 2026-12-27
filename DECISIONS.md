@@ -14,7 +14,7 @@ this file holds the choice and a pointer.
 **Date:** 2026-12-27 · **Status:** active, online since the same day: https://metric-academy-interview.onrender.com. Instructor: "extend this demo ... to be quite good standalone thingy ... so that the
 students can use it to prep". Extends #144 to #147. Code: `llms/interview_prep/app`.
 
-**Decision.** The instructor's answers. **Q152** host: Render, free plan. **Q153** money: he pays, $1 per person a month, $5 a day for all. **Q154** access:
+**Decision.** The instructor's answers. **Q152** host: Render, free plan. **Q153** money: he pays, $1 per person a month ($3 since the same evening, his wish), $5 a day for all. **Q154** access:
 anyone with a Google account and the class code. **Q155** score: a model marks every point of a good answer as covered, partly or missing.
 Mine: Sign in with Google through Authlib, asking only for a number and a name; the session is a signed cookie; the money is counted in Postgres; every
 interview keeps a copy of its questions and job; a live interview has 2 to 4 questions and at most 13 minutes; GitHub Actions tests the app and
