@@ -31,6 +31,7 @@ JUNK_EXTS = (
     ".aux", ".bbl", ".blg", ".bcf", ".fdb_latexmk", ".fls", ".idx", ".ilg",
     ".ind", ".lof", ".log", ".lot", ".nav", ".out", ".run.xml", ".snm",
     ".synctex.gz", ".toc", ".vrb", ".dvi", ".xdv", ".auxlock",
+    ".listing",          # the code boxes of ml/code_style.tex
 )
 
 

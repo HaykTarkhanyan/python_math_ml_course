@@ -20,7 +20,7 @@ You open a page, pick a topic and a language, and get a mock interview:
 | Part | What we build | Comes from |
 |---|---|---|
 | The interviewer | the agent loop with a plan: question, answer, one follow-up, next | videos 05-06 |
-| Voice | speech to text, the interviewer, text to speech, in the browser | video 12 (next lesson) |
+| Voice | speech to text, the interviewer, text to speech, in the browser | video 12 (taught 27 December) |
 | Scoring | a rubric per question: 3 to 5 points a good answer contains; a model checks each one | video 10 (evaluation) |
 | Questions from our course | questions written by a model from our decks, checked by a person, each with its source | videos 08-11 |
 | Progress | every answer saved; weak topics come back sooner | new: a small database |
