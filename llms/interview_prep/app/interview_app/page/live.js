@@ -22,6 +22,7 @@ export async function joinCall(interviewId, on) {
   let over = false;
 
   function leave() {
+    if (context.state === "closed") return;                       // the call was over already, and now the page goes too
     over = true;
     connection.close();
     speaker.silence();
