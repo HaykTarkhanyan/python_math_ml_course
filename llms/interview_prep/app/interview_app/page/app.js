@@ -61,6 +61,7 @@ function showMenu(name) {
   const link = (to, text) => make("a", { href: `#/${to}`, "aria-current": to === (name === "practice" ? "" : name) ? "page" : null }, text);
   const inside = state.me && !state.me.needs_code;
   document.body.classList.toggle("inside", Boolean(inside));
+  document.getElementById("notice").textContent = t("notice");
   fill(top,
     make("a", { class: "brand", href: "#/" }, make("span", { class: "marks", "aria-hidden": "true" },
       make("i", { class: "covered" }), make("i", { class: "partly" }), make("i", { class: "missing" })), t("title")),

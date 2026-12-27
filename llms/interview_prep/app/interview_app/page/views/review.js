@@ -1,7 +1,7 @@
 // After an interview: every question with the points of a good answer, which of them were there, and where to read more.
 import { busy, call, fill, go, lessonLinks, make, problemPlace, showProblem } from "../dom.js";
 import { cheese, count, legend, questionMarks } from "../marks.js";
-import { date, state, t, topicName } from "../texts.js";
+import { date, price, state, t, topicName } from "../texts.js";
 import { addLine } from "./call.js";
 
 export async function review(place, id) {
@@ -18,6 +18,8 @@ export async function review(place, id) {
     fill(head,
       make("h1", {}, checked.length ? t("points_of", count(checked)) : t("review_title")),
       make("p", { class: "soft" }, [date(started_at), job && `${job.company}, ${job.title}`].filter(Boolean).join(". ")),
+      // only when the check is in it too: before that the price is not complete
+      interview.dollars !== null && parts.every((part) => part.check) && make("p", { class: "cost" }, t("whole_cost", { price: price(interview.dollars) })),
       checked.length > 0 && legend());
     fill(body,
       ...parts.map(card),

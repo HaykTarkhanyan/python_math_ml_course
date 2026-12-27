@@ -3,9 +3,10 @@ import json
 
 import pytest
 
-from conftest import answer, go_through, model_timeout, read, replies, start
-from interview_app import shared
+from conftest import answer, go_through, model_timeout, read, replies, spent, start
+from interview_app import config, shared
 from interview_app.checks import share
+from interview_app.fake_model import FakeClient, text_reply
 
 COVERED = {"verdict": "covered", "quote": "it averages MANY trees"}
 PARTLY = {"verdict": "partly", "quote": "I never said this"}
@@ -91,6 +92,27 @@ def test_progress_shows_the_last_time_and_the_history_shows_all(app, monkeypatch
     history = app.get("/interviews").json()
     assert [share(interview["checks"]["dropout"]) for interview in history] == [0.5, 0.0]
     assert history[0]["topics"] == ["neural_networks"] and history[0]["finished"]
+
+
+def test_at_the_end_the_whole_interview_has_a_price(app, monkeypatch):
+    monkeypatch.setattr(shared, "client", FakeClient([text_reply("Why?"), text_reply(json.dumps(verdicts(*[MISSING] * 4)))], seconds=0, cost=0.001))
+    interview = start(app, topics=[], only="dropout", kind="voice")
+    app.get(f"/interviews/{interview['id']}/turns/1/sound")                                # the voice: half a second
+    app.post(f"/interviews/{interview['id']}/recordings", content=b"sound", headers={"Content-Type": "audio/webm"})       # the ears
+    assert read(app, interview)["dollars"] is None                                         # not over yet
+    done = go_through(app, interview)                                                      # one follow-up
+    app.post(f"/interviews/{interview['id']}/check")                                       # one check
+    voice = 0.5 * config.PRICE_PER_SPOKEN_SECOND
+    assert done["finished"] and round(read(app, interview)["dollars"], 6) == round(0.003 + voice, 6) == round(spent(app), 6)
+
+    app.delete(f"/interviews/{interview['id']}")
+    assert round(spent(app), 6) == round(0.003 + voice, 6)                                 # deleting it does not give the money back
+
+
+def test_an_interview_from_before_has_no_price(app):
+    interview = go_through(app, start(app))
+    shared.database.do("DELETE FROM costs")
+    assert read(app, interview)["dollars"] is None
 
 
 def test_an_interview_can_be_deleted_from_the_history(app):

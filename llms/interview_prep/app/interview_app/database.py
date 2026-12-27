@@ -64,6 +64,8 @@ CREATE TABLE IF NOT EXISTS costs (
     running      boolean NOT NULL DEFAULT true,
     paid_at      timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE costs ADD COLUMN IF NOT EXISTS                       -- which interview it was for. NULL = the plan of a job, or before 28 December 2026
+    interview_id uuid REFERENCES interviews ON DELETE SET NULL;
 CREATE INDEX IF NOT EXISTS interviews_of_a_user ON interviews (user_id, started_at);
 CREATE INDEX IF NOT EXISTS costs_by_time ON costs (paid_at);
 """
@@ -249,16 +251,20 @@ class Database:
         with self.pool.connection() as db:
             return spent(db, payer)
 
-    def set_aside(self, payer, what, most, allowed):
+    def cost_of(self, interview_id):
+        """Dollars for everything in this interview. None: it was held before costs knew their interview."""
+        return self.one("SELECT sum(dollars) AS dollars FROM costs WHERE interview_id = %s", (interview_id,))["dollars"]
+
+    def set_aside(self, payer, what, most, allowed, interview_id=None):
         """`allowed(today, this_month)` looks at what was spent and raises if this call would be too much."""
         with self.pool.connection() as db:
             db.execute("SELECT pg_advisory_xact_lock(1)")        # one at a time: 30 people must not all see the same last cent
             allowed(*spent(db, payer))
             return db.execute("""
-                INSERT INTO costs (payer, what, most)
-                VALUES (%s, %s, %s)
+                INSERT INTO costs (payer, what, most, interview_id)
+                VALUES (%s, %s, %s, %s)
                 RETURNING id
-            """, (payer, what, most)).fetchone()["id"]
+            """, (payer, what, most, interview_id)).fetchone()["id"]
 
     def set_cost(self, cost_id, dollars, running):
         self.do("UPDATE costs SET dollars = %s, running = %s WHERE id = %s", (dollars, running, cost_id))

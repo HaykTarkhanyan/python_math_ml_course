@@ -120,6 +120,7 @@ def read(interview_id: UUID, user: Member):
         **about(interview),
         "waiting": show_turn(turns[-1], questions, turns[-1]["position"]) if waiting else None,
         "parts": parts,
+        "dollars": shared.database.cost_of(interview_id) if finished else None,
         "lines": [{"who": line["who"], "text": line["text"]} for line in interview["lines"]],
     }
 
@@ -163,7 +164,7 @@ async def live(browser: WebSocket, interview_id: UUID):
         interview = await asyncio.to_thread(find, user, interview_id)
         if interview["finished_at"] or interview["kind"] != "live":
             raise AlreadyAnswered
-        bill = await asyncio.to_thread(open_bill, user)
+        bill = await asyncio.to_thread(open_bill, user, interview_id)
         try:
             async with connect_to_model() as model:
                 await LiveInterview(browser, model, interview, bill).run()
@@ -186,10 +187,10 @@ def check_origin(browser):
         raise Refused(403, "signed_out", "This page may not open a call here.")
 
 
-def open_bill(user):
+def open_bill(user, interview_id):
     """Set aside what this call may cost: as much as the person has left, but not more than one call is allowed."""
     most = max(config.LIVE_LEAST_MONEY, min(config.LIVE_MAX_COST, shared.budget.left(user)))
-    bill = shared.budget.set_aside(user, "live", most)
+    bill = shared.budget.set_aside(user, "live", most, interview_id)
     bill.cost = 0.0                                              # until the model tells us what it has cost so far
     return bill
 
@@ -198,9 +199,10 @@ def open_bill(user):
 @router.get("/interviews/{interview_id}/turns/{position}/sound")
 def sound(interview_id: UUID, position: int, user: Member):
     """The interviewer's voice. It reads only what this interview has asked, so nobody can make it say something else."""
-    for turn in find(user, interview_id)["turns"]:
+    interview = find(user, interview_id)
+    for turn in interview["turns"]:
         if turn["position"] == position:
-            return Response(speak(turn["asked"], user), media_type="audio/wav")
+            return Response(speak(turn["asked"], interview, user), media_type="audio/wav")
     raise Refused(404, "not_found", "This interview has no such question.")
 
 
@@ -211,7 +213,7 @@ def write_down(interview_id: UUID, recording: Annotated[bytes, Body()], request:
     if interview["finished_at"]:
         raise AlreadyAnswered
     kind = request.headers.get("content-type", "audio/webm")
-    return {"text": hear(recording, kind, interview["language"], user)}
+    return {"text": hear(recording, kind, interview, user)}
 
 
 # ---------------------------------------------------------------- the plan
@@ -221,7 +223,7 @@ def what_comes_next(interview, turn, answer_text, user):
     number = [question["id"] for question in questions].index(turn["question_id"])
 
     if turn["kind"] == "question":
-        asked = write_follow_up(questions[number], answer_text, language, interview["job"], user)
+        asked = write_follow_up(questions[number], answer_text, interview, user)
         return {"question_id": turn["question_id"], "kind": "follow_up", "asked": asked}
     if number + 1 == len(questions):
         return None

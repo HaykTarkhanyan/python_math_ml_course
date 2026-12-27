@@ -36,7 +36,8 @@ def check(text):
     return text
 
 
-def write_follow_up(question, answer, language, job, user):
+def write_follow_up(question, answer, interview, user):
+    language, job = interview["language"], interview["job"]
     facts = {
         "question": question["question"][language],
         "a good answer contains": question["points"]["en"],
@@ -49,6 +50,6 @@ def write_follow_up(question, answer, language, job, user):
         {"role": "user", "content": json.dumps(facts, ensure_ascii=False)},
     ]
     try:
-        return check(ask_model(messages, user, "follow-up", config.MAX_FOLLOW_UP_TOKENS))
+        return check(ask_model(messages, user, "follow-up", config.MAX_FOLLOW_UP_TOKENS, interview["id"]))
     except BadFollowUp:                     # one more try. If that fails too, the error goes up
-        return check(ask_model(messages, user, "follow-up", config.MAX_FOLLOW_UP_TOKENS))
+        return check(ask_model(messages, user, "follow-up", config.MAX_FOLLOW_UP_TOKENS, interview["id"]))

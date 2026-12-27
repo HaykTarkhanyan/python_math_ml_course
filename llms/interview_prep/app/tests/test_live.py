@@ -178,9 +178,9 @@ def test_after_the_end_was_asked_for_no_question_comes(app, monkeypatch):
 def test_the_clock(app, monkeypatch, setting, value, note):
     monkeypatch.setattr(config, setting, value)
     cost = {"type": "openrouter.session.cost", "cost_dollars": 0.05}
-    _, sent, _ = hold(app, monkeypatch, [cost, wait_for(note), *TO_THE_END])
+    _, sent, interview = hold(app, monkeypatch, [cost, wait_for(note), *TO_THE_END])
     assert note in notes(sent)[1]
-    assert spent(app) == 0.05                                    # the real price, not what was set aside
+    assert spent(app) == read(app, interview)["dollars"] == 0.05  # the real price, not what was set aside
 
 
 @pytest.mark.parametrize("loudness, asked", [(9000, False), (200, True)])

@@ -61,7 +61,7 @@ class Budget:
         _, this_month = self.database.spent(payer(user))
         return max(0.0, self.monthly - this_month)
 
-    def set_aside(self, user, what, most):
+    def set_aside(self, user, what, most, interview_id=None):
         """Raises before anything is sent if there is not enough money left."""
         def allowed(today, this_month):
             if this_month + most > self.monthly:
@@ -69,12 +69,12 @@ class Budget:
             if today + most > self.daily:
                 raise Refused(503, "budget", "This app has used up its money for today. Come back tomorrow.")
 
-        return Bill(self.database, self.database.set_aside(payer(user), what, most, allowed), most)
+        return Bill(self.database, self.database.set_aside(payer(user), what, most, allowed, interview_id), most)
 
     @contextmanager
-    def paying(self, user, what):
+    def paying(self, user, what, interview_id=None):
         """Around one paid call. The caller writes the real price into bill.cost. If the call breaks, all of it counts as spent."""
-        bill = self.set_aside(user, what, config.MAX_COST[what])
+        bill = self.set_aside(user, what, config.MAX_COST[what], interview_id)
         try:
             yield bill
         except APIStatusError as error:

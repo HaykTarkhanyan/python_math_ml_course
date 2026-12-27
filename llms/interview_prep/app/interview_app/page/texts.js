@@ -35,6 +35,13 @@ export function dollars(value) {
   return state.language === "hy" ? text.replace(".", ",") : text;
 }
 
+// What something has cost, in the unit that reads best: 0.0004 -> "less than 0.1 cents", 0.156 -> "15.6 cents", 1.2 -> "1.20 dollars"
+export function price(value) {
+  if (value >= 1) return t("in_dollars", { n: dollars(value) });
+  const cents = Math.round(value * 1000) / 10;
+  return cents < 0.1 ? t("almost_nothing") : t("in_cents", { n: cents });
+}
+
 export function date(value) {
   const day = new Date(value);
   const two = (n) => String(n).padStart(2, "0");
@@ -44,6 +51,7 @@ export function date(value) {
 const TEXTS = {
   hy: {
     title: "Փորձնական հարցազրույց",
+    notice: "Այստեղ ամեն ինչ ստեղծել է արհեստական բանականությունը (Claude Code), նույնիսկ ընկերությունների հարցերը, և ոչ ոք դա չի ստուգել։",
     menu_practice: "Պարապել",
     menu_jobs: "Աշխատանքներ",
     menu_questions: "Հարցեր",
@@ -125,6 +133,10 @@ const TEXTS = {
 
     // the review
     review_title: "Ինչպես անցավ",
+    whole_cost: "Այս հարցազրույցն արժեցավ {price}։",
+    in_cents: "{n} ցենտ",
+    in_dollars: "{n} դոլար",
+    almost_nothing: "0,1 ցենտից էլ քիչ",
     points_of: "{of} կետից {got}",
     checking: "Պատասխանները համեմատում եմ լավ պատասխանի կետերի հետ։ Սա տևում է մի քանի վայրկյան։",
     check_again: "Նորից ստուգել",
@@ -207,6 +219,7 @@ const TEXTS = {
   },
   en: {
     title: "Mock interview",
+    notice: "Everything here is AI-generated (Claude Code), even the questions of the companies, and nobody has checked it.",
     menu_practice: "Practise",
     menu_jobs: "Jobs",
     menu_questions: "Questions",
@@ -288,6 +301,10 @@ const TEXTS = {
 
     // the review
     review_title: "How it went",
+    whole_cost: "This interview cost {price}.",
+    in_cents: "{n} cents",
+    in_dollars: "{n} dollars",
+    almost_nothing: "less than 0.1 cents",
     points_of: "{got} of {of} points",
     checking: "Comparing your answers with the points of a good answer. This takes a few seconds.",
     check_again: "Check again",

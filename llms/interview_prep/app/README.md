@@ -22,7 +22,7 @@ switch "Connection pooling" off > copy the string.
 cp .env.example .env             # put the string into DATABASE_URL
 uv sync                          # makes .venv with the pinned versions
 uv run python -m interview_app   # then open http://127.0.0.1:8000
-uv run pytest                    # 132 tests: a real Postgres, in a schema of their own that is thrown away; no models, no bill, no Google
+uv run pytest                    # 134 tests: a real Postgres, in a schema of their own that is thrown away; no models, no bill, no Google
 ```
 
 It starts with a **demo account**, one button and no password, and with **fake models**: always the same follow-up, a silent voice, verdicts that mean
@@ -39,7 +39,7 @@ address.
 | the plan for a job | under half a cent | one call |
 
 Everybody has **$3 a month**, and all together **$5 a day**. Both are counted in the database, the money is set aside before each call, and a live
-call may cost at most what the person has left. The numbers are in `config.py`. **For a test that nobody watches, set lower ones**
+call may cost at most what the person has left. Every cost knows its interview, and the review shows what the whole interview has cost. The numbers are in `config.py`. **For a test that nobody watches, set lower ones**
 (`LIVE_MAX_COST=0.25 LIVE_MINUTES=5`): one of ours ran for 18 minutes and cost $1.23.
 
 ## What is where, in reading order

@@ -53,7 +53,7 @@ def check_interview(interview, user):
         return
 
     def check_one(question):
-        check = check_answer(question, talk_about(interview, question), interview["language"], user)
+        check = check_answer(question, talk_about(interview, question), interview["language"], user, interview["id"])
         points = [{**point.model_dump(), "objected": False} for point in check.points]
         shared.database.save_check(interview["id"], question["id"], points, check.advice)
 
@@ -75,7 +75,7 @@ def was_answered(interview, question):
     return any(line["who"] == "candidate" for line in talk_about(interview, question))
 
 
-def check_answer(question, talk, language, user):
+def check_answer(question, talk, language, user, interview_id=None):
     facts = {
         "question": question["question"]["en"],
         "points of a good answer": question["points"]["en"],
@@ -85,7 +85,7 @@ def check_answer(question, talk, language, user):
         {"role": "system", "content": PROMPT.format(language=LANGUAGES[language])},
         {"role": "user", "content": json.dumps(facts, ensure_ascii=False)},
     ]
-    check = fill_in(Check, messages, user, "check", config.MAX_CHECK_TOKENS)
+    check = fill_in(Check, messages, user, "check", config.MAX_CHECK_TOKENS, interview_id)
     if len(check.points) != len(question["points"]["en"]):
         raise BadCheck(f"{len(check.points)} verdicts for {len(question['points']['en'])} points")
 
