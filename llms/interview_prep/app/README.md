@@ -21,7 +21,7 @@ switch "Connection pooling" off > copy the string.
 cp .env.example .env             # put the string into DATABASE_URL
 uv sync                          # makes .venv with the pinned versions
 uv run python -m interview_app   # then open http://127.0.0.1:8000
-uv run pytest                    # 127 tests: a real Postgres, in a schema of their own that is thrown away; no models, no bill, no Google
+uv run pytest                    # 128 tests: a real Postgres, in a schema of their own that is thrown away; no models, no bill, no Google
 ```
 
 It starts with a **demo account**, one button and no password, and with **fake models**: always the same follow-up, a silent voice, verdicts that mean
@@ -34,7 +34,7 @@ address.
 |---|---|---|
 | a typed interview | under 1 cent | a short model call for each follow-up, one for each check |
 | question by question, by voice | 2 to 5 cents for three questions | nearly all of it is the voice and the ears |
-| live, 10 minutes, three questions | about 50 cents | every turn is billed with the whole conversation before it, so the second five minutes cost more than the first |
+| live, 10 minutes, three questions | 35 to 50 cents; 5.8 minutes were 16 cents | every turn is billed with the whole conversation before it, so the second five minutes cost more than the first |
 | the plan for a job | under half a cent | one call |
 
 Everybody has **$1 a month**, and all together **$5 a day**. Both are counted in the database, the money is set aside before each call, and a live

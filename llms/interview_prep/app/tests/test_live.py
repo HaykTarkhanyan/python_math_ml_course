@@ -117,6 +117,13 @@ def test_the_review_covers_only_what_was_talked_about(app, monkeypatch):
     assert len(after["parts"]) == 1 and after["parts"][0]["points"] and after["parts"][0]["question"]
 
 
+def test_an_answer_in_the_last_second_still_belongs_to_its_question(app, monkeypatch):
+    talk = [*DONE, *DONE, *says("What is bagging?"), wait_for("has to end now"), *heard("Many trees."), CREATED, *says("Goodbye!")]
+    _, _, interview = hold(app, monkeypatch, talk, do=end_after("What is bagging?"))
+    asked_about = shared.database.read_interview(app.user["id"], interview["id"])["lines"][-2]
+    assert asked_about["text"] == "Many trees." and asked_about["question_id"] == read(app, interview)["parts"][0]["id"]
+
+
 def test_the_feedback_is_heard_to_the_last_word(app, monkeypatch):
     slowly = [VOICE, *says("You explained trees well."), VOICE, *says("Goodbye!"), wait_for("never sent")]     # the line stays open
     got, _, interview = hold(app, monkeypatch, [*TO_THE_END, *slowly])

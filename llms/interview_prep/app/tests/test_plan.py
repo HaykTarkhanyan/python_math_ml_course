@@ -59,7 +59,8 @@ def test_when_the_time_is_up_only_the_feedback_is_left():
     plan = Plan(TWO, "en")
     go_through(plan, 2)
     plan.skip_to_feedback()
-    assert plan.at_the_end and go_through(plan, 2) == ["feedback", "feedback"]
+    assert plan.at_the_end and plan.question_id == "overfitting"           # the candidate may be in the middle of an answer
+    assert go_through(plan, 2) == ["feedback", "feedback"]
 
 
 def test_after_a_broken_connection_nothing_is_asked_twice():

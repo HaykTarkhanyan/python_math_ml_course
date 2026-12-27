@@ -51,6 +51,13 @@ jobs:
     permissions:
       contents: read
       packages: write
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: only-for-this-test
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 2s --health-retries 20
     steps:
       - uses: actions/checkout@v7
         with:
@@ -72,6 +79,16 @@ jobs:
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - name: Does the image start, with the settings of the real app?
+        run: |
+          docker run --detach --name app --network host --env LOGIN=google --env GOOGLE_CLIENT_ID=x --env GOOGLE_CLIENT_SECRET=x \
+            --env CLASS_CODE=x --env SESSION_SECRET=only-for-this-test-only-for-this-test --env PUBLIC_URL=https://app.example \
+            --env DATABASE_URL=postgresql://postgres:only-for-this-test@localhost:5432/postgres "$IMAGE:${{ github.sha }}"
+          curl --fail --silent --show-error --retry 15 --retry-delay 1 --retry-connrefused http://localhost:8000/health || { docker logs app; exit 1; }
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://localhost:8000/bank)" = 401
+          curl --silent --output /dev/null --write-out '%{redirect_url}' http://localhost:8000/login | grep 'accounts.google.com.*app.example%2Flogin%2Fdone'
+          docker exec app id | grep visitor
+          docker stats --no-stream --format '{{.MemUsage}}' app
       - name: Tell the host to fetch the new image
         env:
           HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}

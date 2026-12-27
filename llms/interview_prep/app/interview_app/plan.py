@@ -62,8 +62,11 @@ class Plan:
 
     def skip_to_feedback(self):
         """Time or money is up, or the candidate wants to leave: whatever is still in the plan is dropped."""
+        talking_about = self.question_id
         self.steps = []
-        return self.take("feedback")
+        self.take("feedback")
+        self.question_id = talking_about                         # an answer that is being given right now still belongs to its question
+        return self.step
 
     def take(self, name):
         self.answered = False
