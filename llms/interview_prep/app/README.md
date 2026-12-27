@@ -83,12 +83,12 @@ GitHub tests the app and builds its image (`.github/workflows/interview_app.yml`
 
 1. **Database.** neon.com > New project (Frankfurt) > Connect > "Connection pooling" off > copy the string.
 2. **Google.** [console.cloud.google.com/auth/clients](https://console.cloud.google.com/auth/clients) > Create client > Web application. Authorized redirect
-   URI: `https://YOUR-APP.onrender.com/login/done`. Then Audience > External > **Publish app**: while it is "in testing", only people on a list can
+   URI: `https://metric-academy-interview.onrender.com/login/done`. Then Audience > External > **Publish app**: while it is "in testing", only people on a list can
    sign in. The app asks only for the name, so Google has nothing to verify.
 3. **OpenRouter.** A key only for this app, with a credit limit of its own. Our caps can have a bug; the key's limit does not run in our code.
 4. **Render.** New > Blueprint > this repository, path `llms/interview_prep/render.yaml`. It asks for the database string, the two values from Google, the
    key and a class code of your choice.
-5. **The invitation** for the group chat: `https://YOUR-APP.onrender.com/?code=THE-CLASS-CODE`. Whoever opens it does not have to type the code.
+5. **The invitation** for the group chat: `https://metric-academy-interview.onrender.com/?code=THE-CLASS-CODE`. Whoever opens it does not have to type the code.
 6. **Updates.** Render > the service > Settings > Deploy hook, copied into the GitHub secret `RENDER_DEPLOY_HOOK`: from then on every push that passes
    the tests goes online.
 
