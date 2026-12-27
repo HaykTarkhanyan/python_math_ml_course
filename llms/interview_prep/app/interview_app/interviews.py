@@ -170,6 +170,7 @@ async def live(browser: WebSocket, interview_id: UUID):
         finally:
             await asyncio.to_thread(bill.settle)
             log.info("live interview: $%.3f", bill.cost)
+        await browser.send_json({"type": "finished"})            # only now: the page asks for the check at once, and that needs the money back
         await browser.close()
     except WebSocketDisconnect:
         pass                                                     # the candidate has left. What was said is saved

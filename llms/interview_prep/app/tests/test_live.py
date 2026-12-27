@@ -217,6 +217,13 @@ def test_a_call_may_cost_only_what_the_person_has_left(app, monkeypatch):
     assert "has to end now" in notes(sent)[1] and spent(app) == 0.25
 
 
+def test_after_a_call_that_set_everything_aside_the_answers_can_still_be_checked(app, monkeypatch):
+    monkeypatch.setattr(shared, "budget", Budget(shared.database, 10, 0.30))
+    talk = [*DONE, *DONE, *says("What is bagging?"), *heard("Many trees."), wait_for("has to end now"), CREATED, *says("Goodbye!")]
+    _, _, interview = hold(app, monkeypatch, talk, do=end_after("Many trees."))
+    assert app.post(f"/interviews/{interview['id']}/check").status_code == 200
+
+
 def test_a_restart_in_the_middle_of_a_call_keeps_what_it_has_cost(app):
     bill = shared.budget.set_aside(app.user, "live", 1.0)
     bill.so_far(0.4)

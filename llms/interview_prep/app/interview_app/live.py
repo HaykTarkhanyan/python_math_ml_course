@@ -67,7 +67,7 @@ def connect_to_model():
     if config.MODEL == "fake":
         return FakeLiveModel()
     headers = {"Authorization": f"Bearer {config.MODEL_KEY}"}
-    return websockets.connect(f"{config.LIVE_URL}?model={config.LIVE_MODEL}", additional_headers=headers, max_size=None)
+    return websockets.connect(f"{config.LIVE_URL}?model={config.LIVE_MODEL}", additional_headers=headers, max_size=None, close_timeout=2)
 
 
 def rules(language, job):
@@ -126,7 +126,6 @@ class LiveInterview:
 
         await self.keep("interviewer", self.saying)
         await asyncio.to_thread(shared.database.finish, self.id)
-        await self.browser.send_json({"type": "finished"})
 
     async def send(self, kind, **fields):
         await self.model.send(json.dumps({"type": kind, **fields}))
