@@ -5,6 +5,7 @@ import io
 import json
 import time
 import wave
+from pathlib import Path
 from types import SimpleNamespace
 
 from interview_app import config
@@ -46,12 +47,26 @@ class FakeClient:
         self.requests.append({**request, "messages": list(request["messages"])})
         time.sleep(self.seconds)
         reply = text_reply("Կարո՞ղ եք օրինակ բերել։ Can you give an example?")
+        if "response_format" in request:
+            reply = text_reply(json.dumps(filled_in(request)))
         if self.replies is not None:
             reply = self.replies.pop(0)
         if isinstance(reply, Exception):
             raise reply
         usage = SimpleNamespace(prompt_tokens=100, completion_tokens=20, cost=self.cost)
         return SimpleNamespace(choices=[SimpleNamespace(message=reply)], usage=usage)
+
+
+def filled_in(request):
+    """The two forms the app asks for: how good an answer was, and the plan for a job."""
+    if request["response_format"]["json_schema"]["name"] == "Check":
+        points = json.loads(request["messages"][1]["content"])["points of a good answer"]
+        verdicts = ["covered", "partly", "missing"]
+        return {"points": [{"verdict": verdicts[i % 3], "quote": ""} for i in range(len(points))],
+                "advice": "This is the fake model: the verdicts mean nothing. Set MODEL in .env."}
+    plan = json.loads((Path(__file__).parent / "metric_ai_lab.json").read_text(encoding="utf-8"))["plan"]
+    questions = [{"question": q["question"], "points": q["points"]} for q in plan["questions"]]
+    return {**plan, "company": "A fake company", "questions": questions}
 
 
 class FakeLiveModel:
@@ -62,7 +77,7 @@ class FakeLiveModel:
         next_step = {"type": "response.function_call_arguments.done", "name": "next_step", "call_id": "1", "arguments": "{}"}
         silence = base64.b64encode(bytes(24_000)).decode()       # half a second
         self.events = events or [
-            *[answer, next_step] * (config.LIVE_QUESTIONS + 3),
+            *[answer, next_step] * (max(config.KINDS["live"]) + 3),
             {"type": "response.created"},
             {"type": "response.output_audio.delta", "delta": silence},
             {"type": "response.output_audio_transcript.delta", "delta": "I am a fake interviewer. Set MODEL in .env. Goodbye!"},

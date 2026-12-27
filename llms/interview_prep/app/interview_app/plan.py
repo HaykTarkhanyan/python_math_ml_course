@@ -3,34 +3,38 @@
 There is no sound and no network in this file, only the rules. The model asks for the next step through a tool, and what it gets is
 decided here. Try it alone:
 
-    plan = Plan(["overfitting"], "en")
+    plan = Plan([QUESTIONS["overfitting"]], "en")
     plan.next_step()        # "not yet": the candidate has not answered the greeting
     plan.candidate_said()
     plan.next_step()        # the first step: the candidate's project
 """
 from interview_app import config
-from interview_app.questions import QUESTIONS
 
 STEPS = {                                   # the steps around the questions
     "project": "Ask them to tell you shortly about a machine learning project they have done. Ask one or two questions about it.",
-    "their question": "Ask whether they have a question for you, and answer it shortly. This is a practice interview: there is no company, "
-                      "no team and no later answer. If they ask about those, say so, and say what is usual in such jobs instead. "
+    "their question": "Ask whether they have a question for you, and answer it shortly. {who_answers} "
                       "Do not say goodbye yet: call next_step, the feedback comes after this.",
     "feedback": "Give honest feedback in three or four sentences: what was good, with an example from this conversation, and what to study. "
                 "Then thank them and say goodbye. This is the last thing you say.",
 }
+WITHOUT_A_JOB = """This is a practice interview: there is no company, no team and no later answer. If they ask about those, say so,
+and say what is usual in such jobs instead."""
+WITH_A_JOB = """Answer as somebody who works at the company, but only from the text you have about it. What the text does not say, you do not
+know: say that this is a practice interview, and that it is a good question for the real one."""
 NOT_YET = """This step is not done. If you have not asked yet, ask now. If you have asked, say nothing and wait for the answer.
 If they have just answered, react to it and call next_step again."""
 
 
 class Plan:
-    def __init__(self, question_ids, language, lines=()):
+    def __init__(self, questions, language, lines=(), with_job=False):
         """`lines` is what was said before the connection broke. A new interview has none."""
+        self.questions = {question["id"]: question for question in questions}
         asked = [line["question_id"] for line in lines if line["question_id"]]
-        questions = [i for i in question_ids if i not in asked]
-        self.steps = [*([] if lines else ["project"]), *questions, "their question", "feedback"]      # still to come
+        waiting = [i for i in self.questions if i not in asked]
+        self.steps = [*([] if lines else ["project"]), *waiting, "their question", "feedback"]        # still to come
 
         self.language = language
+        self.who_answers = WITH_A_JOB if with_job else WITHOUT_A_JOB
         self.step = {"step": "greeting"}                         # the one we are in, as the model got it
         self.question_id = asked[-1] if asked else None          # the question we are talking about, if any
         self.answered = False                                    # has the candidate said anything since this step, or since the last question?
@@ -65,13 +69,13 @@ class Plan:
         self.answered = False
         if name in STEPS:
             self.question_id = None
-            self.step = {"step": name, "do": STEPS[name]}
+            self.step = {"step": name, "do": STEPS[name].format(who_answers=self.who_answers)}
         else:
             self.question_id = name
             self.step = {
                 "step": "a question",
-                "question": QUESTIONS[name]["question"][self.language],
-                "a good answer contains": QUESTIONS[name]["points"]["en"],
+                "question": self.questions[name]["question"][self.language],
+                "a good answer contains": self.questions[name]["points"]["en"],
             }
         return self.step
 

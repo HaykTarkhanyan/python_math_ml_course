@@ -1,26 +1,28 @@
 // Two things a browser can do with sound: play the interviewer's voice, and record the candidate.
+import { problem } from "./texts.js";
+
 const LONGEST_ANSWER = 180;      // seconds; the server refuses more
 
 // Plays a sound. `ended` keeps its promise when the voice has finished, or when somebody calls stop().
-function play(url) {
+export function play(url) {
   const audio = new Audio(url);
   let finish;
   const ended = new Promise((resolve, reject) => {
     finish = resolve;
     audio.addEventListener("ended", resolve);
-    audio.addEventListener("error", () => reject(new Error(PROBLEMS[language].no_voice)));
+    audio.addEventListener("error", () => reject(problem("no_voice")));
   });
   audio.play().catch(finish);    // the browser refuses to play on its own: the text is on the page, and there is a button
   return { ended, stop() { audio.pause(); finish(); } };
 }
 
 // Opens the microphone. showLevel(0 to 1) is called all the time, so people see that they are heard.
-async function record(showLevel) {
+export async function record(showLevel) {
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
   } catch {
-    throw new Error(PROBLEMS[language].no_microphone);
+    throw problem("no_microphone");
   }
   const recorder = new MediaRecorder(stream);
   const pieces = [];

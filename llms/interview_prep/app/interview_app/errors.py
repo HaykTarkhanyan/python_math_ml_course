@@ -50,5 +50,6 @@ def answer_politely(app):
 
     @app.exception_handler(RequestValidationError)
     async def bad_request(request, error):
-        message = f"Send an answer of 1 to {config.MAX_ANSWER_CHARS} characters."
+        wrong = ", ".join(str(problem["loc"][-1]) for problem in error.errors())         # the names of the fields, never what was in them
+        message = f"This does not fit: {wrong}. An answer has 1 to {config.MAX_ANSWER_CHARS} characters."
         return JSONResponse({"error": "bad_request", "message": message}, 422)

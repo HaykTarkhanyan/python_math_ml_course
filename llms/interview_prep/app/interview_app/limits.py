@@ -1,13 +1,14 @@
-"""What stops a visitor, a crowd or a careless loop: a request limit and a spending cap."""
+"""What stops a person, a crowd or a careless loop: a request limit and a spending cap."""
+import hashlib
 import math
 import threading
 import time
 from collections import defaultdict, deque
 from contextlib import contextmanager
-from datetime import datetime, timezone
-from types import SimpleNamespace
 
 from openai import APIStatusError
+
+from interview_app import config
 
 
 class Refused(Exception):
@@ -22,45 +23,58 @@ class Refused(Exception):
 
 
 class RequestLimit:
-    """At most `per_minute` questions in any 60 seconds from one visitor."""
+    """At most `per_minute` requests in any 60 seconds from one person."""
 
     def __init__(self, per_minute):
         self.per_minute = per_minute
-        self.times = defaultdict(deque)     # visitor -> when the last questions came
+        self.times = defaultdict(deque)     # person -> when the last requests came
         self.lock = threading.Lock()
 
-    def check(self, visitor):
+    def check(self, person):
         now = time.monotonic()
         with self.lock:
-            if len(self.times) > 10_000:    # invented addresses must not fill the RAM
+            if len(self.times) > 10_000:    # it lives in the RAM, and must not fill it
                 self.times.clear()
-            times = self.times[visitor]
+            times = self.times[person]
             while times and now - times[0] >= 60:
                 times.popleft()
             if len(times) >= self.per_minute:
                 wait = math.ceil(60 - (now - times[0]))
-                raise Refused(429, "too_many", f"Too many questions. Try again in {wait} seconds.", retry_after=wait)
+                raise Refused(429, "too_many", f"Too many requests. Try again in {wait} seconds.", retry_after=wait)
             times.append(now)
 
 
 class Budget:
-    """A spending cap in dollars per day (UTC). Money is reserved BEFORE a call and corrected after it."""
+    """Two spending caps in dollars: everybody together per day, and each person per month (both UTC).
 
-    def __init__(self, cap, already_spent=0.0):
-        self.cap = cap
-        self.spent = already_spent
-        self.reserved = 0.0                 # calls that are running right now
-        self.day = today()
-        self.lock = threading.Lock()        # 30 visitors must not all see the same last cent
+    The money is set aside BEFORE a call and corrected after it. It is counted in the database and not in the RAM, because a free host
+    restarts the app many times a day, and with every restart a cap in the RAM would begin again from zero.
+    """
+
+    def __init__(self, database, daily, monthly):
+        self.database = database
+        self.daily = daily
+        self.monthly = monthly
+
+    def left(self, user):
+        """Dollars this person can still spend this month."""
+        _, this_month = self.database.spent(payer(user))
+        return max(0.0, self.monthly - this_month)
+
+    def set_aside(self, user, what, most):
+        """Raises before anything is sent if there is not enough money left."""
+        def allowed(today, this_month):
+            if this_month + most > self.monthly:
+                raise Refused(402, "allowance", "You have used up your money for this month.")
+            if today + most > self.daily:
+                raise Refused(503, "budget", "This app has used up its money for today. Come back tomorrow.")
+
+        return Bill(self.database, self.database.set_aside(payer(user), what, most, allowed), most)
 
     @contextmanager
-    def paying(self, most):
-        """Around one paid call. `most` is set aside before it; the caller writes the real price into bill.cost.
-
-        At the cap this raises before anything is sent. If the call breaks, all of `most` counts as spent: we may have to pay for it.
-        """
-        self.reserve(most)
-        bill = SimpleNamespace(cost=most)
+    def paying(self, user, what):
+        """Around one paid call. The caller writes the real price into bill.cost. If the call breaks, all of it counts as spent."""
+        bill = self.set_aside(user, what, config.MAX_COST[what])
         try:
             yield bill
         except APIStatusError as error:
@@ -68,21 +82,23 @@ class Budget:
                 bill.cost = 0.0
             raise
         finally:
-            self.settle(most, bill.cost)
-
-    def reserve(self, dollars):
-        with self.lock:
-            if self.day != today():
-                self.day, self.spent = today(), 0.0
-            if self.spent + self.reserved + dollars > self.cap:
-                raise Refused(503, "budget", "This demo has used up its money for today. Come back tomorrow.")
-            self.reserved += dollars
-
-    def settle(self, reserved, cost):
-        with self.lock:
-            self.reserved -= reserved
-            self.spent += cost
+            bill.settle()
 
 
-def today():
-    return f"{datetime.now(timezone.utc):%Y-%m-%d}"
+class Bill:
+    def __init__(self, database, cost_id, most):
+        self.database, self.id = database, cost_id
+        self.most = self.cost = most
+
+    def so_far(self, cost):
+        """A long call tells its price while it runs. Kept at once, so that a restart cannot lose it."""
+        self.cost = cost
+        self.database.set_cost(self.id, cost, running=True)
+
+    def settle(self):
+        self.database.set_cost(self.id, self.cost, running=False)
+
+
+def payer(user):
+    """Who pays, without a name. The same person after deleting the account and signing in again is the same payer."""
+    return hashlib.sha256(user["google_id"].encode()).hexdigest()

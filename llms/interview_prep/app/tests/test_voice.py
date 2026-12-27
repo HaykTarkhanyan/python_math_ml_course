@@ -1,8 +1,8 @@
 """The spoken interview: the interviewer's voice, and what the ears write down."""
 import pytest
 
-from conftest import answer, answers, model_timeout, saved, start
-from interview_app import config, main
+from conftest import answers, go_through, model_timeout, spent, start
+from interview_app import config, shared
 from interview_app.limits import Budget
 
 
@@ -20,7 +20,7 @@ def test_the_voice_reads_the_question_and_makes_it_only_once(app, monkeypatch, t
     first, second = sound(app, interview), sound(app, interview)
     assert first.headers["content-type"] == "audio/wav" and first.content[:4] == b"RIFF"
     assert second.content == first.content
-    assert [request["input"] for request in main.client.requests] == [interview["turn"]["asked"]]
+    assert [request["input"] for request in shared.client.requests] == [interview["waiting"]["asked"]]
 
 
 def test_the_voice_says_only_what_the_interview_asked(app):
@@ -35,7 +35,7 @@ def test_the_voice_says_only_what_the_interview_asked(app):
 def test_a_recording_becomes_text_in_the_language_of_the_interview(app, kind, name):
     interview = start(app, language="hy")
     assert record(app, interview, kind=kind).json() == {"text": "A forest averages many trees."}
-    request = main.client.requests[0]
+    request = shared.client.requests[0]
     assert (request["language"], request["file"]) == ("hy", (name, b"some sound", kind))
 
 
@@ -47,41 +47,38 @@ def test_a_recording_is_not_an_answer_yet(app):
 
 @pytest.mark.parametrize("heard", ["", "[pause]", " [music] ... "])
 def test_silence_is_not_an_answer(app, heard):
-    main.client.heard = heard
+    shared.client.heard = heard
     refused = record(app, start(app))
     assert (refused.status_code, refused.json()["error"]) == (422, "heard_nothing")
 
 
 def test_what_the_recognizer_says_about_the_sound_is_left_out(app):
-    main.client.heard = "[pause] It averages [cough] trees."
+    shared.client.heard = "[pause] It averages [cough] trees."
     assert record(app, start(app)).json()["text"] == "It averages trees."
 
 
 def test_a_recording_that_is_too_long_never_leaves_the_server(app, monkeypatch):
     monkeypatch.setattr(config, "MAX_RECORDING_BYTES", 5)
     assert record(app, start(app)).status_code == 413
-    assert main.client.requests == []
+    assert shared.client.requests == []
 
 
 def test_after_the_end_nothing_is_written_down_any_more(app):
     interview = start(app)
-    for position in range(1, 7):
-        answer(app, interview, position)
-    assert saved(app, interview)["finished"] and record(app, interview).status_code == 409
+    assert go_through(app, interview)["finished"] and record(app, interview).status_code == 409
 
 
 def test_the_spending_cap_covers_the_voice(app, monkeypatch, tmp_path):
     monkeypatch.setattr(config, "SOUNDS", tmp_path)
-    monkeypatch.setattr(main, "budget", Budget(cap=0.001))
+    monkeypatch.setattr(shared, "budget", Budget(shared.database, daily=0.001, monthly=10))
     interview = start(app)
     assert sound(app, interview).json()["error"] == record(app, interview).json()["error"] == "budget"
-    assert main.client.requests == []
+    assert shared.client.requests == []
 
 
-def test_a_call_that_breaks_counts_as_spent():
-    budget = Budget(cap=1.0)
-    with pytest.raises(Exception), budget.paying(0.01):
+def test_a_call_that_breaks_counts_as_spent(app):
+    with pytest.raises(Exception), shared.budget.paying(app.user, "recording"):
         raise model_timeout()
-    with budget.paying(0.01) as bill:
+    with shared.budget.paying(app.user, "recording") as bill:
         bill.cost = 0.002
-    assert (round(budget.spent, 6), round(budget.reserved, 6)) == (0.012, 0)
+    assert round(spent(app), 6) == config.MAX_COST["recording"] + 0.002

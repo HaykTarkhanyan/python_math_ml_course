@@ -5,7 +5,7 @@ from interview_app import config
 from interview_app.plan import Plan
 from interview_app.questions import QUESTIONS
 
-TWO = ["overfitting", "rag"]
+TWO = [QUESTIONS["overfitting"], QUESTIONS["rag"]]
 
 
 def go_through(plan, how_many):
@@ -80,3 +80,10 @@ def test_a_forgotten_feedback_becomes_due():
     assert not plan.feedback_is_due(60)                          # the interviewer owes an answer
     plan.interviewer_said("It is a good job. Goodbye!")
     assert not plan.feedback_is_due(config.QUIET_BEFORE_FEEDBACK - 1) and plan.feedback_is_due(config.QUIET_BEFORE_FEEDBACK + 1)
+
+
+def test_with_a_job_the_interviewer_answers_from_what_it_knows_about_the_company():
+    for with_job, words in ((False, "there is no company"), (True, "works at the company")):
+        plan = Plan([], "en", with_job=with_job)
+        go_through(plan, 2)
+        assert words in plan.step["do"] and "{" not in plan.step["do"]

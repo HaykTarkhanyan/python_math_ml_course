@@ -2,21 +2,21 @@
 import hashlib
 import re
 
-from interview_app import config
+from interview_app import config, shared
 from interview_app.limits import Refused
 
 NOTES = re.compile(r"\[[^\]]*\]")           # [pause], [music]: what the recognizer says about the sound, not what was said
 BYTES_PER_SECOND = 48_000                   # the voice sends 24,000 numbers a second, two bytes each
 
 
-def hear(recording, kind, language, client, budget):
+def hear(recording, kind, language, user):
     """A recording, as the browser made it -> what was said."""
     if len(recording) > config.MAX_RECORDING_BYTES:
         raise Refused(413, "too_long", "The recording is too long.")
     file_type = kind.split(";")[0].split("/")[-1]                # "audio/webm;codecs=opus" -> "webm"
 
-    with budget.paying(config.MAX_COST_PER_RECORDING) as bill:
-        reply = client.audio.transcriptions.create(
+    with shared.budget.paying(user, "recording") as bill:
+        reply = shared.client.audio.transcriptions.create(
             model=config.EARS,
             language=language,
             file=(f"answer.{file_type}", recording, kind),
@@ -29,15 +29,15 @@ def hear(recording, kind, language, client, budget):
     return text
 
 
-def speak(text, client, budget):
+def speak(text, user):
     """A question -> a WAV file with our voice. Made once and kept: the questions of the bank come back again and again."""
     name = hashlib.sha256(f"{config.MOUTH} {config.VOICE} {text}".encode()).hexdigest()[:24]
     file = config.SOUNDS / f"{name}.wav"
     if file.exists():
         return file.read_bytes()
 
-    with budget.paying(config.MAX_COST_PER_SENTENCE) as bill:
-        sound = client.audio.speech.create(
+    with shared.budget.paying(user, "sentence") as bill:
+        sound = shared.client.audio.speech.create(
             model=config.MOUTH,
             voice=config.VOICE,
             input=text,

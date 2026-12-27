@@ -1,12 +1,14 @@
 // The live interview: your voice goes to the server all the time, the interviewer's voice comes back, and nobody presses anything.
 
-// on: { state(name), level(0 to 1), saying(text), line(who, text), finished(), problem(code) }
-async function joinCall(interviewId, on) {
+import { problem } from "./texts.js";
+
+// on: { state(name), level(0 to 1), saying(text), line(who, text), finished(), problem(an Error with the reason) }
+export async function joinCall(interviewId, on) {
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
   } catch {
-    throw new Error(PROBLEMS[language].no_microphone);
+    throw problem("no_microphone");
   }
   const context = new AudioContext();
   await context.resume();
@@ -51,13 +53,13 @@ async function joinCall(interviewId, on) {
     }
     if (event.type === "problem") {
       leave();
-      on.problem(event.code);
+      on.problem(problem(event.code));
     }
   });
   connection.addEventListener("close", () => {
     if (over) return;
     leave();
-    on.problem("connection_lost");
+    on.problem(problem("connection_lost"));
   });
 
   return { leave, wrapUp() { connection.send("wrap_up"); } };
