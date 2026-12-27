@@ -21,7 +21,7 @@ switch "Connection pooling" off > copy the string.
 cp .env.example .env             # put the string into DATABASE_URL
 uv sync                          # makes .venv with the pinned versions
 uv run python -m interview_app   # then open http://127.0.0.1:8000
-uv run pytest                    # 129 tests: a real Postgres, in a schema of their own that is thrown away; no models, no bill, no Google
+uv run pytest                    # 130 tests: a real Postgres, in a schema of their own that is thrown away; no models, no bill, no Google
 ```
 
 It starts with a **demo account**, one button and no password, and with **fake models**: always the same follow-up, a silent voice, verdicts that mean

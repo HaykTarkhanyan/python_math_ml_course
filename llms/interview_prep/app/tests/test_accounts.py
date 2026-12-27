@@ -19,6 +19,15 @@ def test_without_signing_in_there_is_only_the_page(world, path):
     assert (stranger.get(path).status_code, stranger.get(path).json()["error"]) == (401, "signed_out")
 
 
+def test_after_an_update_nobody_gets_old_scripts(world):
+    browser = TestClient(main.app)
+    for path in ("/", "/page/app.js", "/page/style.css", "/page/views/practice.js"):
+        first = browser.get(path)
+        assert first.headers["cache-control"] == "no-cache", path
+    again = browser.get("/page/app.js", headers={"If-None-Match": browser.get("/page/app.js").headers["etag"]})
+    assert (again.status_code, again.headers["cache-control"], again.content) == (304, "no-cache", b"")       # not changed: nothing to send
+
+
 def test_a_cookie_that_was_changed_is_worth_nothing(app):
     app.cookies.set("session", app.cookies["session"][:-3] + "abc")
     assert app.get("/me").status_code == 401

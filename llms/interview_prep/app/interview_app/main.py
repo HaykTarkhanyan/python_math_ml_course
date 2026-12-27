@@ -13,6 +13,16 @@ from interview_app.errors import answer_politely
 from interview_app.questions import BANK, TOPICS
 
 PAGE = Path(__file__).parent / "page"
+ASK_AGAIN = {"Cache-Control": "no-cache"}   # the browser keeps a file, but asks every time whether it has changed
+
+
+class PageFiles(StaticFiles):
+    """Without ASK_AGAIN a browser may use old scripts for hours, and after an update people get a mixture of old and new ones."""
+
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers.update(ASK_AGAIN)
+        return response
 
 
 @asynccontextmanager
@@ -34,17 +44,17 @@ app.add_middleware(                                              # the signed co
 app.include_router(accounts.router)
 app.include_router(jobs.router)
 app.include_router(interviews.router)
-app.mount("/page", StaticFiles(directory=PAGE))
+app.mount("/page", PageFiles(directory=PAGE))
 
 
 @app.get("/")
 async def page():
-    return FileResponse(PAGE / "index.html")
+    return FileResponse(PAGE / "index.html", headers=ASK_AGAIN)
 
 
 @app.get("/privacy")
 async def privacy():
-    return FileResponse(PAGE / "privacy.html")                   # open to everybody: Google wants to see it too
+    return FileResponse(PAGE / "privacy.html", headers=ASK_AGAIN)     # open to everybody: Google wants to see it too
 
 
 @app.get("/health")

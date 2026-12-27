@@ -1,6 +1,7 @@
-// How well something went, drawn the same way everywhere: one upright mark for each point of a good answer.
-//   covered  full, blue      partly  half full, orange      missing  hollow, red      not asked yet  a thin grey line
+// How well something went, drawn the same way everywhere: one dot for each point of a good answer.
+//   covered  a full dot, blue      partly  a half dot, orange      missing  a ring, red      not asked yet  a small grey dot
 // The shape says the same as the colour, for everybody who does not see the difference between red and blue.
+// What was never asked gets no dots at all: a row of empty shapes looks like letters that are missing.
 import { make } from "./dom.js";
 import { t } from "./texts.js";
 
@@ -20,15 +21,16 @@ export function share(points) {
   return of ? got / of : 0;
 }
 
-// The marks of one question. Without points: it was never asked
-export function questionMarks(points, howMany) {
-  const verdicts = points ? points.map(verdictOf) : Array(howMany).fill("unasked");
-  const label = points ? t("points_of", count(points)) : t("never_asked");
-  return make("span", { class: "marks", role: "img", "aria-label": label, title: label }, verdicts.map((verdict) => make("i", { class: verdict })));
+// The dots of one question. Without points it was never asked, and there is nothing to draw
+export function questionMarks(points) {
+  if (!points) return null;
+  const label = t("points_of", count(points));
+  return make("span", { class: "marks", role: "img", "aria-label": label, title: label }, points.map((point) => make("i", { class: verdictOf(point) })));
 }
 
-// One mark for a whole question: used where a topic is one line
+// One dot for a whole question: used where a topic is one line. A topic that nobody has asked about only says how many questions it has
 export function topicMarks(questions, progress) {
+  if (!questions.some(({ id }) => progress[id])) return make("span", { class: "soft" }, t("n_questions", { n: questions.length }));
   const marks = questions.map(({ id }) => {
     const points = progress[id]?.points;
     if (!points) return "unasked";

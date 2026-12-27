@@ -66,9 +66,9 @@ function showMenu(name) {
       make("i", { class: "covered" }), make("i", { class: "partly" }), make("i", { class: "missing" })), t("title")),
     inside && make("nav", {}, link("", t("menu_practice")), link("jobs", t("menu_jobs")), link("questions", t("menu_questions")), link("progress", t("menu_progress"))),
     make("div", { class: "tools" },
-      make("button", { class: "plain", type: "button", onclick: switchLanguage, lang: state.language === "hy" ? "en" : "hy" }, state.language === "hy" ? "English" : "Հայերեն"),
-      make("button", { class: "plain", type: "button", onclick: switchTheme }, isDark() ? t("light") : t("dark")),
-      inside && link("account", state.me.name)),
+      make("button", { class: "plain", type: "button", onclick: switchLanguage, title: state.language === "hy" ? "English" : "Հայերեն" }, state.language === "hy" ? "EN" : "ՀԱՅ"),
+      make("button", { class: "plain theme", type: "button", onclick: switchTheme, title: isDark() ? t("light") : t("dark"), "aria-label": isDark() ? t("light") : t("dark") }, make("i")),
+      inside && make("a", { class: "me", href: "#/account", title: t("account_title") }, state.me.name)),
   );
 }
 
