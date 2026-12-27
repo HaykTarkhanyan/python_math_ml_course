@@ -1,5 +1,9 @@
 # Project session 2: the interview, out loud
 
+**Which code?** Since 27 December the app in `app/` is made for real students, with accounts, jobs and progress. This session uses the smaller version
+from before that: [commit ab35d3b1](https://github.com/HaykTarkhanyan/python_math_ml_course/tree/ab35d3b1/llms/interview_prep/app)
+(`git worktree add ../interview_class ab35d3b1` puts it into a folder of its own). The file names and test counts below are from there.
+
 **Goal:** the interview of session 1, spoken. First question by question, where you press "done" and correct what was heard. Then live, a
 conversation with nothing to press. The finished code is in `app/`; in class it is shown in this order, and after every step something runs.
 

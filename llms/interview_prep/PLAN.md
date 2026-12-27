@@ -5,6 +5,12 @@ user picks Armenian or English. **Q142** FastAPI and one page. **Q143** Postgres
 table. **Q145** clips from the lecture videos, fewer than 20, no corrections by hand. Open: the dates. **Built the same day:** session 1's
 app (`app/`), the spoken demo (`voice_demo.py`), the speech test (`speech_test/`), the outline (`SESSION_1_OUTLINE.md`).
 
+**27 December: opened for students** (DECISIONS #148). The app became something they can really prepare with: sign-in with Google and a class code
+(Q154), $1 of AI a month for each (Q153), a plan for one job from a pasted description, with Metric AI Lab ready-made, several topics at once, 52
+questions, a verdict for every point of a good answer (Q155), progress and history. It goes to Render's free plan (Q152); the steps are in
+`app/README.md`. What this changes for the sessions: 1 and 2 use the version from before (see their outlines); 3 no longer builds the grading but
+**measures** it, with `check_test/` as the beginning; of 4, weak topics are done, the big question bank is still to come.
+
 ## What it does
 
 You open a page, pick a topic and a language, and get a mock interview:

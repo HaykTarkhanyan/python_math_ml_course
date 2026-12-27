@@ -15,7 +15,7 @@ DATABASE_URL = os.environ.get("DATABASE_URL")
 
 # who may come in
 LOGIN = os.environ.get("LOGIN", "demo")     # "demo": one button, no password, only on this computer. "google": Sign in with Google
-PUBLIC_URL = os.environ.get("PUBLIC_URL", f"http://127.0.0.1:{PORT}").rstrip("/")        # the address people type in
+PUBLIC_URL = os.environ.get("PUBLIC_URL") or os.environ.get("RENDER_EXTERNAL_URL") or f"http://127.0.0.1:{PORT}"       # what people type in
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID")
 GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET")
 SESSION_SECRET = os.environ.get("SESSION_SECRET", "only for this computer")              # signs the cookie: who has it can be anybody
@@ -89,5 +89,7 @@ def check():
     needed = {"GOOGLE_CLIENT_ID": GOOGLE_CLIENT_ID, "GOOGLE_CLIENT_SECRET": GOOGLE_CLIENT_SECRET, "CLASS_CODE": CLASS_CODE}
     if missing := [name for name, value in needed.items() if not value]:
         raise RuntimeError(f"LOGIN=google needs {', '.join(missing)}")
+    if HOST not in ("127.0.0.1", "localhost") and not PUBLIC_URL.startswith("https://"):
+        raise RuntimeError("PUBLIC_URL has to be the https address of the app: Google sends people back to it")
     if "SESSION_SECRET" not in os.environ or len(SESSION_SECRET) < 32:
         raise RuntimeError("LOGIN=google needs a SESSION_SECRET of at least 32 random characters")

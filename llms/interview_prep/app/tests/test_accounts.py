@@ -104,6 +104,7 @@ def test_deleting_the_account_deletes_everything_but_not_what_was_spent(app):
     ({"HOST": "0.0.0.0"}, "LOGIN=demo lets anybody in"),
     ({"LOGIN": "google"}, "GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, CLASS_CODE"),
     ({"LOGIN": "google", "GOOGLE_CLIENT_ID": "x", "GOOGLE_CLIENT_SECRET": "x", "CLASS_CODE": "x"}, "SESSION_SECRET"),
+    ({"LOGIN": "google", "GOOGLE_CLIENT_ID": "x", "GOOGLE_CLIENT_SECRET": "x", "CLASS_CODE": "x", "HOST": "0.0.0.0"}, "PUBLIC_URL"),
 ])
 def test_the_app_does_not_start_with_an_open_door(settings, words):
     import os

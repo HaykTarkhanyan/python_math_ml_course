@@ -1,5 +1,9 @@
 # Project session 1: an interview, typed
 
+**Which code?** Since 27 December the app in `app/` is made for real students, with accounts, jobs and progress. This session uses the smaller version
+from before that: [commit ab35d3b1](https://github.com/HaykTarkhanyan/python_math_ml_course/tree/ab35d3b1/llms/interview_prep/app)
+(`git worktree add ../interview_class ab35d3b1` puts it into a folder of its own). The file names and test counts below are from there.
+
 **Goal:** a full interview on a page, by keyboard, saved in a database. The finished code is in `app/`, which already has the voice and
 the live interview of session 2 as well (`voice.py`, `plan.py`, `live.py`; choose "typed" on the page to leave them out); in class it is shown in this order,
 and after every step something runs. It is a showcase of how such a project is put together.

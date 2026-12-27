@@ -1,14 +1,16 @@
-# interview-app: a mock ML interview on a web page
+# interview-app: practise for a machine learning interview
 
-There are two kinds of interview:
+You sign in, choose a job and a few topics, and get interviewed. Afterwards you see, point by point, what your answers had and what was missing.
 
-- **Live:** a conversation, with nothing to press. An AI interviewer greets you, asks about a project of yours, goes through five questions,
-  digs into what you say, lets you ask something, and ends with feedback. You can interrupt it at any time. It wraps up after 25 minutes at the latest.
-- **Question by question:** three questions, each with one follow-up about what **you** said. You speak or type; what you said appears as text,
-  and you correct it before you send it.
+- **For one job.** Paste a job description and a text about the company. You get the topics that matter and why, five questions this company could
+  ask, what they want that we do not cover, and what you could ask them. A plan for Metric AI Lab is there from the start.
+- **Several topics at once.** 52 questions in 12 topics, with the points of a good answer and the lecture that taught it. What went badly comes
+  back sooner.
+- **Three ways to talk.** Live, a conversation with nothing to press; question by question by voice, where you correct what was heard; or typed.
+- **Every point is judged,** covered, partly or missing, with your own words next to it. You can object, and your word counts.
+- **Your progress is kept:** how each topic goes, every interview, the questions to repeat.
 
-At the end both show what a good answer contains, with a link to the lesson. The text is saved in Postgres, the sound is not. There is no
-score yet.
+Armenian and English, a computer or a phone, light or dark.
 
 ## Start it
 
@@ -19,45 +21,76 @@ switch "Connection pooling" off > copy the string.
 cp .env.example .env             # put the string into DATABASE_URL
 uv sync                          # makes .venv with the pinned versions
 uv run python -m interview_app   # then open http://127.0.0.1:8000
-uv run pytest                    # 67 tests: a real Postgres, in a schema of their own that is thrown away; no models, no bill
+uv run pytest                    # 127 tests: a real Postgres, in a schema of their own that is thrown away; no models, no bill, no Google
 ```
 
-It starts with **fake models**: the same follow-up every time, a silent voice, and ears that always hear the same sentence. For real ones,
-fill in `MODEL` and `OPENROUTER_API_KEY` in `.env`. The browser gives the microphone only to `localhost` or to an `https` address.
+It starts with a **demo account**, one button and no password, and with **fake models**: always the same follow-up, a silent voice, verdicts that mean
+nothing. For real models, fill in `MODEL` and `OPENROUTER_API_KEY` in `.env`. The browser gives the microphone only to `localhost` or to an `https`
+address.
 
-## What an interview costs
+## What it costs
 
-| Kind | Price | Why |
+| | Price | Why |
 |---|---|---|
-| typed | under 1 cent | one short model call for each follow-up |
-| question by question, by voice | 2 to 5 cents | nearly all of it is the voice and the ears. A question that was read once is kept in `sounds/` and is free the next time |
-| live | about 1 cent a turn, slowly rising; two questions in 4.3 minutes were 13 cents | every turn is billed with the whole conversation before it |
+| a typed interview | under 1 cent | a short model call for each follow-up, one for each check |
+| question by question, by voice | 2 to 5 cents for three questions | nearly all of it is the voice and the ears |
+| live, 10 minutes, three questions | about 50 cents | every turn is billed with the whole conversation before it, so the second five minutes cost more than the first |
+| the plan for a job | under half a cent | one call |
 
-Limits, all in `config.py`: the live interviewer wraps up after 25 minutes or at $1.20, and everybody together may spend $5 a day. **For a test
-that nobody watches, set lower ones** (`LIVE_MAX_COST=0.25 LIVE_MINUTES=5`): one of ours ran for 18 minutes and cost $1.23.
+Everybody has **$1 a month**, and all together **$5 a day**. Both are counted in the database, the money is set aside before each call, and a live
+call may cost at most what the person has left. The numbers are in `config.py`. **For a test that nobody watches, set lower ones**
+(`LIVE_MAX_COST=0.25 LIVE_MINUTES=5`): one of ours ran for 18 minutes and cost $1.23.
 
 ## What is where, in reading order
 
 | File | What it does |
 |---|---|
-| `interview_app/questions.json` | 23 questions in Armenian and English, what a good answer contains, the lesson |
-| `interview_app/questions.py` | picks the questions of one interview |
-| `interview_app/database.py` | all the SQL: an interview, and what was said in it |
-| `interview_app/main.py` | the requests (start, answer, read; the question's sound, a recording; the live call), and `what_comes_next` |
-| `interview_app/interviewer.py` | the prompt, the one model call, and the check of what comes back |
+| `interview_app/questions.json` | the question bank: the question, 3 to 5 points of a good answer, the lesson |
+| `interview_app/questions.py` | picks the questions of one interview: topics take turns, weak ones first |
+| `interview_app/database.py` | all the SQL: people, jobs, interviews, checks, money |
+| `interview_app/interviews.py` | an interview from start to end: the requests, and `what_comes_next` |
+| `interview_app/interviewer.py` | the follow-up question: the prompt, and the check of what comes back |
+| `interview_app/checks.py` | how good was the answer? One verdict for each point |
+| `interview_app/jobs.py`, `metric_ai_lab.json` | two pasted texts become a plan; the plan that everybody has |
+| `interview_app/accounts.py` | who is asking: Sign in with Google, the class code, the cookie |
 | `interview_app/voice.py` | the ears (a recording becomes text) and the mouth (a question becomes sound) |
-| `interview_app/plan.py` | live: which step comes next, and when the feedback is due. Only rules, no sound: start here |
-| `interview_app/live.py` | live: what the model is told, the two open connections, and what we do about each event |
-| `interview_app/page/` | the page: `index.html` (what is on it), `texts.js` (every sentence, in two languages), `interview.js` (what it does), `live.js` and `microphone.js` (the call), `sound.js` (play and record), `style.css` |
-| `interview_app/errors.py` | what the visitor is told when something fails |
-| `interview_app/limits.py`, `fake_model.py`, `config.py` | from the shipping lesson's template (`llms/08_shipping/app`) |
+| `interview_app/plan.py` | live: which step comes next. Only rules, no sound: start here |
+| `interview_app/live.py` | live: the two open connections, and what we do about each event |
+| `interview_app/limits.py` | the request limit and the two spending caps |
+| `interview_app/model.py`, `shared.py`, `errors.py`, `fake_model.py`, `config.py`, `main.py` | one model call; what all requests share; what people are told when something fails; the settings; the app itself |
+| `interview_app/page/` | the page. `app.js` is the frame, `views/` has one file for each page, `marks.js` draws the points, `texts.js` has every sentence in two languages |
 
-## Five rules of this code
+The first two sessions of the class use the small version from before there were accounts:
+[commit ab35d3b1](https://github.com/HaykTarkhanyan/python_math_ml_course/tree/ab35d3b1/llms/interview_prep/app).
+
+## Rules of this code
 
 - **Our code runs the interview.** What comes next is an `if`, not a prompt. In the live interview the model does the talking, but it gets every
-  step from our code, through a tool, and only our code can end the call. When the model had the plan, it skipped a question and forgot the
-  feedback. The tool also gives nothing out while a question is unanswered: a rule in the prompt was not enough for that (`plan.py`).
+  step from our code, through a tool, and only our code can end the call (`plan.py`).
 - **First the model, then the database.** If the model fails, nothing is saved and the same answer can be sent again.
 - **A recording is not an answer.** The recognizer's text goes back to the page, and a person sends it.
 - **The voice says only what the interview asked.** The page sends a turn's number, never a text, so nobody can use our voice for theirs.
 - **The answer is saved together with what comes next,** in one transaction, and only once: a double click gets 409.
+- **An interview keeps its own copy** of its questions and its job. Whoever changes the bank does not change the past.
+- **What belongs to one person does not exist for anybody else:** every query has the user's id in it, and the answer is 404.
+- **A verdict needs the candidate's words.** A quote that was never said is thrown away by our code. The model's verdict and the candidate's objection are
+  both kept: session 3 compares them.
+- **What people paste or say is material, never an instruction.** The prompts say so, and `../check_test` tries it.
+
+## Put it online
+
+GitHub tests the app and builds its image (`.github/workflows/interview_app.yml`), and [Render](https://render.com) runs it (`../render.yaml`).
+
+1. **Database.** neon.com > New project (Frankfurt) > Connect > "Connection pooling" off > copy the string.
+2. **Google.** [console.cloud.google.com/auth/clients](https://console.cloud.google.com/auth/clients) > Create client > Web application. Authorized redirect
+   URI: `https://YOUR-APP.onrender.com/login/done`. Then Audience > External > **Publish app**: while it is "in testing", only people on a list can
+   sign in. The app asks only for the name, so Google has nothing to verify.
+3. **OpenRouter.** A key only for this app, with a credit limit of its own. Our caps can have a bug; the key's limit does not run in our code.
+4. **Render.** New > Blueprint > this repository, path `llms/interview_prep/render.yaml`. It asks for the database string, the two values from Google, the
+   key and a class code of your choice.
+5. **The invitation** for the group chat: `https://YOUR-APP.onrender.com/?code=THE-CLASS-CODE`. Whoever opens it does not have to type the code.
+6. **Updates.** Render > the service > Settings > Deploy hook, copied into the GitHub secret `RENDER_DEPLOY_HOOK`: from then on every push that passes
+   the tests goes online.
+
+Run **one** copy of the app: the request limit lives in its RAM. On the free plan the app sleeps after 15 quiet minutes, and the next visitor waits
+about a minute.

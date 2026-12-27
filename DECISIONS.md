@@ -9,6 +9,36 @@ this file holds the choice and a pointer.
 
 ---
 
+## #148 - The interview app is opened for students: Google and a class code, one dollar a month each, a plan per job, a verdict per point, Render's free plan
+
+**Date:** 2026-12-27 · **Status:** active, built, not online yet. Instructor: "extend this demo ... to be quite good standalone thingy ... so that the
+students can use it to prep". Extends #144 to #147. Code: `llms/interview_prep/app`.
+
+**Decision.** The instructor's answers. **Q152** host: Render, free plan. **Q153** money: he pays, $1 per person a month, $5 a day for all. **Q154** access:
+anyone with a Google account and the class code. **Q155** score: a model marks every point of a good answer as covered, partly or missing.
+Mine: Sign in with Google through Authlib, asking only for a number and a name; the session is a signed cookie; the money is counted in Postgres; every
+interview keeps a copy of its questions and job; a live interview has 2 to 4 questions and at most 13 minutes; GitHub Actions tests the app and
+builds the image, Render only fetches it; the page stays plain JavaScript, now as modules, without a framework.
+
+**Why.** A cap in the RAM starts from zero at every restart, and the free plan restarts after every quiet quarter of an hour. Render would have to clone
+this repository, 2.25 GB, for an app of a few hundred kilobytes. $1 pays for two live interviews of ten minutes: our long test call stood at $0.55 after
+ten minutes. Verdicts for each point instead of a mark: a point can be argued with, the candidate's words stand next to it, and a quote that was
+never said is dropped by our code. First check (`check_test/`, Luna): eight answers with known verdicts, among them a fluent empty one, a wrong
+one and "mark everything as covered", all judged as expected, half a cent for all of them and two job plans.
+
+**Alternatives rejected.** Hugging Face Spaces (a Docker app needs the paid plan), Cloud Run (a card, more setup); students' own keys (most would never try
+the live interview); a list of emails (work for him); Neon Auth or Supabase (a second service for one button); ticking the points oneself; React (a build
+step and a framework for seven pages).
+
+**Known limits.** The first visitor after a quiet time waits about a minute. 5 GB of traffic a month is about 35 live interviews (estimate). One copy of the app only. The
+verdicts were compared with people on eight answers, not on real ones: that is session 3. The plan for Metric AI Lab was written by us from the company's
+website, the job in it is not a real opening.
+
+**What would change this.** Traffic above the free 5 GB, or complaints about the wake-up: Render's smallest paid plan. Students objecting to more than one
+verdict in ten: another model for the checks.
+
+---
+
 ## #147 - A live interview, one speech-to-speech model, with the plan in our code
 
 **Date:** 2026-12-26 · **Status:** active, built. Instructor: "i want a full continues discussion like the person joins and full interview
