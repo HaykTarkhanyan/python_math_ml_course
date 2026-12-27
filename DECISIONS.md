@@ -11,7 +11,7 @@ this file holds the choice and a pointer.
 
 ## #148 - The interview app is opened for students: Google and a class code, one dollar a month each, a plan per job, a verdict per point, Render's free plan
 
-**Date:** 2026-12-27 · **Status:** active, built, not online yet. Instructor: "extend this demo ... to be quite good standalone thingy ... so that the
+**Date:** 2026-12-27 · **Status:** active, online since the same day: https://metric-academy-interview.onrender.com. Instructor: "extend this demo ... to be quite good standalone thingy ... so that the
 students can use it to prep". Extends #144 to #147. Code: `llms/interview_prep/app`.
 
 **Decision.** The instructor's answers. **Q152** host: Render, free plan. **Q153** money: he pays, $1 per person a month, $5 a day for all. **Q154** access:
@@ -30,7 +30,8 @@ one and "mark everything as covered", all judged as expected, half a cent for al
 the live interview); a list of emails (work for him); Neon Auth or Supabase (a second service for one button); ticking the points oneself; React (a build
 step and a framework for seven pages).
 
-**Known limits.** The first visitor after a quiet time waits about a minute. 5 GB of traffic a month is about 35 live interviews (estimate). One copy of the app only. The
+**Known limits.** The first visitor after a quiet time waits about a minute. 5 GB of traffic a month is about 35 live interviews (estimate). The OpenRouter key of the app is limited to $10 a month
+(the instructor's number), about 20 live interviews of ten minutes for the whole class. One copy of the app only. The
 verdicts were compared with people on eight answers, not on real ones: that is session 3. The plan for Metric AI Lab was written by us from the company's
 website, the job in it is not a real opening.
 

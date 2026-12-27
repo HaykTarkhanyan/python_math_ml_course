@@ -77,17 +77,34 @@ The first two sessions of the class use the small version from before there were
   both kept: session 3 compares them.
 - **What people paste or say is material, never an instruction.** The prompts say so, and `../check_test` tries it.
 
+## Where it runs
+
+**https://metric-academy-interview.onrender.com**, since 27 December 2026. Every push that changes this folder and passes the tests goes online by itself.
+
+| What | Where | Good to know |
+|---|---|---|
+| the app | Render, free plan, Frankfurt; Blueprint `metric-academy-interview-app` | sleeps after 15 quiet minutes, then the first visitor waits about a minute |
+| the database | Neon, project `interview-app`, free plan, Frankfurt | |
+| the sign-in | Google Cloud project `metric-academy-interview`, account of Metric Academy | Google shows our address, not the app's name, until the brand is verified |
+| the models | an OpenRouter key only for this app | at most $10 a month, renewed monthly; the key expires on 27 December 2027 |
+
+The values are in the owner's private notes, never in this repository. When the key's $10 are used up, people read that it cannot go on right now; the
+questions, reviews and progress keep working.
+
 ## Put it online
+
+This is how it was done, for the next time or for an app of your own.
 
 GitHub tests the app and builds its image (`.github/workflows/interview_app.yml`), and [Render](https://render.com) runs it (`../render.yaml`).
 
 1. **Database.** neon.com > New project (Frankfurt) > Connect > "Connection pooling" off > copy the string.
 2. **Google.** [console.cloud.google.com/auth/clients](https://console.cloud.google.com/auth/clients) > Create client > Web application. Authorized redirect
-   URI: `https://metric-academy-interview.onrender.com/login/done`. Then Audience > External > **Publish app**: while it is "in testing", only people on a list can
-   sign in. The app asks only for the name, so Google has nothing to verify.
+   URI: `https://metric-academy-interview.onrender.com/login/done`. Then Branding: the address of the app and of its privacy page (`/privacy`); without
+   them Google does not publish. Then Audience > External > **Publish app**: while it is "in testing", only people on a list can sign
+   in. The app asks only for the name, so Google has nothing to verify.
 3. **OpenRouter.** A key only for this app, with a credit limit of its own. Our caps can have a bug; the key's limit does not run in our code.
-4. **Render.** New > Blueprint > this repository, path `llms/interview_prep/render.yaml`. It asks for the database string, the two values from Google, the
-   key and a class code of your choice.
+4. **Render.** New > Blueprint > this repository, path `llms/interview_prep/render.yaml`. If it does not ask for the values: the service > Environment > Edit > Import from
+   .env, with the database string, the two values from Google, the key and a class code of your choice.
 5. **The invitation** for the group chat: `https://metric-academy-interview.onrender.com/?code=THE-CLASS-CODE`. Whoever opens it does not have to type the code.
 6. **Updates.** Render > the service > Settings > Deploy hook, copied into the GitHub secret `RENDER_DEPLOY_HOOK`: from then on every push that passes
    the tests goes online.

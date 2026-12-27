@@ -7,8 +7,8 @@ app (`app/`), the spoken demo (`voice_demo.py`), the speech test (`speech_test/`
 
 **27 December: opened for students** (DECISIONS #148). The app became something they can really prepare with: sign-in with Google and a class code
 (Q154), $1 of AI a month for each (Q153), a plan for one job from a pasted description, with Metric AI Lab ready-made, several topics at once, 52
-questions, a verdict for every point of a good answer (Q155), progress and history. It goes to Render's free plan (Q152); the steps are in
-`app/README.md`. What this changes for the sessions: 1 and 2 use the version from before (see their outlines); 3 no longer builds the grading but
+questions, a verdict for every point of a good answer (Q155), progress and history. It runs on Render's free plan (Q152):
+https://metric-academy-interview.onrender.com, see `app/README.md`. What this changes for the sessions: 1 and 2 use the version from before (see their outlines); 3 no longer builds the grading but
 **measures** it, with `check_test/` as the beginning; of 4, weak topics are done, the big question bank is still to come.
 
 ## What it does
