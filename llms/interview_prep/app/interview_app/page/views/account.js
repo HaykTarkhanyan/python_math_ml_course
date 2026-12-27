@@ -20,7 +20,7 @@ export async function account(place) {
       make("span", { class: "bar" }, make("span", { style: `width: ${100 * left / allowance}%` })),
       make("span", { class: "amount" }, t("money_left", { left, allowance })))),
     make("p", { class: "soft" }, t("money_note", { allowance })),
-    make("h2", {}, t("saved_title")), make("p", {}, t("saved_note")),
+    make("h2", {}, t("saved_title")), make("p", {}, t("saved_note"), " ", make("a", { href: "/privacy" }, t("more"))),
     make("div", { class: "row" },
       make("button", { type: "button", class: "quiet", onclick: ({ target }) => busy(target, async () => { await call("POST", "/logout"); reload(); }) }, t("sign_out")),
       remove),

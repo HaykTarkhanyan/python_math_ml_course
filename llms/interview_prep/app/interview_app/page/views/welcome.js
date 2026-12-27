@@ -14,7 +14,7 @@ export async function welcome(place, wrong) {
       make("p", { class: "lead" }, t("welcome_lead")),
       make("a", { class: "button google", href: "/login" }, login === "google" && googleLogo(), t(login === "google" ? "sign_in_google" : "sign_in_demo")),
       make("p", { class: "problem", role: "alert" }, location.hash.endsWith("login_failed") ? t("login_failed") : ""),
-      login === "google" && make("p", { class: "soft small" }, t("sign_in_note"))),
+      make("p", { class: "soft small" }, login === "google" && `${t("sign_in_note")} `, make("a", { href: "/privacy" }, t("saved_title")))),
 
     // the whole idea in one picture: a question, an answer, and the points that were in it
     make("figure", { class: "example" },

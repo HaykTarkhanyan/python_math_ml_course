@@ -15,7 +15,7 @@ EVERYTHING = ["/me", "/bank", "/progress", "/jobs", "/interviews"]
 @pytest.mark.parametrize("path", EVERYTHING)
 def test_without_signing_in_there_is_only_the_page(world, path):
     stranger = TestClient(main.app)
-    assert stranger.get("/").status_code == 200
+    assert [stranger.get(open_to_all).status_code for open_to_all in ("/", "/privacy", "/health")] == [200, 200, 200]
     assert (stranger.get(path).status_code, stranger.get(path).json()["error"]) == (401, "signed_out")
 
 

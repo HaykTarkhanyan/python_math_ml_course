@@ -42,6 +42,11 @@ async def page():
     return FileResponse(PAGE / "index.html")
 
 
+@app.get("/privacy")
+async def privacy():
+    return FileResponse(PAGE / "privacy.html")                   # open to everybody: Google wants to see it too
+
+
 @app.get("/health")
 async def health():
     return {"ok": True, "login": config.LOGIN}                   # for the host: the app is alive. For the page: which button it shows
