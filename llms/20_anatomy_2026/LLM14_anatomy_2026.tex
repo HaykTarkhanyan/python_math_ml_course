@@ -219,8 +219,8 @@
   \end{center}
   \vskip 1pt
   \keybox{A GPU reads and computes \textbf{at the same time}, so a pass takes as long as the \textbf{slower} of the two, not their sum:
-  0.66 s for the prompt, then 16.5 ms per token, 60 tokens per second. While decoding, the arithmetic units work \textbf{1\%} of
-  the time.}
+  0.66 s for the prompt, then 16.5 ms per token, 60 tokens per second. While decoding, the arithmetic needs only \textbf{1\%} of
+  that time.}
   \src{Idealised: perfect overlap. 0.54 GB: the cache of 4,096 tokens, $131{,}072$ bytes each (LLM-12).}
 \end{frame}
 
@@ -524,8 +524,9 @@
   \small
   \begin{itemize}\setlength{\itemsep}{2pt}
     \item \textbf{Just adding} Yerevan $(5,0)$ mixes the old and the new city: $(2,1) + (5,0) = (7,1)$.
-    \item \textbf{The delta rule} first reads what is there, then writes only the difference:
-      $(5,0) - (2,1) = (3,-1)$. Now the state answers $(5,0)$, and Aram is untouched.
+    \item \textbf{The delta rule} first reads what is there, $\mathbf{S}\mathbf{k}$, then writes only the difference to the new value:
+      $\mathbf{e} = \mathbf{v} - \mathbf{S}\mathbf{k} = (5,0) - (2,1) = (3,-1)$, and $\mathbf{S} \leftarrow \mathbf{S} + \mathbf{e}\,\mathbf{k}^\top$. Now the
+      state answers $(5,0)$, and Aram is untouched.
   \end{itemize}
   \vskip 3pt
   \keybox{\textbf{Gated DeltaNet} (Yang et al., 2024) is this rule plus learned gates that decide how fast old entries fade.
@@ -535,8 +536,14 @@
 \begin{frame}{What a fixed size cannot do}
   \small
   Our toy keys have two numbers, so there is room for two people. Karen arrives with the key $(0.6,\ 0.8)$, a bit like Ani
-  and a bit like Aram, and the value $(1,1)$.
-  \vskip 5pt
+  and a bit like Aram, and the value $(1,1)$. The delta rule again:
+  \begin{center}\scriptsize
+  $\mathbf{e} = \begin{pmatrix}1\\1\end{pmatrix} - \begin{pmatrix}5&0\\0&3\end{pmatrix}\begin{pmatrix}0.6\\0.8\end{pmatrix}
+     = \begin{pmatrix}-2\\-1.4\end{pmatrix}, \quad
+     \mathbf{S} + \mathbf{e}\,\mathbf{k}^\top = \begin{pmatrix}5&0\\0&3\end{pmatrix} + \begin{pmatrix}-1.2&-1.6\\-0.84&-1.12\end{pmatrix}
+     = \begin{pmatrix}\bad{3.8}&-1.6\\ \bad{-0.84}&1.88\end{pmatrix}$
+  \end{center}
+  \vskip -2pt
   \begin{center}
   \footnotesize
   \begin{tabular}{lcc}
@@ -550,8 +557,9 @@
   \end{tabular}
   \end{center}
   \vskip 5pt
-  A full-attention layer would simply store a third key and value, and return each of them exactly.
-  \vskip 6pt
+  A full-attention layer keeps all three keys and values apart. Its answer is still a mix, but nothing stored is overwritten, and a
+  sharp score can pick out one of them.
+  \vskip 4pt
   \watchbox{A summary blurs once it is full. That is why these models keep one attention layer in four. Qwen's report says it
   plainly: it retains ``the direct token-level retrieval that no finite-state memory reproduces exactly''.}
   \src{Qwen Team (2026), ``On the Design of Qwen3.8-Next Architecture'', section 1.}
@@ -575,11 +583,11 @@
   \end{center}
   \vskip 5pt
   And the other 30 layers? They have heads too, and every head keeps its own \st{S}: 32 tables. Our toy's was $2 \times 2$, these are
-  $128 \times 128$. Together $32 \times 128 \times 128 = 524{,}288$ numbers. An attention layer stores
-  $2 \times 2 \times 256 = 1{,}024$ numbers \emph{per token}, so it passes that size after \textbf{512 tokens}.
+  $128 \times 128$. Together $32 \times 128 \times 128 = 524{,}288$ numbers, kept in 32 bits: 2 MiB. An attention layer stores
+  $2 \times 2 \times 256 = 1{,}024$ numbers in 16 bits, 2 KiB, \emph{per token}, so it passes that size after \textbf{1,024 tokens}.
   \vskip 6pt
-  \takebox{For a short chat the summary saves nothing. At one million tokens it is two thousand times smaller.}
-  \src{config.json of Qwen/Qwen4-35B-A3B. vLLM's team prints the 85.9 GB as ``80 GiB''.}
+  \takebox{For a short chat the summary saves nothing. At one million tokens it is a thousand times smaller.}
+  \src{config.json of Qwen/Qwen4-35B-A3B (\texttt{mamba\_ssm\_dtype}: float32). Only the cache that grows; small extra states are left out. vLLM's team prints the 85.9 GB as ``80 GiB''.}
 \end{frame}
 
 \begin{frame}{Does it cost quality?}
@@ -966,16 +974,18 @@
   And we do not even want the grid. We want what comes after it: one output vector per token.
   \vskip 5pt
   \keybox{A GPU has two memories. An A100 (2020): 40 GB of main memory, called HBM (high-bandwidth memory), and 20 MB on the chip,
-  called SRAM (static random-access memory). The small one is 2,000 times smaller and about 13 times faster.}
-  \src{19 and 1.5 TB/s: Dao et al. (2022), ``FlashAttention'', Figure 1.}
+  called SRAM (static random-access memory). The small one is about 13 times faster, and it is split: \textbf{192 KB} for each of 108
+  processors.}
+  \src{19 and 1.5 TB/s, 192 KB: Dao et al. (2022), ``FlashAttention'', Figure 1 and section 2.1.}
 \end{frame}
 
 \begin{frame}{Tile by tile}
   \begin{center}\includegraphics[width=0.88\linewidth]{anat_flash.pdf}\end{center}
   \vskip -6pt
   \small
-  \textbf{FlashAttention} (Dao et al., 2022): cut the grid into tiles that fit on the chip. Compute one, use it, throw it away. A tile of
-  $1{,}024 \times 1{,}024$ scores is 2.1 MB, and the same 2.1 MB are used $125 \times 125 = 15{,}625$ times.
+  \textbf{FlashAttention} (Dao et al., 2022): cut the grid into tiles that fit next to one processor. Compute one, use it, throw it away. For
+  example, $64 \times 64$ scores in 32 bits are 16 KiB. At 128,000 tokens that is $2{,}000 \times 2{,}000 = 4$ million tiles, shared out over the
+  108 processors.
   \vskip 2pt
   \trapbox{But softmax divides by the sum of the \emph{whole} row. How can a tile finish before it has seen the others?}
 \end{frame}
@@ -1007,7 +1017,10 @@
      \textcolor{armred}{\mathbf{6}}} = 29
      \qquad\text{and in one go: } 0.1 \cdot 10 + 0.3 \cdot 20 + 0.2 \cdot 30 + 0.4 \cdot 40 = 29 \]
   \vskip 1pt
-  \takebox{\textbf{Exact}, not an approximation. The attention of LLM-4 is unchanged; only the order of the work is new.}
+  \takebox{The same result, not an approximation. The attention of LLM-4 is unchanged; only the order of the work is new.}
+  \vskip 1pt
+  \src{Real code also keeps the largest score so far and rescales the totals, so that no $e^{\text{score}}$ overflows (LLM-4's ten lines
+  subtracted it too).}
 \end{frame}
 
 \begin{frame}{More arithmetic, and almost six times faster}
@@ -1038,7 +1051,7 @@
 
 \begin{frame}{Where do 40 GB come from?}
   \small
-  One grid of 1,024 tokens would fit on the chip: $1{,}024^2 \times 2$ bytes $= 2.1$ MB of 20. So why does the plain way move 40 GB?
+  One grid of 1,024 tokens is only $1{,}024^2 \times 2$ bytes $= 2.1$ MB. So why does the plain way move 40 GB?
   \vskip 6pt
   \begin{center}
   \footnotesize
@@ -1054,8 +1067,8 @@
   \end{center}
   \vskip 5pt
   \begin{itemize}\setlength{\itemsep}{3pt}
-    \item Score, mask, softmax, dropout, sum: in the plain way each is a \textbf{separate program} on the GPU. It reads all grids from main memory
-      and writes them back for the next one.
+    \item Score, mask, softmax, dropout, sum: in the plain way each is a \textbf{separate program} on the GPU. Even one grid is too big for a
+      processor's 192 KB, so each program reads all grids from main memory and writes them back for the next one.
     \item Training needs them once more, backwards: they are kept in main memory and read again.
   \end{itemize}
   \vskip 4pt
@@ -1128,7 +1141,7 @@
 
 \begin{frame}{Batching: shared weights, private caches}
   \small
-  Our round-number GPU was idle 99\% of the time, waiting for weights. So let 32 users wait together:
+  With one user, the arithmetic needs 1\% of the time it takes to read the weights. So let 32 users share one read:
   \vskip 1pt
   \begin{center}
   \footnotesize
@@ -1197,12 +1210,12 @@
   \small
   \begin{itemize}\setlength{\itemsep}{1pt}
     \item Two requests that \textbf{begin the same} have the same first keys and values. So both lists can point to the same pages.
-    \item That is prompt caching. Our 3,200 cached tokens were 25 blocks of 128; the last 110 did not fill a block.
+    \item That is prompt caching. The API reported 3,200 of our 3,310 tokens as cached.
     \item An agent sends the whole conversation again on every turn (video 05). This is what makes it affordable.
   \end{itemize}
   \vskip 4pt
   \takebox{``What never changes goes first'' is a rule about \textbf{pages of keys and values}.}
-  \src{Steps of 128: OpenAI's guide, models before GPT-5.6. The picture shows vLLM; OpenAI's storage is not published.}
+  \src{OpenAI rounds the reported number down to a multiple of 128. How it stores the pages is not published; the picture shows vLLM.}
 \end{frame}
 
 % ============================================================ 7. READ IT YOURSELF
@@ -1357,7 +1370,8 @@
   \end{tabular}
   \end{center}
   \vskip 2pt
-  \textbf{A missing line is an answer too}: Qwen4's file has no window line, so there is no window.
+  \textbf{A missing line is a question}: Qwen4's file has no window line, and its layers use none. But a missing line can also mean a
+  default, so look it up in the model's code.
   \vskip 2pt
   \trapbox{\textbf{A trap.} GLM-5.4 also has \cfg{num_key_value_heads}: 64, as many as query heads. That looks like plain multi-head attention. But where
   there is a \cfg{kv_lora_rank}, that line decides what is stored.}
@@ -1406,8 +1420,9 @@
     \item Pretraining on the next token, then post-training (LLM-7, LLM-9).
   \end{itemize}
   \vskip 8pt
-  \keybox{Someone who understood the Transformer of 2017 can read the configuration file of 2026. Most of the new words in it name one thing:
-  \textbf{a cheaper way to run the same computation}.}
+  \keybox{Someone who understood the Transformer of 2017 can read the configuration file of 2026. Most of the new words in it answer one question:
+  \textbf{what does the next token cost?} A few give the same numbers for less (the KV cache, FlashAttention). Most change the layer, so they had to
+  be trained and tested again.}
 \end{frame}
 
 % ============================================================ CLOSE
@@ -1518,5 +1533,8 @@
 %   13x faster than HBM (it said 10x); MLA does not rebuild old keys while decoding; "experts are not topics" now has its
 %   source and DeepSeek-V3's finding on the other side.
 %   Pointers: the KV cache itself is LLM-6 (section added 2026-12-29), its bytes LLM-12, speculative decoding LLM-2.
+%   CODEX REVIEW 2026-12-29 (gpt-6.1-sol, high), every point recomputed or looked up before the change: tiles must fit into
+%   192 KB per processor, not 20 MB; Qwen4's state is float32 (1,024 tokens, a thousand times); the delta rule is written out;
+%   full attention mixes; cached_tokens is a rounded report, not a page size; a missing config line can be a default.
 %   Not covered on purpose: hyper-connections, n-gram tables, looped layers (named in one frame), diffusion LMs (LLM-6).
 % ============================================================================

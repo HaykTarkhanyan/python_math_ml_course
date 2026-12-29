@@ -318,7 +318,7 @@ def fig_ladder(G, log):
 
 
 def fig_kv(log):
-    """Llama 3 8B's KV cache against context length (GPT-2's 37.7 MB would not show at this scale)."""
+    """Llama 3.1 8B's KV cache against context length (Llama 3 8B has the same sizes but stops at 8K; GPT-2's 37.7 MB would not show at this scale)."""
     ctx = np.array([1024, 8192, 32768, 131072], dtype=np.float64)   # int32 on Windows overflows at 32K
     hd = LLAMA3_8B["d_model"] // LLAMA3_8B["heads"]
     llama = 2 * LLAMA3_8B["layers"] * LLAMA3_8B["kv_heads"] * hd * 2 * ctx / 2 ** 30
@@ -332,7 +332,7 @@ def fig_kv(log):
     ax.set_xlabel("tokens in the context")
     ax.set_ylabel("KV cache, 16-bit (GiB)")
     ax.set_ylim(0, 19)
-    ax.set_title("Llama 3 8B: 32 layers, 8 KV heads of size 128", fontsize=FS_TINY)
+    ax.set_title("Llama 3.1 8B: 32 layers, 8 KV heads of size 128", fontsize=FS_TINY)
     clean(ax)
     fig.tight_layout(pad=0.3)
     save(fig, "quant_kv.pdf", log)

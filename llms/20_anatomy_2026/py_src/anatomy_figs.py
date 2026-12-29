@@ -446,7 +446,7 @@ def fig_flash(log):
         x0 = 0.1 + j * 2.7
         note(ax, x0 + 1.2, 1.85, title, INK, FS + 0.5, fontweight="bold")
         box(ax, x0, 1.17, 2.42, 0.52, "", fc=T_GREEN, ec=GREEN)
-        note(ax, x0 + 0.06, 1.58, "on the chip: 20 MB", GREEN, FS_S, ha="left")
+        note(ax, x0 + 0.06, 1.58, "next to one processor: 192 KB", GREEN, FS_S, ha="left")
         box(ax, x0, 0.08, 2.42, 0.82, "", fc=T_GREY, ec=GREY)
         note(ax, x0 + 0.06, 0.79, "main memory: 40 GB", GREY, FS_S, ha="left")
         s = 0.056

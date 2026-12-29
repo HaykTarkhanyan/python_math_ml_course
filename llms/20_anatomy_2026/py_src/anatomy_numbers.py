@@ -97,7 +97,13 @@ def cache_bills():
     check("vLLM's 80 GiB for the same", R["qwen4_full"] * MTOK / 2 ** 30, 80)
     check("fixed state of one linear layer, numbers", 32 * 128 * 128, 524288)
     check("one full layer, numbers per token", 2 * 2 * 256, 1024)
-    check("break-even in tokens", 524288 / 1024, 512)
+    state, per_token = 524288 * 4, 1024 * B16                 # config.json: mamba_ssm_dtype float32, the rest bfloat16
+    check("state in MiB, attention per token in KiB, break-even in tokens", (state / 2 ** 20, per_token / 2 ** 10, state / per_token),
+          (2, 2, 1024))
+    check("cache against state at 1M tokens", MTOK * per_token / state, 1024)
+    S, k, v = np.array([[5, 0], [0, 3.0]]), np.array([0.6, 0.8]), np.array([1, 1.0])          # Karen, the delta rule
+    check("Karen: the difference", (v - S @ k).round(2).tolist(), [-2, -1.4])
+    check("Karen: the new state", (S + np.outer(v - S @ k, k)).round(2).tolist(), [[3.8, -1.6], [-0.84, 1.88]])
     # sparse attention: DeepSeek-V3.2, one layer, one new token at 128K
     dense = CTX * 576 * B16
     index = CTX * 128 * 1
@@ -240,7 +246,9 @@ def flash():
     n = 128000
     check("scores of one head, billions", round(n * n / 1e9, 1), 16.4)
     check("GB in 16 bits, one head / 32 heads", (round(n * n * 2 / 1e9, 1), round(32 * n * n * 2 / 1e9)), (32.8, 1049))
-    check("tiles per side, tiles, MB per tile", (n / 1024, (n // 1024) ** 2, round(1024 * 1024 * 2 / 1e6, 1)), (125, 15625, 2.1))
+    check("tiles per side, tiles, KiB per tile in 32 bits", (n / 64, (n // 64) ** 2, 64 * 64 * 4 / 1024), (2000, 4_000_000, 16))
+    check("one grid of 1,024 tokens, MB in 16 bits", round(1024 * 1024 * 2 / 1e6, 1), 2.1)
+    check("108 processors x 192 KB, MB", round(108 * 192 / 1000), 21)
     check("A100: bandwidth ratio, size ratio", (round(19 / 1.5), 40e9 / 20e6), (13, 2000))
     check("Dao et al. Figure 2: arithmetic %, traffic, time", (round(100 * (75.2 / 66.6 - 1)), round(40.3 / 4.4, 1), round(41.7 / 7.3, 1)),
           (13, 9.2, 5.7))
