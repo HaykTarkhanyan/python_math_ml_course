@@ -1,13 +1,25 @@
 \documentclass[aspectratio=169]{beamer}
 \input{../../ml/preamble}
+\input{../../ml/code_style}
 
 \graphicspath{{fig/}{../00_shared/fig/}}
 
-% callout boxes, matching the chapter's fcolorbox house pattern (LLM-1 to LLM-13)
-\newcommand{\keybox}[1]{\fcolorbox{armblue}{armblue!8}{\parbox{0.97\linewidth}{\small #1}}}
-\newcommand{\trapbox}[1]{\fcolorbox{armred}{armred!8}{\parbox{0.97\linewidth}{\small #1}}}
-\newcommand{\takebox}[1]{\fcolorbox{paramgreen}{paramgreen!8}{\parbox{0.97\linewidth}{\small #1}}}
-\newcommand{\watchbox}[1]{\fcolorbox{armorange}{armorange!12}{\parbox{0.97\linewidth}{\small #1}}}
+\newcommand{\keybox}[1]{%
+  \begin{tcolorbox}[colback=armblue!8, colframe=armblue, boxrule=0.6pt, arc=2pt, top=2pt, bottom=2pt]
+  \small #1
+  \end{tcolorbox}}
+\newcommand{\trapbox}[1]{%
+  \begin{tcolorbox}[colback=armred!8, colframe=armred, boxrule=0.6pt, arc=2pt, top=2pt, bottom=2pt]
+  \small #1
+  \end{tcolorbox}}
+\newcommand{\takebox}[1]{%
+  \begin{tcolorbox}[colback=paramgreen!8, colframe=paramgreen, boxrule=0.6pt, arc=2pt, top=2pt, bottom=2pt]
+  \small #1
+  \end{tcolorbox}}
+\newcommand{\watchbox}[1]{%
+  \begin{tcolorbox}[colback=armorange!12, colframe=armorange, boxrule=0.6pt, arc=2pt, top=2pt, bottom=2pt]
+  \small #1
+  \end{tcolorbox}}
 
 \newcommand{\sectiontransition}[2]{%
   \begin{frame}[plain]
@@ -19,7 +31,15 @@
     \vfill
   \end{frame}}
 
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 \newcommand{\src}[1]{{\scriptsize\color{gray} #1}}
+\newcommand{\cfg}[1]{\texttt{\detokenize{#1}}}
+% one colour per role, the same in every picture and table: orange = stored in the cache, blue = asked or read
+\definecolor{storec}{RGB}{150, 100, 0}
+\newcommand{\st}[1]{\textcolor{storec}{\textbf{#1}}}
+\newcommand{\rd}[1]{\textcolor{armblue}{\textbf{#1}}}
+\newcommand{\bad}[1]{\textcolor{armred}{\textbf{#1}}}
+\newcommand{\good}[1]{\textcolor{paramgreen}{\textbf{#1}}}
 
 \title{Anatomy of a 2026 LLM}
 \subtitle{What changed since GPT-2, and what each change saves}
@@ -31,11 +51,12 @@
 \begin{frame}[plain]
   \titlepage
   \begin{center}\scriptsize\color{gray}
-    LLM chapter, session 14. Model facts from published configuration files, read 2026-10-06.
+    LLM chapter, session 14. Model facts come from published configuration files, model cards and papers,
+    all read on 29 December 2026. ``Toy'' marks numbers made up to show how something works.
   \end{center}
 \end{frame}
 
-% ============================================================ WHERE WE ARE (py_src/llm_roadmap.py)
+% ============================================================ WHERE WE ARE (00_shared, py_src/llm_roadmap.py)
 \begin{frame}{Where we are: one forward pass}
   \begin{center}\includegraphics[width=\linewidth]{roadmap_anatomy_2026_pass.pdf}\end{center}
   \vskip -2pt
@@ -45,387 +66,1457 @@
 \begin{frame}{Where we are: the life of a model}
   \begin{center}\includegraphics[width=\linewidth]{roadmap_anatomy_2026_life.pdf}\end{center}
   \vskip -2pt
-  {\small The last lecture of the chapter: the whole life, seen through one modern model.}
+  {\small The last lecture of the chapter: the whole life, seen through modern models.}
 \end{frame}
 
 % ============================================================ COLD OPEN
-\begin{frame}{Two configuration files}
-  \vskip 2pt
-  \begin{center}
+\begin{frame}{Four things you have already noticed}
   \small
-  \begin{tabular}{lcc}
+  You have been using these models for weeks. Some of it was strange:
+  \vskip 5pt
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{L{0.52\textwidth}L{0.36\textwidth}}
     \toprule
-    & \textbf{GPT-2 small (2019)} & \textbf{gpt-oss-20b (2025)} \\
+    \textbf{What you saw} & \textbf{The reason, today} \\
     \midrule
-    layers & 12 & 24 \\
-    attention heads (size) & 12 (64) & 64 (64) \\
-    key/value heads & 12 & \textbf{8} \\
-    attention span & every layer: all tokens & \textbf{every other layer: last 128} \\
-    feed-forward & one MLP & \textbf{32 experts, 4 used per token} \\
-    parameters & 124M & 21B stored, \textbf{3.6B used per token} \\
-    context & 1,024 & 131,072 \\
+    The first word takes a moment, then the rest flows (every chat, the voice agent) & two phases: prefill and decode \\
+    \midrule
+    An output token costs 4 times an input token (GPT-4o mini (2024), video 03) & the second phase keeps a GPU waiting \\
+    \midrule
+    3,200 repeated tokens were cheaper; with one new sentence on top, 0 were (video 03) & the cache of keys and values (KV) \\
+    \midrule
+    A model is called 35B-A3B & mixture of experts \\
     \bottomrule
   \end{tabular}
   \end{center}
-
-  \vskip 8pt
-  \trapbox{\textbf{Predict first:} the bold entries are the new ideas (each one is explained today;
-  for now, guess from the words). What do they have in common?}
+  \vskip 4pt
+  \keybox{All four come from what it costs to \textbf{run} a model. The same costs explain almost everything that changed
+  inside the models since GPT-2.}
+  \src{Prices: \$0.15 and \$0.60 per million tokens, recomputed from our own calls of 6 November 2026.}
 \end{frame}
 
-\begin{frame}{They all save memory or compute when the model runs}
-  \vskip 2pt
-  {\small \textbf{Answer}: each one makes the model cheaper to run.}
-  \vskip 2pt
-  \begin{itemize}
-    \item \textbf{8 key/value heads, not 64}: groups of 8 query heads share one key and one value,
-      so the KV cache (LLM-12) is 8$\times$ smaller. Section ``The KV cache''.
-    \item \textbf{A 128-token window in half the layers}: those layers look only at the last 128
-      tokens, so their cache stops growing. Same section.
-    \item \textbf{Experts}: many feed-forward parts, of which each token uses 4: 21B parameters of
-      knowledge, 3.6B of work per token. Section ``Compute and traffic''.
+\begin{frame}{Three configuration files}
+  \begin{center}
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{lccc}
+    \toprule
+    & \textbf{GPT-2 small} & \textbf{gpt-oss-20b} & \textbf{Qwen4-35B-A3B} \\
+    & 2019 & 2025 & December 2026 \\
+    \midrule
+    layers & 12 & 24 & 40 \\
+    \midrule
+    attention heads (size) & 12 (64) & 64 (64) & 16 (256) \\
+    \midrule
+    key/value heads & 12 & \textbf{8} & \textbf{2} \\
+    \midrule
+    a layer looks at & all tokens & \textbf{every other one: last 128} & \textbf{30 of 40: a fixed-size state} \\
+    \midrule
+    feed-forward part & one MLP & \textbf{32 experts, 4 used} & \textbf{256 experts, 8 used + 1} \\
+    \midrule
+    weights, stored / used & 124M / 124M & \textbf{21B / 3.6B} & \textbf{35B / 3B} \\
+    \midrule
+    context & 1,024 & 131,072 & 1,048,576 \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 3pt
+  \trapbox{\textbf{Predict first.} The bold entries are the new ideas; for now, guess from the words. What do they all have
+  in common?}
+  \src{Qwen4's 35B does not count a separate look-up table of 20B. We meet it in section 7.}
+\end{frame}
+
+\begin{frame}{They all make the model cheaper to run}
+  \small
+  \begin{itemize}\setlength{\itemsep}{5pt}
+    \item \textbf{Fewer key/value heads}: less to remember for every token of the conversation.
+    \item \textbf{Layers that do not look at everything}: a window, a fixed-size summary, or a few chosen tokens.
+    \item \textbf{Experts}: a lot of knowledge stored, a small part of it used for each token.
   \end{itemize}
-
   \vskip 6pt
-  {\small The block of LLM-5 is still recognisable: residual stream, attention, a feed-forward
-  part, normalisation. What changed is mostly \emph{how much each part costs to run}.}
-
+  The block of LLM-5 is still there: a residual stream, attention, a feed-forward part, normalisation. What changed is
+  mostly \emph{how much each part costs}.
   \vskip 6pt
-  \keybox{Training happens once; a model answers billions of times. So almost every change since
-  2019 is a way to pay less per token. Today: each one with its bill, from a real config.}
+  \keybox{A model is trained once and then answers billions of times. So today every idea comes with its \textbf{bill}:
+  what did it cost before, and what does it cost now, by hand, from a real configuration file.}
 \end{frame}
 
 \begin{frame}{Outline}
   \tableofcontents
 \end{frame}
 
-% ============================================================ 1. THE KV CACHE
-\section{The KV cache}
-\sectiontransition{The KV cache}{Long contexts are expensive. Here is why, and the fixes.}
+% ============================================================ 1. PREFILL AND DECODE
+\section{Prefill and decode}
+\sectiontransition{Prefill and decode}{One model, two very different jobs.}
 
-\begin{frame}{Prefill and decode}
-  \vskip 6pt
-  \begin{itemize}
-    \item \textbf{Prefill}: the whole prompt goes through in one pass, all positions in parallel
-      (LLM-5). Big matrix multiplications: limited by arithmetic.
-    \item \textbf{Decode}: one new token per pass. Each pass reads all the weights \emph{and} the KV
-      cache of every earlier token: limited by memory bandwidth (LLM-12).
-    \item The KV cache grows with every token (LLM-12). Bytes per token: $2_{\,\text{K,V}} \times
-      \text{layers} \times \text{KV heads} \times \text{head size} \times 2_{\,\text{bytes}}$ -
-      one 2 for keys and values, one for 16-bit numbers.
+\begin{frame}{The KV cache, in one minute}
+  \small
+  \begin{itemize}\setlength{\itemsep}{5pt}
+    \item To write the next token, attention needs the \textbf{key} and the \textbf{value} of every earlier token (LLM-4).
+    \item The causal mask lets a token see only what came before it. So a new token never changes an old key or value.
+    \item So compute them once and keep them: the \st{KV cache}. LLM-6 shows it step by step, LLM-12 adds up its bytes:
   \end{itemize}
-
-  \vskip 10pt
-  \keybox{Every byte of cache per token is read again for every new token. Shrinking it makes long
-  conversations both fit and run faster.}
+  \vskip 3pt
+  \[ \underbrace{2}_{\text{key, value}} \times \text{layers} \times \text{KV heads} \times \text{head size} \times
+     \underbrace{2}_{\text{bytes, 16 bits}} \quad\text{per token} \]
+  \vskip 3pt
+  \keybox{You have already paid for one. OpenAI's documentation: ``The prompt cache stores key-value (KV) tensors, not the
+  tokens themselves.''}
+  \src{developers.openai.com/api/docs/guides/prompt-caching, read 29 Dec 2026.}
 \end{frame}
 
-\begin{frame}{Fewer key/value heads}
-  \vskip 4pt
-  \begin{itemize}
-    \item \textbf{Multi-head} (LLM-4): every query head has its own keys and values.
-    \item \textbf{Multi-query} (MQA): all query heads share \emph{one} key/value head.
-    \item \textbf{Grouped-query} (GQA): query heads share in groups - Llama 3 8B: 32 query heads in
-      8 groups of 4, each group sharing one key head and one value head.
+\begin{frame}{The two phases}
+  \begin{center}\includegraphics[width=0.93\linewidth]{anat_phases.pdf}\end{center}
+  \vskip -4pt
+  \small
+  \begin{itemize}\setlength{\itemsep}{2pt}
+    \item \textbf{Prefill}: the prompt is known, so all its tokens go through together. It fills the cache and gives the
+      first token.
+    \item \textbf{Decode}: each new token needs the one before it, so they go through one at a time. Every pass reads all
+      the weights and the whole cache.
   \end{itemize}
+\end{frame}
 
+\begin{frame}{Predict first: what is the GPU waiting for?}
+  \small
+  Llama 3 8B (2024) in 16 bits, one user, a prompt of 4,096 tokens, and a GPU with round numbers:
   \vskip 6pt
-  \textbf{By hand}, bytes per token (16-bit):
+  \begin{center}
+  \begin{tabular}{lr}
+    \toprule
+    it can compute & 100 trillion operations per second (100 TFLOP/s) \\
+    \midrule
+    it can read from its memory & 1,000 GB per second \\
+    \midrule
+    weights to read in every pass & 16 GB \\
+    \midrule
+    work per token (LLM-8) & 2 operations per weight: 16 billion \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 8pt
+  \trapbox{How long does the arithmetic take, and how long does the reading take, for the whole \textbf{prompt} in one pass?
+  And for \textbf{one new token}?}
+  \src{A real one, NVIDIA's H100 (2022): about 990 trillion operations and 3,350 GB per second (NVIDIA's H100 page, read 29 Dec 2026).}
+\end{frame}
+
+\begin{frame}{Prefill waits for arithmetic, decode for memory}
+  \begin{center}\includegraphics[width=0.90\linewidth]{anat_phase_time.pdf}\end{center}
+  \vskip -7pt
+  \small
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{lll}
+    \toprule
+    & \textbf{arithmetic} & \textbf{reading} \\
+    \midrule
+    prefill & $4{,}096 \times 16 \times 10^9 / 10^{14} = 0.66$ s & $16 / 1{,}000 = 0.016$ s \\
+    \midrule
+    one token & $16 \times 10^9 / 10^{14} = 0.16$ ms & $(16 + 0.54) / 1{,}000 = 16.5$ ms \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 1pt
+  \keybox{A GPU reads and computes \textbf{at the same time}, so a pass takes as long as the \textbf{slower} of the two, not their sum:
+  0.66 s for the prompt, then 16.5 ms per token, 60 tokens per second. While decoding, the arithmetic units work \textbf{1\%} of
+  the time.}
+  \src{Idealised: perfect overlap. 0.54 GB: the cache of 4,096 tokens, $131{,}072$ bytes each (LLM-12).}
+\end{frame}
+
+\begin{frame}{That explains three of the four}
+  \small
+  \begin{itemize}\setlength{\itemsep}{6pt}
+    \item \textbf{The pause before the first word} is the prefill. The steady flow after it is decode.
+    \item \textbf{Output tokens cost more}: a prompt token shares its pass with thousands of others, an output token needs a
+      pass of its own.
+    \item \textbf{The cached prompt} of video 03 (LLM-6 has the full story): 97\% of the prefill was skipped. We still paid 53\% of the
+      price, because GPT-4o mini bills a cached token at half price, not at zero.
+  \end{itemize}
+  \vskip 8pt
+  \takebox{\textbf{The plan for today.} Every decode pass reads weights and cache. So: a \st{smaller cache}, \rd{fewer
+  weights} per token (experts), \good{more tokens} per pass, and one pass \textbf{shared by many users}.}
+\end{frame}
+
+% ============================================================ 2. A SMALLER CACHE
+\section{A smaller cache}
+\sectiontransition{A smaller cache}{First idea: let the heads share.}
+
+\begin{frame}{Who shares with whom}
+  \begin{center}\includegraphics[width=0.94\linewidth]{anat_heads.pdf}\end{center}
+  \vskip -4pt
+  \small
+  \begin{itemize}\setlength{\itemsep}{2pt}
+    \item \textbf{Multi-head} (LLM-4): every query head has its own keys and values.
+    \item \textbf{Multi-query attention} (MQA; Shazeer, 2019): all query heads share \emph{one} key/value head.
+    \item \textbf{Grouped-query attention} (GQA; Ainslie et al., 2023): they share in groups. Llama 3 8B: 32 query heads,
+      8 key/value heads, so groups of 4.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Do heads that share a key all say the same?}
+  \small
+  Toy: two query heads, \textbf{one shared key and value} per token (no $\sqrt{d_k}$, to keep the numbers short).
+  \vskip 4pt
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{lccc}
+    \toprule
+    & fluffy & blue & creature \\
+    \midrule
+    \st{shared key} & $(2, 0)$ & $(0, 2)$ & $(1, 1)$ \\
+    \midrule
+    \st{shared value} & $(1, 0)$ & $(0, 1)$ & $(1, 1)$ \\
+    \midrule
+    head 1 asks \rd{(1, 0)}: scores, then softmax & $2 \to 0.67$ & $0 \to 0.09$ & $1 \to 0.24$ \\
+    \midrule
+    head 2 asks \rd{(0, 1)}: scores, then softmax & $0 \to 0.09$ & $2 \to 0.67$ & $1 \to 0.24$ \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 3pt
+  Head 1 hands over $0.67\,(1,0) + 0.09\,(0,1) + 0.24\,(1,1) = (0.91,\ 0.33)$. Head 2: $(0.33,\ 0.91)$.
+  \vskip 4pt
+  \takebox{\textbf{No.} Each head still asks its own question. What it loses is its own way of \emph{describing} a token:
+  both must work with the same labels.}
+\end{frame}
+
+\begin{frame}{The bill, by hand}
+  \small
+  Bytes per token, 16-bit numbers:
+  \vskip -3pt
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{lrrr}
+    \toprule
+    & \textbf{as built} & \textbf{if multi-head} & \textbf{saved} \\
+    \midrule
+    Falcon-7B (2023), 1 of 71 & $2 \times 32 \times \textbf{1} \times 64 \times 2 = 8{,}192$ & 581,632 & 71$\times$ \\
+    \midrule
+    Llama 3 8B (2024), 8 of 32 & $2 \times 32 \times \textbf{8} \times 128 \times 2 = 131{,}072$ & 524,288 & 4$\times$ \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 3pt
+  The price in quality? Ainslie et al. (2023) converted one model, T5-XXL (2019), both ways:
+  \vskip -2pt
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{lrrr}
+    \toprule
+    & \textbf{multi-head} & \textbf{8 groups} & \textbf{one shared head} \\
+    \midrule
+    seconds per example & 1.51 & 0.28 & 0.24 \\
+    \midrule
+    average score on 7 tasks & 47.2 & 47.1 & 46.6 \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
   \vskip 2pt
+  \takebox{Groups: 5.4 times faster for 0.1 points. Llama 3 (2024), gpt-oss (2025) and Qwen4 (2026) all share in groups.}
+  {\footnotesize With \emph{one} user the cache was only 3\% of the reading (0.54 of 16.54 GB). The paper ran up to 32 texts at once per chip:
+  then the caches count (section 6).}
+\end{frame}
+
+\sectiontransition{Second idea: compress}{Multi-head latent attention. Store a summary, not the keys.}
+
+\begin{frame}{Compress, store, rebuild}
+  \begin{center}\includegraphics[width=0.83\linewidth]{anat_mla.pdf}\end{center}
+  \vskip -5pt
+  \small
+  \textbf{Multi-head latent attention} (MLA; DeepSeek-V2, 2024; sizes of DeepSeek-V3). Per layer and token, keep one short
+  \textbf{latent} vector. All 128 keys and values can be rebuilt from it. The second, small part is a key that carries the
+  position (RoPE, LLM-3).
+  \vskip 2pt
+  \keybox{Squeeze through a narrow matrix, then widen again: LoRA's shape (LLM-13). The config calls it \cfg{kv_lora_rank}.}
+\end{frame}
+
+\begin{frame}{The same, small enough to do by hand}
+  \small
+  Toy: a token of 4 numbers, a latent of 2, two heads with keys of 2.
+  \[
+    \underbrace{\begin{pmatrix} 1&0&1&0\\0&1&0&1 \end{pmatrix}}_{\text{compress}}
+    \begin{pmatrix}1\\2\\0\\1\end{pmatrix} = \st{$\begin{pmatrix}1\\3\end{pmatrix}$}
+    \qquad
+    \underbrace{\begin{pmatrix} 1&0\\1&1 \end{pmatrix}}_{\text{head 1}}\st{$\begin{pmatrix}1\\3\end{pmatrix}$}
+      = \begin{pmatrix}1\\4\end{pmatrix}
+    \qquad
+    \underbrace{\begin{pmatrix} 0&1\\2&0 \end{pmatrix}}_{\text{head 2}}\st{$\begin{pmatrix}1\\3\end{pmatrix}$}
+      = \begin{pmatrix}3\\2\end{pmatrix}
+  \]
+  \begin{itemize}\setlength{\itemsep}{4pt}
+    \item Only \st{(1, 3)} goes into the cache. The matrices belong to the model: one copy for all tokens.
+    \item The values come from the \emph{same} \st{(1, 3)} through two more matrices. So there is no factor 2 for ``key and
+      value'' in MLA's bill.
+  \end{itemize}
+  \vskip 3pt
+  \watchbox{Two numbers cannot hold everything that four could. What the latent keeps is learned, as PCA (ch10) keeps the few
+  directions that matter most.}
+\end{frame}
+
+\begin{frame}{Must we rebuild every old key for every new token?}
+  \begin{center}\includegraphics[width=0.92\linewidth]{anat_mla_fold.pdf}\end{center}
+  \vskip -4pt
+  \small
+  A score is $\mathbf{q}^\top (U \st{c})$, with $U$ the head's matrix and \st{c} the stored latent. Move the brackets:
+  $(U^\top \mathbf{q})^\top \st{c}$.
+  \vskip 3pt
+  Toy, head 1, $\mathbf{q} = (1,1)$: rebuilt, $(1,1) \cdot (1,4) = 5$. Folded, $U^\top\mathbf{q} = (2,1)$ and
+  $(2,1) \cdot \st{(1,3)} = 5$.
+  \vskip 3pt
+  \takebox{Same score, and no old key is rebuilt. $U$ is used \textbf{once} per new token, not once per old token.}
+  \src{DeepSeek-V3.2 (2025), appendix A: rebuilt form for training and prefill, folded form for decoding.}
+\end{frame}
+
+\begin{frame}{And the values? Mix first, widen once}
+  \small
+  Attention hands over a weighted sum of values, and each value is $V\st{c}$, with $V$ the head's second matrix. Move the brackets again:
+  \[ \sum_j a_j \,(V \st{c}_j) \;=\; V \Big(\sum_j a_j\, \st{c}_j\Big) \]
+  \vskip -2pt
+  Toy: two old tokens, \st{(1, 3)} and \st{(3, 1)}, weights 0.5 and 0.5, $V = \begin{pmatrix}1&0\\1&1\end{pmatrix}$.
+  \vskip 5pt
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{ll}
+    \toprule
+    widen each, then mix & $0.5\,(1,4) + 0.5\,(3,4) = (2,\ 4)$ \\
+    \midrule
+    mix the latents, then widen once & $0.5\,\st{(1,3)} + 0.5\,\st{(3,1)} = (2,2)$, and $V(2,2) = (2,\ 4)$ \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 3pt
+  \takebox{In DeepSeek-V3, 128 folded queries and 128 widened mixes cost $2 \times 128 \times 128 \times 512 = 16.8$ million multiplications per
+  layer. That is the price of rebuilding \textbf{one} old token, and it is paid once, however many there are.}
+  \src{128 keys and 128 values of 128 numbers: 32,768 of the 40,960 from before. The other $128 \times 64 = 8{,}192$ are the position part. It is
+  stored as it is (one for all heads), so it is never rebuilt.}
+\end{frame}
+
+\begin{frame}{The bill, by hand: DeepSeek-V3}
+  \small
   \begin{center}
   \footnotesize
   \begin{tabular}{lrr}
     \toprule
-    & \textbf{as built} & \textbf{if multi-head} \\
+    & \textbf{as built (MLA)} & \textbf{if multi-head} \\
     \midrule
-    Falcon-7B (MQA: 1 of 71) & $2 \times 32 \times 1 \times 64 \times 2 = 8{,}192$ & 581,632 (71$\times$) \\
-    Llama 3 8B (GQA: 8 of 32) & $2 \times 32 \times 8 \times 128 \times 2 = 131{,}072$ & 524,288 (4$\times$) \\
+    numbers per layer and token & $512 + 64 = \st{576}$ & $128 \times (192 + 128) = 40{,}960$ \\
+    \midrule
+    $\times\ 2$ bytes $\times\ 61$ layers & \textbf{70,272 bytes} & 4,997,120 bytes \\
+    \midrule
+    at 128K tokens (131,072) & \textbf{9.2 GB} & 655 GB \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 6pt
+  \keybox{71$\times$ smaller. Without it, the cache of \emph{one} long conversation would be as big as the model: 671B weights
+  in 8 bits are 671 GB.}
+  \vskip 4pt
+  Falcon-7B also saved 71$\times$. That is a coincidence: 71 heads there, 40,960 against 576 here.
+  \vskip 4pt
+  \src{config.json of deepseek-ai/DeepSeek-V3: \cfg{kv_lora_rank} 512, \cfg{qk_rope_head_dim} 64, \cfg{qk_nope_head_dim} 128,
+  \cfg{v_head_dim} 128.}
+\end{frame}
+
+\sectiontransition{Third idea: look back less}{Sliding windows.}
+
+\begin{frame}{A window in every other layer}
+  \begin{center}\includegraphics[width=0.90\linewidth]{anat_window.pdf}\end{center}
+  \vskip -5pt
+  \small
+  \begin{itemize}\setlength{\itemsep}{2pt}
+    \item A \textbf{sliding-window} layer uses one more mask: a token reads itself and the $w - 1$ tokens before it.
+    \item Anything older will never be read again in that layer, so it can be dropped. The cache stops growing at $w$ tokens.
+    \item gpt-oss-20b (2025) alternates: 12 layers with a window of 128, 12 full ones.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{The bill, by hand: gpt-oss-20b}
+  \small
+  Per layer and token: $2 \times 8 \text{ KV heads} \times 64 \times 2 \text{ bytes} = \st{2{,}048}$ bytes. At 128K tokens:
+  \vskip 5pt
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{lrr}
+    \toprule
+    & \textbf{12 full layers} & \textbf{12 windowed layers} \\
+    \midrule
+    tokens kept & 131,072 & 128 \\
+    \midrule
+    $\times\ \st{2{,}048}$ bytes $\times\ 12$ & 3.2 GB & 3.1 \textbf{MB} \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 5pt
+  Together 3.2 GB. With 24 full layers it would be 6.4 GB.
+  \vskip 6pt
+  \keybox{Half the cache. The windowed layers cost almost nothing: a thousand times less than the full ones.}
+  \vskip 6pt
+  \trapbox{\textbf{Predict.} In a windowed layer the last token cannot read token 1. Can it still \emph{know} something about it,
+  using windowed layers only?}
+\end{frame}
+
+\begin{frame}{Information travels through depth}
+  \begin{center}\includegraphics[width=0.90\linewidth]{anat_reach.pdf}\end{center}
+  \vskip -6pt
+  \small
+  The token two steps back has itself read two steps further back, so reaches add up: $k$ layers with window $w$ reach
+  $k(w-1)$ tokens. The 12 windowed layers of gpt-oss-20b: $12 \times 127 = 1{,}524$, in a context of 131,072.
+  \vskip 2pt
+  \takebox{That is why full layers stay: \textbf{one} of them connects every pair of tokens. Windows do the local work.}
+  \src{An upper limit: after many hand-overs little of the original may be left. The argument: Mistral 7B (2023).}
+\end{frame}
+
+\sectiontransition{Fourth idea: keep a summary}{Linear attention. A memory that never grows.}
+
+\begin{frame}{Move the brackets once more}
+  \small
+  Leave out the softmax. Then attention is a plain sum, and it can be bracketed in two ways:
+  \[
+    \sum_j \mathbf{v}_j \,(\mathbf{k}_j^\top \rd{q}) \;=\; \Big(\sum_j \mathbf{v}_j \mathbf{k}_j^\top\Big)\, \rd{q}
+      \;=\; \st{S}\,\rd{q}
+  \]
+  \vskip -2pt
+  Left: keep every key and value. Right: keep only \st{S}, one table of fixed size, and update it token by token.
+  \vskip 5pt
+  \textbf{Toy.} Keys say \emph{who}, values say \emph{where}: Ani $(1,0)$ lives in Gyumri $(2,1)$, Aram $(0,1)$ in
+  Vanadzor $(0,3)$.
+  \[
+    \st{S} = \begin{pmatrix}2\\1\end{pmatrix}(1\ \ 0) + \begin{pmatrix}0\\3\end{pmatrix}(0\ \ 1)
+      = \begin{pmatrix}2&0\\1&3\end{pmatrix}
+    \qquad\quad \st{S}\begin{pmatrix}1\\0\end{pmatrix} = \begin{pmatrix}2\\1\end{pmatrix}: \text{ Ani, Gyumri}
+  \]
+  \vskip -2pt
+  \keybox{A state of fixed size, updated token by token: the RNN from ch7, and the comeback that the RNN lecture [54] promised.
+  (``Transformers are RNNs'', Katharopoulos et al., 2020.)}
+\end{frame}
+
+\begin{frame}{Are we allowed to drop the softmax?}
+  \small
+  Not in a finished model: its answers would change. This is a \textbf{different layer}, trained like this from the start.
+  \vskip 4pt
+  \textbf{Why the softmax blocks the trick.} Its weight is $e^{\mathbf{k}^\top \mathbf{q}}$: key and query sit together inside the
+  exponential, so no bracket can pull them apart. Real layers therefore bend the key and the query \emph{separately}, with a
+  function $\varphi$, and only then multiply: $\varphi(\mathbf{k})^\top \varphi(\mathbf{q})$.
+  \vskip 6pt
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{L{0.30\textwidth}L{0.24\textwidth}L{0.36\textwidth}}
+    \toprule
+    & \textbf{the function} $\varphi$ & \textbf{instead of ``sums to 1''} \\
+    \midrule
+    linear attention (2020) & always positive & divide by the sum, which is a running total too \\
+    \midrule
+    Gated DeltaNet in Qwen's models & SiLU, then scaled to length 1 & no sum; the delta rule keeps entries clean \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 3pt
+  Toy for the first row: after $\varphi$, keys $(2,1)$ and $(0,1)$, query $(1,1)$. Scores 3 and 1. The sum 4 needs only the running total
+  $(2,2)$ of the keys: $(2,2) \cdot (1,1) = 4$. Weights: 0.75 and 0.25.
+  \vskip 2pt
+  \src{Katharopoulos et al. (2020), eq. 7: $\varphi(x) = \mathrm{elu}(x) + 1$; Qwen Team (2026), arXiv 2608.30320, eqs. 6 and 7.}
+\end{frame}
+
+\begin{frame}{Then Ani moves to Yerevan}
+  \begin{center}\includegraphics[width=0.86\linewidth]{anat_state.pdf}\end{center}
+  \vskip -5pt
+  \small
+  \begin{itemize}\setlength{\itemsep}{2pt}
+    \item \textbf{Just adding} Yerevan $(5,0)$ mixes the old and the new city: $(2,1) + (5,0) = (7,1)$.
+    \item \textbf{The delta rule} first reads what is there, then writes only the difference:
+      $(5,0) - (2,1) = (3,-1)$. Now the state answers $(5,0)$, and Aram is untouched.
+  \end{itemize}
+  \vskip 3pt
+  \keybox{\textbf{Gated DeltaNet} (Yang et al., 2024) is this rule plus learned gates that decide how fast old entries fade.
+  Three of every four layers of Qwen4-35B-A3B work like this.}
+\end{frame}
+
+\begin{frame}{What a fixed size cannot do}
+  \small
+  Our toy keys have two numbers, so there is room for two people. Karen arrives with the key $(0.6,\ 0.8)$, a bit like Ani
+  and a bit like Aram, and the value $(1,1)$.
+  \vskip 5pt
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{lcc}
+    \toprule
+    & \textbf{before} & \textbf{after writing Karen} \\
+    \midrule
+    ask for Karen & $(3.0,\ 2.4)$ & $(1,\ 1)$, right \\
+    \midrule
+    ask for Ani & $(5,\ 0)$ & \bad{(3.8, -0.84)}, no longer Yerevan \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 5pt
+  A full-attention layer would simply store a third key and value, and return each of them exactly.
+  \vskip 6pt
+  \watchbox{A summary blurs once it is full. That is why these models keep one attention layer in four. Qwen's report says it
+  plainly: it retains ``the direct token-level retrieval that no finite-state memory reproduces exactly''.}
+  \src{Qwen Team (2026), ``On the Design of Qwen3.8-Next Architecture'', section 1.}
+\end{frame}
+
+\begin{frame}{The bill, by hand: Qwen4-35B-A3B}
+  \small
+  Only 10 of its 40 layers have a cache that grows. At a context of one million tokens (1,048,576):
+  \vskip 4pt
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{lrr}
+    \toprule
+    & \textbf{10 layers, as built} & \textbf{if all 40 had one} \\
+    \midrule
+    bytes per token & $2 \times \textbf{10} \times 2 \times 256 \times 2 = 20{,}480$ & 81,920 \\
+    \midrule
+    one million tokens & 21.5 GB & 85.9 GB \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 5pt
+  And the other 30 layers? They have heads too, and every head keeps its own \st{S}: 32 tables. Our toy's was $2 \times 2$, these are
+  $128 \times 128$. Together $32 \times 128 \times 128 = 524{,}288$ numbers. An attention layer stores
+  $2 \times 2 \times 256 = 1{,}024$ numbers \emph{per token}, so it passes that size after \textbf{512 tokens}.
+  \vskip 6pt
+  \takebox{For a short chat the summary saves nothing. At one million tokens it is two thousand times smaller.}
+  \src{config.json of Qwen/Qwen4-35B-A3B. vLLM's team prints the 85.9 GB as ``80 GiB''.}
+\end{frame}
+
+\begin{frame}{Does it cost quality?}
+  \small
+  Qwen's team trained the same 25B model three times on the same 480 billion tokens. Only the layers between the full ones
+  differ:
+  \vskip 6pt
+  \begin{center}
+  \begin{tabular}{lr}
+    \toprule
+    & \textbf{average of 9 benchmarks} \\
+    \midrule
+    full attention in every layer & 49.9 \\
+    \midrule
+    1 in 4 full, the others with a 128-token window & 51.2 \\
+    \midrule
+    1 in 4 full, the others Gated DeltaNet & \textbf{53.8} \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 1pt
+  \takebox{In this test the cheaper models were also the \emph{better} ones.}
+  \vskip 1pt
+  \textbf{Why?} The report does not know: its tests ``do not by themselves isolate which architectural component causes each improvement''.
+  \vskip 2pt
+  \watchbox{One team, one size, and a team that wanted the hybrid to win. Read it as ``no visible loss'', not as a law.}
+  \src{Qwen Team (2026), arXiv 2608.30320, section 2.1.1 and Table 1: 28 layers, 25B-A3B.}
+\end{frame}
+
+\sectiontransition{Fifth idea: read only what matters}{Sparse attention, the change of 2026.}
+
+\begin{frame}{Score cheaply, then read a few}
+  \begin{center}\includegraphics[width=0.84\linewidth]{anat_sparse.pdf}\end{center}
+  \vskip -7pt
+  \small
+  \begin{enumerate}\setlength{\itemsep}{2pt}
+    \item A small extra attention, the \textbf{indexer}, gives every stored token a cheap score.
+    \item Keep the best $k$: here 3, in real models usually 2,048. The index scores are now done.
+    \item Ordinary attention over these $k$ only. It has its own queries and keys, so it makes \textbf{new scores}, here 1, 2, 3, and from
+      them the weights 0.09, 0.24, 0.67.
+  \end{enumerate}
+  \vskip 2pt
+  \src{Toy numbers. The method: DeepSeek Sparse Attention (DSA), DeepSeek-V3.2 (2025).}
+\end{frame}
+
+\begin{frame}{You have built this once already}
+  \small
+  \begin{center}
+  \begin{tabular}{L{0.20\textwidth}L{0.32\textwidth}L{0.36\textwidth}}
+    \toprule
+    & \textbf{RAG (video 08)} & \textbf{sparse attention} \\
+    \midrule
+    searched & your documents & the model's own cache \\
+    \midrule
+    cheap score & similarity of embeddings & the indexer \\
+    \midrule
+    kept & the best few chunks & the best 2,048 tokens \\
+    \midrule
+    then & the model reads them & full attention reads them \\
+    \midrule
+    how often & once per question & in every such layer, for every new token \\
+    \midrule
+    it fails when & the right chunk is not found & the right token is not found \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 6pt
+  \keybox{A window decides by \textbf{distance}. Sparse attention decides by \textbf{content}: the door code is found wherever it
+  stands in the text.}
+\end{frame}
+
+\begin{frame}{The bill, by hand: DeepSeek-V3.2}
+  \small
+  One layer, one new token, 131,072 tokens in the cache. How much must be \textbf{read}?
+  \vskip 4pt
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{lrr}
+    \toprule
+    & \textbf{DeepSeek-V3: all} & \textbf{V3.2: the best 2,048} \\
+    \midrule
+    index keys, 128 numbers of 1 byte & & $131{,}072 \times 128 = 16.8$ MB \\
+    \midrule
+    latents, \st{576} numbers of 2 bytes & $131{,}072 \times 1{,}152 = 151$ MB & $2{,}048 \times 1{,}152 = 2.4$ MB \\
+    \midrule
+    together & 151 MB & \textbf{19.1 MB} \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 5pt
+  \takebox{7.9$\times$ less to read, and 1.6\% of the tokens to compute with. What is left is almost all \emph{index}, so 2026
+  models shrink that too: Qwen4 scores blocks of 4 tokens instead of single ones.}
+  \vskip 2pt
+  \watchbox{The cache is \textbf{not} smaller. Every token stays stored, because a later question may need it, and the index keys
+  add 11\%.}
+\end{frame}
+
+\begin{frame}{Who teaches the indexer?}
+  \small
+  \begin{itemize}\setlength{\itemsep}{5pt}
+    \item \textbf{The model itself.} First train with full attention. Its attention weights show which tokens mattered. The
+      indexer learns to predict that distribution (the loss is a KL divergence, as in distillation, LLM-9).
+    \item Then switch to ``best $k$ only'' and train everything a little longer, so the model gets used to it.
+  \end{itemize}
+  \vskip 4pt
+  Qwen measured one model, Qwen3.8-Flash-Next (2026), with and without:
+  \vskip 3pt
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{lrr}
+    \toprule
+    & \textbf{full} & \textbf{sparse} \\
+    \midrule
+    average of 8 benchmarks & 75.9 & 76.8 \\
+    \midrule
+    finding facts in 512K to 1M tokens (RULER) & 90.1 & 93.0 \\
+    \midrule
+    speed of the attention step at 1M tokens, prefill / decode & 1$\times$ / 1$\times$ & 7.6$\times$ / 4.9$\times$ \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 2pt
+  By December 2026 four large open model families use it, each in its own version. The table is in section 7.
+  \vskip 2pt
+  \src{DeepSeek-V3.2 (2025), section 2.1.1; Qwen Team (2026), arXiv 2608.30320, Tables 2 and 3 and section 1.}
+\end{frame}
+
+\begin{frame}{Four ways to look back}
+  \begin{center}\includegraphics[width=0.92\linewidth]{anat_fourways.pdf}\end{center}
+  \vskip -6pt
+  \small
+  \begin{itemize}\setlength{\itemsep}{2pt}
+    \item \textbf{Window and state} make the \st{store} smaller. They forget: by age, or by blurring.
+    \item \textbf{Sparse} makes the \rd{reading} smaller. It forgets nothing, but it can pick wrongly.
+    \item \textbf{Shared heads and latents} come on top: they make each stored token smaller.
+  \end{itemize}
+  \vskip 3pt
+  \keybox{So real models combine them: a state or a window for most of the work, a sparse look at everything for the rest.}
+\end{frame}
+
+\begin{frame}{Seven years of the same bill}
+  \begin{center}\includegraphics[width=0.85\linewidth]{anat_kv.pdf}\end{center}
+  \vskip -5pt
+  \small
+  All blue bars are in the same units: 16-bit numbers, no index keys. GPT-2 has 124 million weights, DeepSeek-V4.1-Flash 552
+  \textbf{billion}, and its cache grows 14 times more slowly.
+  \vskip 2pt
+  \takebox{DeepSeek-V3 to V4.1-Flash, in under two years: \textbf{27$\times$ less by design}, from 70,272 to 2,560 bytes.}
+  \src{Blue and grey: by hand from config.json. Red: DeepSeek-AI (2026), arXiv 2609.19969.}
+\end{frame}
+
+\begin{frame}{Two more tricks: borrow and merge}
+  \begin{center}\includegraphics[width=0.90\linewidth]{anat_borrow.pdf}\end{center}
+  \vskip -7pt
+  \small
+  \begin{itemize}\setlength{\itemsep}{2pt}
+    \item \textbf{Borrow}: heads can share keys and values, and so can \emph{layers}. Each layer asks with its own query, but most look into the
+      cache of an earlier layer (the dark cell).
+    \item \textbf{Merge}: a small learned step turns two neighbouring tokens into one entry.
+  \end{itemize}
+  \vskip 2pt
+  \keybox{Per token: $3 \times \tfrac{1}{2} + 1 = \textbf{2.5 entries}$, instead of one in each of 40 layers.}
+  \src{DeepSeek-V4.1-Flash (2026): config.json and section 2.3.1. White cells: a window only.}
+\end{frame}
+
+\begin{frame}{890 bytes, by hand}
+  \small
+  DeepSeek-V4.1-Flash keeps \textbf{2.5 entries} per token. An entry is one latent of 512 numbers, for all heads, for key and value:
+  \vskip 3pt
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{L{0.52\textwidth}rr}
+    \toprule
+    & \textbf{one entry} & \textbf{per token} \\
+    \midrule
+    in 16 bits: $512 \times 2$ & 1,024 bytes & 2,560 bytes \\
+    \midrule
+    in 4 bits, plus a 1-byte scale for every 16: $256 + 32$ & 288 bytes & 720 bytes \\
+    \midrule
+    index key, 128 numbers in 4 bits, a scale for every 32: $64 + 4$ & 68 bytes & 170 bytes \\
+    \midrule
+    stored: $720 + 170$ & 356 bytes & \bad{890} bytes \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 3pt
+  \takebox{Where did DeepSeek-V3's 70,272 bytes go? \textbf{Design}: 27 times less. \textbf{Fewer bits} (LLM-12): another 3.6 times. \textbf{Index keys}: 170
+  bytes back on top, the price of sparse attention.}
+  \src{Our sum, from config.json and section 2.4.4 of the paper, which prints only the total. A window of 128 tokens in every layer comes on top, but it does
+  not grow.}
+\end{frame}
+
+% ============================================================ 3. EXPERTS
+\section{Mixture of experts}
+\sectiontransition{Mixture of experts}{Store a lot. Use a little for each token.}
+
+\begin{frame}{Which weights does a token touch?}
+  \begin{center}\includegraphics[width=0.86\linewidth]{anat_moe_layer.pdf}\end{center}
+  \vskip -6pt
+  \small
+  \textbf{Mixture of experts} (MoE; Shazeer et al., 2017): replace the one feed-forward part of a block by many separate ones, the
+  \textbf{experts}. A small \textbf{router}, one matrix, scores them for each token, and only the top few run.
+  \vskip 4pt
+  \keybox{Only the MLP is replaced: it holds most of a block's weights (LLM-5). The picture is gpt-oss-20b (2025): 32 experts, 4 used.}
+\end{frame}
+
+\begin{frame}{The router, by hand}
+  \small
+  Toy: 4 experts, the best 2 are used. The router gives one score per expert:
+  \vskip 4pt
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{lcccc}
+    \toprule
+    & \textbf{expert 1} & \textbf{expert 2} & \textbf{expert 3} & \textbf{expert 4} \\
+    \midrule
+    router score & 2.0 & 0.5 & 1.0 & $-1.0$ \\
+    \midrule
+    softmax & \textbf{0.61} & 0.14 & \textbf{0.22} & 0.03 \\
+    \midrule
+    keep the top 2, rescale to sum 1 & \textcolor{armblue}{\textbf{0.73}} & & \textcolor{armred}{\textbf{0.27}} & \\
+    \midrule
+    expert's output & $(4, 0)$ & not run & $(0, 2)$ & not run \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 2pt
+  \[ \text{output} = \textcolor{armblue}{\mathbf{0.73}} \times (4,0) + \textcolor{armred}{\mathbf{0.27}} \times (0,2)
+     = (2.92,\ 0.54) \]
+  \vskip 1pt
+  {\footnotesize Rescaling: $0.61 + 0.22 = 0.83$, and $0.61 / 0.83 = 0.73$.}
+  \vskip 4pt
+  \takebox{The outputs of experts 2 and 4 are never computed. That is the whole saving. And the weights 0.73 and 0.27 let the
+  gradient reach the router, so it learns whom to pick.}
+\end{frame}
+
+\begin{frame}{Where do 21B and 3.6B come from?}
+  \small
+  gpt-oss-20b by hand. One expert is a small gated MLP with three matrices: $3 \times 2{,}880 \times 2{,}880 = \textbf{24.9 million}$
+  weights.
+  \vskip 4pt
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{lrr}
+    \toprule
+    & \textbf{stored} & \textbf{used per token} \\
+    \midrule
+    experts, 24 layers & $24 \times \textbf{32} \times 24.9\text{M} = 19.12$B & $24 \times \textbf{4} \times 24.9\text{M} = 2.39$B \\
+    \midrule
+    attention, 24 layers & 0.64B & 0.64B \\
+    \midrule
+    token table on the way in (LLM-3) & 0.58B & one row \\
+    \midrule
+    output head (LLM-6) & 0.58B & 0.58B \\
+    \midrule
+    total & \textbf{20.91B} & \textbf{3.61B} \\
     \bottomrule
   \end{tabular}
   \end{center}
   \vskip 4pt
-  {\small One shared head saves the most and costs some quality; GQA is the compromise most current
-  models chose (gpt-oss: 8).}
+  \takebox{91\% of the model is experts, and 28 of every 32 sit still. The model card prints the same totals: 20.91 and 3.61.}
+  \src{config.json of openai/gpt-oss-20b, totals with biases and norms; model card (2025), Table 1.}
 \end{frame}
 
-\begin{frame}{Cache a compressed version: MLA}
-  \begin{columns}[c]
-    \column{0.58\textwidth}
-      \includegraphics[width=\linewidth]{anat_kv.pdf}
-    \column{0.40\textwidth}
-      {\small \textbf{Multi-head latent attention} (DeepSeek): per layer and token, cache one
-      \emph{latent} vector - a compressed summary the model learns to make. Every head's keys and
-      values are rebuilt from it when needed.
-
-      \vskip 6pt
-      \textbf{The bill}: extra matrix multiplications for the rebuild. Decode waits on memory,
-      not arithmetic (LLM-12), so it is a good trade.}
-  \end{columns}
-\end{frame}
-
-\begin{frame}{MLA by hand: DeepSeek-V3}
-  \vskip 4pt
-  \begin{itemize}
-    \item \textbf{As built}, per layer: a 512-number latent plus a 64-number key part that carries
-      the position (RoPE, LLM-3). $576 \times 2_{\,\text{bytes}} \times 61$ layers $= 70{,}272$
-      bytes per token. No $2_{\,\text{K,V}}$: keys and values both come from the one vector.
-    \item \textbf{If multi-head}: 128 heads, each with a key of $128 + 64 = 192$ numbers and a value
-      of 128. $128 \times (192 + 128) \times 2_{\,\text{bytes}} \times 61 = 4{,}997{,}120$ bytes,
-      about 5.0 MB per token.
-    \item Ratio: 71$\times$. Falcon's MQA also saved 71$\times$, by coincidence: 71 heads there,
-      a 576-number vector against 128 heads of 320 numbers here.
-  \end{itemize}
-
-  \vskip 8pt
-  \keybox{At 128K tokens: 9.2 GB of cache instead of 655 GB. Without MLA, one long conversation's
-  cache would be about as big as the whole model's 671B weights in 8-bit.}
+\begin{frame}{Stored and used, 2023 to 2026}
+  \begin{center}\includegraphics[width=0.81\linewidth]{anat_moe.pdf}\end{center}
+  \vskip -6pt
+  \small
+  Now the name reads itself: \textbf{Qwen4-35B-A3B}, 35 billion weights, 3 billion active.
   \vskip 2pt
-  \src{Config: DeepSeek-V3 (kv\_lora\_rank 512, qk\_rope\_head\_dim 64, qk\_nope\_head\_dim 128,
-  v\_head\_dim 128, 61 layers).}
+  \keybox{A big model's knowledge, a small model's work per token. The price: GPU memory for all of it.}
+  \src{Not counted, in the name or here: look-up tables of 20B (Qwen4) and 196B (DeepSeek-V4.1-Flash).}
 \end{frame}
 
-\begin{frame}{Look back less: sliding windows}
-  \vskip 6pt
-  \begin{itemize}
-    \item A \textbf{sliding-window} layer attends only to the last $w$ tokens, so its cache stops
-      growing at $w$.
-    \item gpt-oss-20b alternates: 12 layers with a 128-token window, 12 layers with full attention.
-      The full layers keep the long-range view.
-    \item \textbf{By hand}, per layer and token: $2_{\,\text{K,V}} \times 8 \text{ KV heads} \times 64
-      \times 2_{\,\text{bytes}} = 2{,}048$ bytes. At 128K tokens, all 24 layers full: $24 \times
-      2{,}048 \times 131{,}072 = 6.4$ GB. Alternating: the 12 windowed layers hold only 128 tokens
-      each, so about 3.2 GB.
-  \end{itemize}
-
-  \vskip 8pt
-  \watchbox{Half the cache, but not for free: a windowed layer loses direct access to old tokens.
-  The full layers in between carry the long-range information. That trade is a design choice,
-  tested on benchmarks.}
-\end{frame}
-
-\begin{frame}{Or a fixed-size memory: linear attention}
-  \vskip 6pt
-  \begin{itemize}
-    \item Some layers replace attention with a \textbf{linear-attention} layer that keeps a
-      fixed-size state, updated token by token - an RNN's memory ([54]'s ``recurrence comeback'').
-    \item Qwen3-Next-80B-A3B: 48 layers, full attention in every 4th layer only (12 of 48). Only
-      those keep a growing cache: $2_{\,\text{K,V}} \times 12 \text{ layers} \times 2 \text{ KV
-      heads} \times 256 \times 2_{\,\text{bytes}} = 24{,}576$ bytes per token. The linear layers'
-      fixed-size state comes on top, but it does not grow with the context.
-    \item The cost: a fixed-size state forgets; the full-attention layers in between recall exactly.
-  \end{itemize}
-
-  \vskip 10pt
-  \keybox{Four answers to one bill: share heads (GQA), compress (MLA), look back less (windows),
-  remember in fixed size (linear attention). Real 2026 models mix them.}
-\end{frame}
-
-% ============================================================ 2. COMPUTE
-\section{Compute and traffic}
-\sectiontransition{Compute and traffic}{Big knowledge, small work per token, fewer trips to memory.}
-
-\begin{frame}{Mixture of experts}
+\begin{frame}{What is saved, and when}
   \begin{columns}[c]
-    \column{0.58\textwidth}
-      \includegraphics[width=\linewidth]{anat_moe.pdf}
-    \column{0.40\textwidth}
-      {\small Replace the one feed-forward MLP with many smaller ones, the \textbf{experts}. A small
-      \textbf{router} scores them for each token and sends the token to the top few.
-
-      \vskip 4pt
-      gpt-oss-20b: 32 experts, 4 per token. Qwen3-Next: 512, 10 per token. DeepSeek-V3: 256 routed,
-      8 per token, plus 1 \textbf{shared} expert that every token uses.}
+    \column{0.47\textwidth}
+      \includegraphics[width=\linewidth]{anat_touch.pdf}
+    \column{0.51\textwidth}
+      \small
+      \textbf{Arithmetic}: always. $2 \times 3.6 = 7$ billion operations per token instead of $2 \times 21 = 42$.
+      \vskip 5pt
+      \textbf{Reading}: with one user, yes. Each token reads only its 4 experts, and decode waits for reading.
+      \vskip 5pt
+      \textbf{In a batch} (many users' tokens in one pass, section 6) every token picks for itself. If they picked at random, all $n$ would
+      skip a given expert with probability $(28/32)^n$. For 32 tokens that is 1\%: \textbf{99\% of the experts are read anyway}.
   \end{columns}
-
-  \vskip 6pt
-  \keybox{DeepSeek-V3 stores 671B parameters and uses 37B per token: it stores 18$\times$ more
-  than it uses. MoE buys a big model's knowledge at a small model's cost per token, and pays in
-  memory.}
-\end{frame}
-
-\begin{frame}{MoE by hand: what is saved, and when}
-  \vskip 4pt
-  \begin{itemize}
-    \item \textbf{Arithmetic}: a forward pass costs about 2 FLOPs per \emph{active} parameter
-      (LLM-8). gpt-oss-20b: about 7 GFLOPs per token, against 42 if all 21B were used.
-    \item \textbf{Memory traffic}, with one user: each token reads only the weights it uses (3.6B of
-      21B), so decode, which waits on memory, speeds up too.
-    \item \textbf{In a big batch} (``Serving many users''): different tokens pick different experts, so most
-      experts get read anyway. The saving is then in arithmetic only.
-  \end{itemize}
-
-  \vskip 8pt
-  \watchbox{Memory must hold all 21B either way (or 4-bit, LLM-12). MoE saves work per token, not
-  space.}
+  \vskip 5pt
+  \watchbox{\textbf{Storage}: never saved. All 21B must be in memory. That is why the experts of gpt-oss-20b ship in 4 bits: 12.8 GiB,
+  so it runs in 16 GB.}
+  \src{Checkpoint size: gpt-oss model card, Table 1. Random choice is our simplification.}
 \end{frame}
 
 \begin{frame}{Keeping the experts busy}
-  \vskip 6pt
-  \begin{itemize}
-    \item A router left alone sends most tokens to a few favourite experts; the rest never learn,
-      and the favourites become a bottleneck.
-    \item The usual fix is an extra loss that rewards balanced use. DeepSeek-V3 instead adjusts a
-      per-expert bias during training (``auxiliary-loss-free'').
-    \item \textbf{Shared experts} (DeepSeek-V3 has one): they learn what all tokens need, so the
-      routed experts can specialise.
+  \small
+  Left alone, a router keeps picking a few favourites, and the others never learn. Toy, one pick per token:
+  \vskip 1pt
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{lcc}
+    \toprule
+    & \textbf{scores of experts 1, 2, 3} & \textbf{with the bias $(-0.2,\ 0,\ +0.1)$} \\
+    \midrule
+    token 1 & \textbf{0.9}, 0.8, 0.2 & 0.7, \textbf{0.8}, 0.3 \\
+    \midrule
+    token 2 & \textbf{0.8}, 0.7, 0.3 & 0.6, \textbf{0.7}, 0.4 \\
+    \midrule
+    token 3 & \textbf{0.9}, 0.6, 0.5 & \textbf{0.7}, 0.6, 0.6 \\
+    \midrule
+    token 4 & \textbf{0.7}, 0.2, 0.6 & 0.5, 0.2, \textbf{0.7} \\
+    \midrule
+    tokens per expert & 4, 0, 0 & 1, 2, 1 \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 2pt
+  \begin{itemize}\setlength{\itemsep}{1pt}
+    \item \textbf{DeepSeek-V3} (2024): after each training step, lower the bias of a busy expert, raise it for an idle one. It only decides
+      \emph{who} runs; the weight in the sum is still the plain score.
+    \item \textbf{gpt-oss, Qwen}: an extra loss that punishes uneven use (\cfg{router_aux_loss_coef}).
+    \item \textbf{A shared expert} runs for every token and learns what all of them need.
   \end{itemize}
-
-  \vskip 10pt
-  \watchbox{Experts are not ``the maths expert'' and ``the history expert''. They specialise in
-  patterns the router finds useful, which rarely match human topics.}
 \end{frame}
 
-\begin{frame}{FlashAttention: the same numbers, fewer trips}
-  \vskip 6pt
-  \begin{itemize}
-    \item The attention bill was quadratic (LLM-6). In training and prefill the full $n \times n$
-      score matrix exists, and on a GPU the slow part is often moving it to and from memory, not
-      computing it. (In decode the scores are a single row.)
-    \item A GPU has a little fast memory on the chip (SRAM) and a lot of slower main memory (HBM).
-      On an A100, SRAM has about 10$\times$ HBM's bandwidth and is about 2000$\times$ smaller.
-    \item FlashAttention (Dao et al., 2022) works through small blocks (tiles) of queries and keys
-      that fit in the fast memory, and never writes the full $n \times n$ matrix to main memory.
-  \end{itemize}
-
+\begin{frame}{Predict first: does maths go to the maths expert?}
+  \small
+  Mixtral 8x7B (2023) has 8 experts per layer. Its authors counted which experts were picked for different kinds of text:
   \vskip 8pt
-  \takebox{Exact, not an approximation: the same outputs and about the same arithmetic, much less
-  memory traffic. A big part of why long contexts became practical to train.}
-\end{frame}
-
-\begin{frame}{More than one token per step}
-  \vskip 6pt
-  \begin{itemize}
-    \item Decoding writes one token per pass. LLM-2's \textbf{speculative decoding}: a small draft
-      model guesses several tokens, the big model checks them in one pass, and the output stays
-      exactly the big model's.
-    \item \textbf{Multi-token prediction}: DeepSeek-V3 adds one extra Transformer block that takes
-      the main model's hidden state and predicts the token \emph{after} next. It shares the main
-      model's embedding and output head. It helps training, and at inference it serves as the draft.
-    \item Measured by DeepSeek: the drafted second token is accepted 85-90\% of the time, for
-      1.8$\times$ the tokens per second.
-  \end{itemize}
-
+  \begin{center}
+    papers from arXiv \qquad biology abstracts \qquad philosophy papers \qquad program code
+  \end{center}
   \vskip 10pt
-  \keybox{Both turn the bandwidth-bound decode into fewer, fuller passes.}
+  What did they find?
+  \vskip 4pt
+  \begin{enumerate}\setlength{\itemsep}{6pt}
+    \item[A.] Each subject has its favourite expert.
+    \item[B.] Subjects look almost the same; the pattern follows something else.
+    \item[C.] Everything is random.
+  \end{enumerate}
+  \vskip 10pt
+  \begin{center}{\small\color{gray} Commit to a letter.}\end{center}
 \end{frame}
 
-% ============================================================ 3. SERVING
+\begin{frame}{B: experts are not topics}
+  \small
+  \begin{itemize}\setlength{\itemsep}{5pt}
+    \item ``Surprisingly, we do not observe obvious patterns in the assignment of experts based on the topic.'' arXiv papers, biology
+      and philosophy used the experts in very similar shares.
+    \item What they did see is \textbf{form}: the word \texttt{self} in Python often went to the same expert, and indentation in code
+      \emph{always} did.
+    \item Neighbouring tokens shared their first expert in 24 to 28\% of cases in a middle layer. Chance would be 12.5\%.
+  \end{itemize}
+  \vskip 5pt
+  \watchbox{``Expert'' is a name, not a job title. You cannot delete ``the French expert'' to make a model smaller.}
+  \vskip 2pt
+  {\footnotesize It is a matter of degree. DeepSeek's 16B test models, one balanced by the \emph{extra loss} and one by the \emph{bias} of two pages
+  ago: with the bias, experts specialised more by domain (Wikipedia, GitHub, maths).}
+  \vskip 2pt
+  \src{Jiang et al. (2024), ``Mixtral of Experts'', section 5 and Table 5; DeepSeek-V3 (2024), Figure 9.}
+\end{frame}
+
+% ============================================================ 4. FLASHATTENTION
+\section{Fewer trips to memory}
+\sectiontransition{Fewer trips to memory}{FlashAttention: the same numbers, another order.}
+
+\begin{frame}{A grid that does not fit}
+  \small
+  Decode needs one row of scores. But \textbf{prefill and training} compute all rows at once, and the score grid is $n \times n$
+  (LLM-6). For $n = 128{,}000$ tokens:
+  \vskip 4pt
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{lr}
+    \toprule
+    scores of one head & $128{,}000^2 = 16.4$ billion \\
+    \midrule
+    in 16 bits & \bad{32.8 GB} \\
+    \midrule
+    a layer with 32 heads & \bad{1,049 GB} \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 4pt
+  And we do not even want the grid. We want what comes after it: one output vector per token.
+  \vskip 5pt
+  \keybox{A GPU has two memories. An A100 (2020): 40 GB of main memory, called HBM (high-bandwidth memory), and 20 MB on the chip,
+  called SRAM (static random-access memory). The small one is 2,000 times smaller and about 13 times faster.}
+  \src{19 and 1.5 TB/s: Dao et al. (2022), ``FlashAttention'', Figure 1.}
+\end{frame}
+
+\begin{frame}{Tile by tile}
+  \begin{center}\includegraphics[width=0.88\linewidth]{anat_flash.pdf}\end{center}
+  \vskip -6pt
+  \small
+  \textbf{FlashAttention} (Dao et al., 2022): cut the grid into tiles that fit on the chip. Compute one, use it, throw it away. A tile of
+  $1{,}024 \times 1{,}024$ scores is 2.1 MB, and the same 2.1 MB are used $125 \times 125 = 15{,}625$ times.
+  \vskip 2pt
+  \trapbox{But softmax divides by the sum of the \emph{whole} row. How can a tile finish before it has seen the others?}
+\end{frame}
+
+\begin{frame}{Softmax in pieces, by hand}
+  \small
+  Keep two running totals per row: the sum of the $e^{\text{score}}$, and the sum of $e^{\text{score}} \times$ value. Divide at the
+  very end. Toy, one row of four, two tiles:
+  \vskip 4pt
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{lcccc}
+    \toprule
+    & \multicolumn{2}{c}{\textcolor{armblue}{\textbf{tile 1}}} & \multicolumn{2}{c}{\textcolor{armred}{\textbf{tile 2}}} \\
+    \midrule
+    $e^{\text{score}}$ & 1 & 3 & 2 & 4 \\
+    \midrule
+    value & 10 & 20 & 30 & 40 \\
+    \midrule
+    sum of $e^{\text{score}}$ & \multicolumn{2}{c}{\textcolor{armblue}{\textbf{4}}} & \multicolumn{2}{c}{\textcolor{armred}{\textbf{6}}} \\
+    \midrule
+    sum of $e^{\text{score}} \times$ value & \multicolumn{2}{c}{$10 + 60 = $ \textcolor{armblue}{\textbf{70}}} &
+      \multicolumn{2}{c}{$60 + 160 = $ \textcolor{armred}{\textbf{220}}} \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 2pt
+  \[ \frac{\textcolor{armblue}{\mathbf{70}} + \textcolor{armred}{\mathbf{220}}}{\textcolor{armblue}{\mathbf{4}} +
+     \textcolor{armred}{\mathbf{6}}} = 29
+     \qquad\text{and in one go: } 0.1 \cdot 10 + 0.3 \cdot 20 + 0.2 \cdot 30 + 0.4 \cdot 40 = 29 \]
+  \vskip 1pt
+  \takebox{\textbf{Exact}, not an approximation. The attention of LLM-4 is unchanged; only the order of the work is new.}
+\end{frame}
+
+\begin{frame}{More arithmetic, and almost six times faster}
+  \small
+  Measured by the authors on GPT-2 medium (2019), 1,024 tokens, on an A100:
+  \vskip 6pt
+  \begin{center}
+  \begin{tabular}{lrrr}
+    \toprule
+    & \textbf{plain} & \textbf{FlashAttention} & \\
+    \midrule
+    arithmetic, billion operations & 66.6 & 75.2 & \bad{13\% more} \\
+    \midrule
+    traffic with main memory & 40.3 GB & 4.4 GB & \good{9.2$\times$ less} \\
+    \midrule
+    time & 41.7 ms & 7.3 ms & \good{5.7$\times$ faster} \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 8pt
+  \takebox{The same lesson as in decode: count the \textbf{bytes moved}, not only the operations.}
+  \vskip 3pt
+  {\small You use it without knowing: PyTorch's \texttt{scaled\_dot\_product\_attention} picks it when the hardware allows.}
+  \vskip 2pt
+  \src{Dao et al. (2022), Figure 2. Forward and backward pass; the extra arithmetic: some values are recomputed in the backward pass
+  instead of stored.}
+\end{frame}
+
+\begin{frame}{Where do 40 GB come from?}
+  \small
+  One grid of 1,024 tokens would fit on the chip: $1{,}024^2 \times 2$ bytes $= 2.1$ MB of 20. So why does the plain way move 40 GB?
+  \vskip 6pt
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{lr}
+    \toprule
+    one grid & 2.1 MB \\
+    \midrule
+    $\times$ 16 heads $\times$ 64 texts at once $= 1{,}024$ grids & 2.1 \textbf{GB} \\
+    \midrule
+    trips of all grids over the memory bus: $40.3 / 2.1$ & about 19 \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 5pt
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item Score, mask, softmax, dropout, sum: in the plain way each is a \textbf{separate program} on the GPU. It reads all grids from main memory
+      and writes them back for the next one.
+    \item Training needs them once more, backwards: they are kept in main memory and read again.
+  \end{itemize}
+  \vskip 4pt
+  \takebox{FlashAttention runs all steps on one tile before it touches the next. The grid is not the problem; \textbf{carrying it back and forth} is.}
+  \src{Dao et al. (2022), sections 2.1 and 2.2. The count of 19 is ours: one attention layer, 16-bit numbers.}
+\end{frame}
+
+% ============================================================ 5. MORE TOKENS PER PASS
+\section{More than one token per pass}
+\sectiontransition{More than one token per pass}{If reading is the cost, get more out of each read.}
+
+\begin{frame}{The model drafts for itself}
+  \begin{center}\includegraphics[width=0.90\linewidth]{anat_mtp.pdf}\end{center}
+  \vskip -5pt
+  \small
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item \textbf{Speculative decoding} (LLM-2): something cheap guesses, the big model checks all guesses in one pass, and the quality
+      stays the big model's.
+    \item \textbf{Multi-token prediction} (MTP): the cheap part is built in. DeepSeek-V3 (2024) has one extra block, trained together with
+      the model. It takes the last vector and the token just written, and guesses the one after.
+    \item It is small: 14B weights next to 671B.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{One block, several guesses}
+  \begin{center}\includegraphics[width=0.88\linewidth]{anat_chain.pdf}\end{center}
+  \vskip -7pt
+  \small
+  \begin{itemize}\setlength{\itemsep}{2pt}
+    \item In: a vector and a token. Out: a new vector and a guessed token. So the block can run \textbf{again on its own output}, one token
+      further each time.
+    \item The next pass of the main model checks them all and keeps them up to the first wrong one.
+    \item Qwen4-35B-A3B (2026) has one such layer, ``trained with multi-steps'', and is served with 3 guesses per pass.
+  \end{itemize}
+  \vskip 2pt
+  \src{DeepSeek-V3 (2024), eqs. 21 to 23; GLM-5 (2026), arXiv 2602.15763; Qwen4's model card; vLLM blog.}
+\end{frame}
+
+\begin{frame}{What it buys, by hand}
+  \small
+  One sure token per pass. Guess 2 counts only if guess 1 was right, guess 3 only if both were. If each is right with $p = 0.9$:
+  \vskip 0pt
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{lll}
+    \toprule
+    & \textbf{tokens per pass, by hand} & \textbf{measured} \\
+    \midrule
+    1 guess & $1 + 0.9 = 1.9$ & DeepSeek-V3: 85 to 90\% right, 1.8$\times$ the speed \\
+    \midrule
+    3 guesses & $1 + 0.9 + 0.81 + 0.73 = 3.44$ & \\
+    \midrule
+    4 guesses & $1 + 0.9 + 0.81 + 0.73 + 0.66 = 4.10$ & Qwen3.8-Flash-Next: 4.07 on average \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 4pt
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item \textbf{Each further guess is worth less}: 0.9, 0.81, 0.73, 0.66. So nobody drafts 20 tokens.
+    \item It depends on the text: the same Qwen model gets 4.30 tokens per pass on maths, 3.47 in open chat.
+  \end{itemize}
+  \vskip 3pt
+  \takebox{Same model, same quality, two to four times fewer passes. The speed-up is smaller: drafting takes time too.}
+  \src{DeepSeek-V3 (2024), 5.4.3; Qwen Team (2026), arXiv 2608.30320, Table 4: at most 5 per pass.}
+\end{frame}
+
+% ============================================================ 6. SERVING
 \section{Serving many users}
-\sectiontransition{Serving many users}{The same tricks, at scale.}
+\sectiontransition{Serving many users}{One read of the weights, shared by everyone.}
 
 \begin{frame}{Batching: shared weights, private caches}
-  \vskip 6pt
-  \begin{itemize}
-    \item One user leaves the GPU mostly idle (decode is bandwidth-bound). Batching many users
-      reads the weights once per step for all of them. But each user has their own KV cache.
-    \item \textbf{By hand}, Llama 3 8B: the weights, $8\text{B} \times 2_{\,\text{bytes}} = 16$ GB,
-      shared. One user at 4,096 tokens: $131{,}072 \times 4{,}096 \approx 0.54$ GB of cache. About
-      30 such users need as much memory for caches as for the weights.
-    \item \textbf{Continuous batching}: requests join and leave the batch at every step, instead of
-      waiting for the slowest one to finish.
-  \end{itemize}
-
-  \vskip 8pt
-  \keybox{With many users, the caches, not the weights, fill the GPU. So serving is mostly about
-  cache memory.}
+  \small
+  Our round-number GPU was idle 99\% of the time, waiting for weights. So let 32 users wait together:
+  \vskip 1pt
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{lrr}
+    \toprule
+    \textbf{one decode pass, Llama 3 8B} & \textbf{1 user} & \textbf{32 users} \\
+    \midrule
+    weights to read & 16 GB & 16 GB, once \\
+    \midrule
+    caches to read, 4,096 tokens each & 0.537 GB & $32 \times 0.537 = 17.2$ GB \\
+    \midrule
+    time for reading (the slower one, so it decides) & \textbf{16.5 ms} & \textbf{33 ms} \\
+    \midrule
+    time for arithmetic & 0.16 ms & 5.1 ms \\
+    \midrule
+    tokens per second, all users together & 60 & \textbf{964} \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 2pt
+  \takebox{\textbf{16 times the output} from the same machine. Each user gets half the speed, about 30 tokens per second: still faster
+  than people read.}
+  \vskip 1pt
+  At about 30 users the caches weigh as much as the weights. From here on, serving is about cache memory.
 \end{frame}
 
-\begin{frame}{PagedAttention: cache memory in pages}
-  \vskip 6pt
-  \begin{itemize}
-    \item Without it, each request reserves one big block of cache memory, sized for the longest
-      answer it might give. Much of that block stays empty.
-    \item \textbf{PagedAttention} (Kwon et al., 2023, vLLM): store each request's cache in small
-      fixed-size pages, the way an operating system hands out memory. A request that needs 3 pages
-      gets any 3 free pages, and more as it grows.
-    \item Near-zero wasted cache memory, so more users fit in a batch: 2-4$\times$ the throughput of
-      earlier serving systems (FasterTransformer, Orca) at the same latency.
-  \end{itemize}
-
-  \vskip 8pt
-  {\small These are the server engines of LLM-12. On a laptop, with one user, they matter less.}
+\begin{frame}{How many users fit?}
+  \begin{center}\includegraphics[width=0.93\linewidth]{anat_gpu.pdf}\end{center}
+  \vskip -2pt
+  \small
+  \[ \frac{80 - 16}{0.537} = 119 \text{ users} \qquad\qquad \text{with 32 key/value heads: } \frac{80 - 16}{4 \times 0.537} = 29 \]
+  \vskip 0pt
+  \takebox{This is what grouped-query attention was for. The model is not smarter with 8 key/value heads. It serves \textbf{four times as many
+  people} on the same GPU.}
+  \vskip 2pt
+  {\small Two things still waste this memory: places in the batch that sit empty, and cache that is reserved but never used.}
 \end{frame}
 
-% ============================================================ 4. WHAT DID NOT CHANGE
-\section{What did not change}
-\sectiontransition{What did not change}{The 2017 core.}
+\begin{frame}{Do not wait for the slowest}
+  \begin{center}\includegraphics[width=0.82\linewidth]{anat_batch.pdf}\end{center}
+  \vskip -6pt
+  \small
+  \begin{itemize}\setlength{\itemsep}{1pt}
+    \item \textbf{Static}: a batch starts and ends together. A is done after 2 steps; its place stays empty for 6.
+    \item \textbf{Continuous batching} (Orca; Yu et al., 2022): after \emph{every} step, finished requests leave and waiting ones enter.
+      D gets its first token at step 3 instead of step 9.
+  \end{itemize}
+  \src{Toy: six requests of 2, 8, 4, 5, 3 and 2 tokens, prefill left out.}
+\end{frame}
+
+\begin{frame}{Hand out cache in pages}
+  \begin{center}\includegraphics[width=0.82\linewidth]{anat_pages.pdf}\end{center}
+  \vskip -6pt
+  \small
+  Nobody knows how long an answer will be. Reserve for the longest: $5 + 9 + 3 = 17$ of 48 places used, \bad{35\%}, and the memory is
+  full. In pages: 17 of 24 used, \good{71\%}, and 6 pages are free for others.
+  \vskip 2pt
+  \keybox{\textbf{PagedAttention} (Kwon et al., 2023; vLLM) does what an operating system does with RAM: small pages, any free one will do,
+  and a list of who owns which.}
+  \src{Measured there: 20 to 38\% of the cache memory used before, 96\% with pages; 2 to 4 times the throughput.}
+\end{frame}
+
+\begin{frame}{And the discount from video 03}
+  \begin{center}\includegraphics[width=0.84\linewidth]{anat_prefix.pdf}\end{center}
+  \vskip -6pt
+  \small
+  \begin{itemize}\setlength{\itemsep}{1pt}
+    \item Two requests that \textbf{begin the same} have the same first keys and values. So both lists can point to the same pages.
+    \item That is prompt caching. Our 3,200 cached tokens were 25 blocks of 128; the last 110 did not fill a block.
+    \item An agent sends the whole conversation again on every turn (video 05). This is what makes it affordable.
+  \end{itemize}
+  \vskip 4pt
+  \takebox{``What never changes goes first'' is a rule about \textbf{pages of keys and values}.}
+  \src{Steps of 128: OpenAI's guide, models before GPT-5.6. The picture shows vLLM; OpenAI's storage is not published.}
+\end{frame}
+
+% ============================================================ 7. READ IT YOURSELF
+\section{Read a 2026 model yourself}
+\sectiontransition{Read a 2026 model yourself}{One file, twenty-three lines, most of this chapter.}
+
+\begin{frame}{Three models, layer by layer}
+  \begin{center}\includegraphics[width=0.90\linewidth]{anat_stack.pdf}\end{center}
+  \vskip -3pt
+  \small
+  Seven years in one picture. GPT-2 repeats one block. The newer models repeat a \emph{pattern} of blocks.
+  \vskip 5pt
+  \keybox{Every cell is still ``read the stream, compute an update, add it'' (LLM-5). Only the way a cell looks back differs, and you know all
+  four ways.}
+  \src{config.json of each model. Qwen4-35B-A3B: Qwen, December 2026, open weights.}
+\end{frame}
+
+\begin{frame}{Four large open models of late 2026}
+  \begin{center}
+  \scriptsize
+  \setlength{\tabcolsep}{3.5pt}
+  \begin{tabular}{lcccc}
+    \toprule
+    \textbf{read from config.json} & \textbf{Qwen4-35B-A3B} & \textbf{DeepSeek-V4.1-Flash} & \textbf{GLM-5.4} & \textbf{Kimi K3.1 Pro} \\
+    \midrule
+    one stored entry & 2 pairs of $2 \times 256$ & latent of 512 & latent of 512 & latent of 512 \\
+    \midrule
+    layers that store entries & 10 of 40 & 4 of 40 & 78 of 78 & 24 of 93 \\
+    \midrule
+    layers with a fixed state & 30 of 40 & 0 & 0 & 69 of 93 \\
+    \midrule
+    \textbf{best $k$ attended to} & \textbf{2,048} & \textbf{512} & \textbf{2,048} & \textbf{2,048} \\
+    \midrule
+    experts used & 8 of 256 & 6 of 384 & 8 of 256 & 16 of 896 \\
+    \midrule
+    drafting layers & 1 & 3 & 1 & 0 \\
+    \midrule
+    context & 1,048,576 & 1,048,576 & 1,048,576 & 1,048,576 \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 2pt
+  \small
+  Four teams, four mixtures. But two rows look alike everywhere: \textbf{sparse attention} and \textbf{experts}. In 2025, gpt-oss-20b
+  had no index and an eighth of the context.
+  \vskip 1pt
+  \watchbox{This table will be old in half a year. The rows will not: learn what each row \emph{buys}.}
+  \src{Read 29 Dec 2026. The latents' small position parts are left out.}
+\end{frame}
+
+\begin{frame}[fragile]{Qwen4-35B-A3B, line by line: the skeleton}
+\begin{pycode}
+"vocab_size": 248320,           # LLM-1: so many different tokens
+"hidden_size": 2048,            # LLM-3: numbers per token vector
+"tie_word_embeddings": False,   # LLM-3, 6: two tables, in and out
+"rope_theta": 10000000,         # LLM-3: positions by rotation (RoPE)
+"num_hidden_layers": 40,        # LLM-5: forty blocks
+"hidden_act": "silu",           # LLM-5: the curve in the gated MLP
+"rms_norm_eps": 1e-06,          # LLM-5: RMSNorm
+"dtype": "bfloat16",            # LLM-12: 2 bytes per weight
+"max_position_embeddings": 1048576,   # the longest text
+\end{pycode}
+  \vskip 3pt
+  \small
+  Nothing here is new. GPT-2's file (2019) asks the same questions and has smaller answers: 50,257 tokens, 768 numbers, 12 blocks, 1,024
+  positions.
+  \vskip 3pt
+  \src{config.json of Qwen/Qwen4-35B-A3B, part text\_config. Our choice and order of lines, our comments.}
+\end{frame}
+
+\begin{frame}[fragile]{Line by line: attention}
+\begin{pycode}
+"num_attention_heads": 16,      # LLM-4: sixteen query heads ...
+"head_dim": 256,                # LLM-4: ... of 256 numbers
+"num_key_value_heads": 2,       # today: 8 query heads share a pair
+"layer_types": ["linear_attention", "linear_attention",
+                "linear_attention", "full_attention", ...],
+                                # today: three states, one attention
+"linear_num_value_heads": 32,   # today: a state is 32 tables ...
+"linear_key_head_dim": 128,     # ... of 128 x 128 numbers
+"indexer_budget": 2048,         # today: attend to the best 2,048
+"indexer_compress_ratio": 4,    # today: scored in blocks of 4
+\end{pycode}
+  \vskip 2pt
+  \small
+  \watchbox{It says \texttt{full\_attention}, but the two \texttt{indexer} lines make those layers sparse. Names outlive designs.}
+  {\footnotesize $16 \times 256 = 4{,}096$, twice the hidden size. In GPT-2 the heads split the vector exactly ($12 \times 64 = 768$, LLM-4). A habit, not a
+  law: $W_Q$ can have any width, and newer models choose \texttt{head\_dim} freely.}
+\end{frame}
+
+\begin{frame}[fragile]{Line by line: experts and drafting}
+\begin{pycode}
+"num_experts": 256,             # today: stored in every layer
+"num_experts_per_tok": 8,       # today: picked for each token
+"moe_intermediate_size": 512,   # today: the width of one expert
+"shared_expert_intermediate_size": 512,   # today: one for all tokens
+"router_aux_loss_coef": 0.001,  # today: keeps the experts busy
+"mtp_num_hidden_layers": 1,     # today: a layer that drafts tokens
+\end{pycode}
+  \vskip 4pt
+  \small
+  \keybox{\textbf{Check it by hand.} One expert: $3 \times 2{,}048 \times 512 = 3.1$ million weights. Times 256 experts, times 40 layers: 32.2
+  billion. So of the ``35B'' in the name, more than nine tenths are experts.}
+  \vskip 3pt
+  \takebox{Twenty-three lines. Eleven you could read before today, and now the other twelve.}
+\end{frame}
+
+\begin{frame}{Two lines this course did not teach}
+  \small
+  \begin{center}
+  \begin{tabular}{L{0.24\textwidth}L{0.64\textwidth}}
+    \toprule
+    \textbf{Line} & \textbf{In one sentence} \\
+    \midrule
+    \cfg{hc_count}: 4 & four residual streams side by side instead of one; learned gates mix them before each block \\
+    \midrule
+    \cfg{ngram_size}: 3 & a look-up table for pairs and triples of tokens: 20 billion extra weights, of which a token reads 16 rows \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 6pt
+  DeepSeek-V4.1-Flash has its own version of both. GLM-5.4 has neither, but it runs 28 of its 78 layers \textbf{twice}
+  (\cfg{loop_layers}, \cfg{loop_cycles}).
+  \vskip 6pt
+  \watchbox{These are months old. Some will become normal, some will disappear. When you meet such a line, ask today's question first:
+  \textbf{what does it store, what does it read, and what does it save?}}
+  \src{huggingface.co/blog/qwen4; docs.z.ai on GLM-5.4; config.json of the three models. Read 29 Dec 2026.}
+\end{frame}
+
+\begin{frame}{Same idea, different names}
+  \small
+  Every team names its lines differently. A small dictionary, from three files:
+  \vskip 2pt
+  \begin{center}
+  \scriptsize
+  \begin{tabular}{llll}
+    \toprule
+    & \textbf{Qwen4-35B-A3B} & \textbf{GLM-5.4} & \textbf{DeepSeek-V4.1-Flash} \\
+    \midrule
+    size of an entry & \cfg{num_key_value_heads} & \cfg{kv_lora_rank} & \cfg{head_dim}, with 1 KV head \\
+    \midrule
+    best $k$ & \cfg{indexer_budget} & \cfg{index_topk} & \cfg{index_topk} \\
+    \midrule
+    window & none & \cfg{loop_swa_window} & \cfg{sliding_window} \\
+    \midrule
+    experts stored & \cfg{num_experts} & \cfg{n_routed_experts} & \cfg{n_routed_experts} \\
+    \midrule
+    experts used & \cfg{num_experts_per_tok} & \cfg{num_experts_per_tok} & \cfg{num_experts_per_tok} \\
+    \midrule
+    drafting & \cfg{mtp_num_hidden_layers} & \cfg{num_nextn_predict_layers} & \cfg{num_nextn_predict_layers} \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 2pt
+  \textbf{A missing line is an answer too}: Qwen4's file has no window line, so there is no window.
+  \vskip 2pt
+  \trapbox{\textbf{A trap.} GLM-5.4 also has \cfg{num_key_value_heads}: 64, as many as query heads. That looks like plain multi-head attention. But where
+  there is a \cfg{kv_lora_rank}, that line decides what is stored.}
+\end{frame}
+
+\begin{frame}[fragile]{Your turn: GLM-5.4 (2026)}
+\begin{pycode}
+"num_hidden_layers": 78,
+"num_attention_heads": 64,
+"kv_lora_rank": 512,
+"qk_rope_head_dim": 64,
+"index_topk": 2048,
+"n_routed_experts": 256,
+"n_shared_experts": 1,
+"num_experts_per_tok": 8,
+"num_nextn_predict_layers": 1,
+\end{pycode}
+  \vskip 3pt
+  \small
+  \begin{enumerate}\setlength{\itemsep}{2pt}
+    \item How does it shrink its cache, and how many numbers does it keep per layer and token?
+    \item Attention hands over values from how many old tokens, at most?
+    \item How many of the 256 routed experts sit still for one token?
+    \item What is the last line for?
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Your turn, answered}
+  \small
+  \begin{enumerate}\setlength{\itemsep}{8pt}
+    \item \textbf{Latent attention} (MLA): $512 + 64 = 576$ numbers, the same as DeepSeek-V3.
+    \item \textbf{2,048}: sparse attention. The indexer has looked at all of them first, but only at one small index key each.
+    \item $256 - 8 = \textbf{248}$. One expert in 32 works, plus the shared one.
+    \item One extra layer that \textbf{drafts}: it guesses the token after next, and, run again on its own output, a few more.
+  \end{enumerate}
+  \vskip 10pt
+  \takebox{A brand-new model, and you can say what it stores, what it reads and what it saves, without one line of its announcement.}
+\end{frame}
 
 \begin{frame}{What did not change}
-  \vskip 6pt
-  \begin{itemize}
-    \item The residual stream with attention and feed-forward parts added to it (LLM-5).
-    \item Next-token pretraining on filtered web text (LLM-7), then post-training (LLM-9).
-    \item Tokens, embeddings, a softmax over the vocabulary at the end (LLM-1, LLM-3, LLM-6).
+  \small
+  \begin{itemize}\setlength{\itemsep}{6pt}
+    \item Text becomes tokens, tokens become vectors (LLM-1, LLM-3).
+    \item Attention and a feed-forward part write into a residual stream, again and again (LLM-4, LLM-5).
+    \item A softmax over the vocabulary gives the next token, and decoding picks one (LLM-6, LLM-2).
+    \item Pretraining on the next token, then post-training (LLM-7, LLM-9).
   \end{itemize}
-
-  \vskip 10pt
-  \keybox{A student of 2017's Transformer can read a 2026 configuration file. Most of the new
-  words in it - GQA, MLA, sliding window, experts - name a way to make the same computation
-  cheaper to run.}
+  \vskip 8pt
+  \keybox{Someone who understood the Transformer of 2017 can read the configuration file of 2026. Most of the new words in it name one thing:
+  \textbf{a cheaper way to run the same computation}.}
 \end{frame}
 
 % ============================================================ CLOSE
-\begin{frame}{Recap}
-  \small
-  \begin{itemize}
-    \item \textbf{Inference cost drives the design}: decode is bandwidth-bound, and the KV cache
-      grows with every token.
-    \item \textbf{Smaller cache}: GQA (Llama 3 8B, 4$\times$), MQA (Falcon-7B, 71$\times$), MLA
-      (DeepSeek-V3, also 71$\times$), sliding windows (gpt-oss: half), linear-attention layers
-      (Qwen3-Next: 1 in 4 full).
-    \item \textbf{Less work and traffic}: MoE (gpt-oss-20b: 3.6B of 21B per token), FlashAttention
-      (fewer memory trips), multi-token prediction (1.8$\times$ tokens per second) and speculative
-      decoding.
-    \item \textbf{Serving}: shared weights, private caches - continuous batching and paged KV memory.
-    \item \textbf{Unchanged}: the residual stream, attention, next-token training.
-  \end{itemize}
+\begin{frame}{Recap: every idea and its bill}
+  \begin{center}
+  \scriptsize
+  \begin{tabular}{L{0.23\textwidth}L{0.29\textwidth}L{0.40\textwidth}}
+    \toprule
+    \textbf{Idea} & \textbf{What it saves} & \textbf{By hand} \\
+    \midrule
+    grouped-query, multi-query & bytes per stored token & Llama 3 8B 4$\times$, Falcon-7B 71$\times$ \\
+    \midrule
+    latent attention (MLA) & bytes per stored token & DeepSeek-V3 71$\times$ \\
+    \midrule
+    sliding window & stored tokens, in some layers & gpt-oss-20b: 6.4 to 3.2 GB at 128K \\
+    \midrule
+    linear attention & stored tokens, in most layers & Qwen4: 85.9 to 21.5 GB at 1M \\
+    \midrule
+    sparse attention & bytes read, not bytes stored & DeepSeek-V3.2: 151 to 19.1 MB a layer \\
+    \midrule
+    mixture of experts & weights used, not weights stored & gpt-oss-20b: 3.61B of 20.91B \\
+    \midrule
+    FlashAttention & traffic in prefill and training & 40.3 to 4.4 GB, measured \\
+    \midrule
+    multi-token prediction & passes & DeepSeek-V3: 1.8$\times$ the speed, measured \\
+    \midrule
+    batching and pages & empty places, reserved memory & toy: 62 to 89\%, 35 to 71\% \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip -2pt
+  \takebox{Decoding waits for memory, so the models of 2026 \textbf{store less, read less and share more}.}
 \end{frame}
 
 \begin{frame}{The end of the map}
   \begin{center}\includegraphics[width=\linewidth]{roadmap_overview_life.pdf}\end{center}
   \vskip -2pt
-  {\small The whole chapter: tokens to a 2026 model.}
+  {\small The whole chapter: from tokens to a model you can read.}
 \end{frame}
 
 \begin{frame}{Sources \& further reading}
-  \footnotesize
-  \begin{itemize}
-    \item Configuration files (Hugging Face, read 2026-10-06): openai/gpt-oss-20b,
-      deepseek-ai/DeepSeek-V3, tiiuae/falcon-7b, Qwen/Qwen3-Next-80B-A3B-Instruct; Llama 3 paper,
-      Table 3.
-    \item Shazeer (2019), multi-query attention; Ainslie et al. (2023), GQA; DeepSeek-AI (2024),
-      DeepSeek-V2 and V3 (MLA, MoE, multi-token prediction).
-    \item Dao et al. (2022), ``FlashAttention''; Kwon et al. (2023), ``Efficient Memory Management
-      for Large Language Model Serving with PagedAttention''.
+  \scriptsize
+  \begin{itemize}\setlength{\itemsep}{2pt}
+    \item \textbf{Configuration files} on Hugging Face, read 29 Dec 2026: openai-community/gpt2, tiiuae/falcon-7b, unsloth/llama-3-8b (a copy:
+      Meta's own page needs a login), deepseek-ai/DeepSeek-V3, -V3.2, -V4.1-Flash-1214, openai/gpt-oss-20b, Qwen/Qwen4-35B-A3B, zai-org/GLM-5.4,
+      moonshotai/Kimi-K3.1-Pro.
+    \item \textbf{Smaller cache}: Shazeer (2019), multi-query attention; Ainslie et al. (2023), GQA; DeepSeek-AI (2024), DeepSeek-V2 and
+      DeepSeek-V3 (MLA); Jiang et al. (2023), Mistral 7B (sliding window); Katharopoulos et al. (2020), Transformers are RNNs; Yang et al.
+      (2024), Gated Delta Networks.
+    \item \textbf{Sparse attention}: DeepSeek-AI (2025), DeepSeek-V3.2; Qwen Team (2026), On the Design of Qwen3.8-Next Architecture, arXiv
+      2608.30320; DeepSeek-AI (2026), DeepSeek-V4.1-Flash, arXiv 2609.19969.
+    \item \textbf{Experts}: Shazeer et al. (2017), sparsely-gated mixture of experts; Jiang et al. (2024), Mixtral of Experts; OpenAI (2025),
+      gpt-oss model card, arXiv 2508.10925.
+    \item \textbf{Speed and serving}: Dao et al. (2022), FlashAttention; Yu et al. (2022), Orca; Kwon et al. (2023), PagedAttention and vLLM;
+      vllm.ai/blog on Qwen4-35B-A3B, 4 Dec 2026.
+    \item \textbf{A good next read}: Sebastian Raschka's LLM Architecture Gallery, one drawing per model.
   \end{itemize}
-  \vskip 2pt
-  \src{Figures: \texttt{py\_src/anatomy\_figs.py}. Every number computed by hand from the configs
-  above and asserted there.}
+  \vskip 1pt
+  \src{Figures and every number computed by hand: \texttt{py\_src/anatomy\_figs.py} and \texttt{anatomy\_numbers.py}.}
 \end{frame}
 
 \end{document}
 
 % ============================================================================
 % Provenance:
-%   Deck: LLM-14 Anatomy of a 2026 LLM (14_llms), session 14. Built 2026-10-06 from the critique in
-%   LLM_CHAPTER_PLAN.md (LLM-14) and the queue (instructor: "do all queue items"; D1 answered - no
-%   session limit, LLM-14 built, one deck unless it outgrows it: DECISIONS #73), with the
-%   recommended "each technique with its bill by hand from one real config".
-%   Configs fetched 2026-10-06 from Hugging Face config.json files (gpt-oss-20b, DeepSeek-V3,
-%   Falcon-7B, Qwen3-Next-80B-A3B-Instruct); Llama 3 8B from the paper's Table 3 (local deck).
-%   Other facts: DeepSeek-V3 671B / 37B and its MTP and auxiliary-loss-free balancing
-%   (sources/llm_training/17_deepseek_v3); FlashAttention's SRAM vs HBM numbers on an A100
-%   (sources/llm_training/15_flash_attention); PagedAttention's abstract (fetched).
-%   MTP's 85-90% acceptance and 1.8x tokens per second: DeepSeek-V3 paper, section 5.4.3
-%   (ml/llm_training/materials_md/papers/23_deepseek_v3_2412.19437.txt).
-%   Every printed number is asserted in py_src/anatomy_figs.py; sizes use decimal units (kB, MB, GB)
-%   throughout, so every ratio recomputes exactly.
-%   Student review (one Sonnet agent, 2026-10-06) applied: GiB vs GB mixed on the MLA frame (now
-%   decimal), the two factors of 2 tagged (K,V and bytes), the coincidental 71x named, MLA split
-%   into idea + by-hand frames with its bill, "for free" on windows removed, MoE split with the
-%   bandwidth vs FLOPs caveat and 37B shown, FlashAttention placed in prefill/training, MTP's
-%   measured speedup, serving split with a by-hand cache count, terms glossed where first used.
-%   Cut (plan): RoPE and long-context extension (LLM-2), the dated landscape list (perishable),
-%   diffusion LMs (a forward pointer would need the diffusion chapter's order), attention sinks
-%   (not in gpt-oss-20b's config; unverified here).
+%   Deck: LLM-14 Anatomy of a 2026 LLM (llms/20_anatomy_2026), session 14, the last of the LLM chapter. First built
+%   2026-10-06 (27 pages, DECISIONS #73); rebuilt 2026-12-29 (76 pages) to the level of LLM-4 and LLM-13: a picture and a toy by
+%   hand for every mechanism, a new section on sparse attention, and three frames that read a real 2026 config.
+%   Outline, decisions and open points: LLM14_anatomy_2026_OUTLINE.md.
+%
+%   Figures: py_src/anatomy_figs.py (23 PDFs). Numbers: py_src/anatomy_numbers.py asserts everything the slides print and
+%   lists each config; saved to results/anatomy_figs.json. No model runs. The two roadmap figures come from 00_shared.
+%   Units are decimal (kB, MB, GB), so every ratio recomputes; GiB only where a source prints it (80 GiB, 12.8 GiB).
+%
+%   Sources, all read again on 2026-12-29:
+%   - config.json on Hugging Face: gpt2, falcon-7b, unsloth/llama-3-8b (Meta's repo is gated; same values as the Llama 3
+%     paper, Table 3), DeepSeek-V3, DeepSeek-V3.2, DeepSeek-V4.1-Flash-1214, gpt-oss-20b, Qwen4-35B-A3B, GLM-5.4,
+%     Kimi-K3.1-Pro. Model cards for stored / active weights. Qwen3-Next (in the first version) was replaced by Qwen4.
+%   - DeepSeek-V3 (arXiv 2412.19437): 671B / 37B, bias balancing (eq. 16), Figure 9, MTP 85-90% and 1.8x (5.4.3).
+%   - DeepSeek-V3.2 (2512.02556): DSA (2.1), training of the indexer, appendix A (MLA rebuilt / folded).
+%   - DeepSeek-V4.1-Flash (2609.19969): 890 bytes (abstract). The sum behind it is OURS: 4 bits and one 8-bit scale per 16
+%     for the 512-number latent, MXFP4 (one scale per 32) for the 128-number index key (2.4.4), 4 layers that own a cache,
+%     three of them 2:1 compressed (config). It gives exactly 890; the paper does not print the steps.
+%   - Qwen3.8-Next report (2608.30320): Table 1 (full / window / Gated DeltaNet), Tables 2-3 (QSA), 7.6x / 4.9x at 1M.
+%   - Qwen4: model card, Hugging Face blog and vLLM blog, both 4 Dec 2026. GLM-5.4's loop: docs.z.ai/guides/llm/glm-5.4.
+%   - GQA (2305.13245) Table 1; Mistral 7B (2310.06825) for the reach argument; Mixtral (2401.04088) section 5 and Table 5;
+%     FlashAttention (2205.14135) Figures 1 and 2; PagedAttention (2309.06180) abstract and Figure 2; gpt-oss model card
+%     (2508.10925) Table 1. OpenAI's prompt-caching guide for the quote and the steps of 128.
+%   - The prompt-caching run (3,310 / 3,200 tokens, 53%) and GPT-4o mini's prices: our own calls of 6 Nov 2026,
+%     llms/02_decoding (03_decoding.tex, results/04_api_ledger.json).
+%
+%   Student review (one Sonnet reader of the rendered pages, 2026-12-29; 82 pages after it): six new frames (values in MLA's folded form;
+%     may we drop the softmax; borrow and merge; where 40 GB come from; one block, several guesses; same idea, different names),
+%     the table of four models moved from section 2 to section 7, and about 20 repairs. Checked against the sources again:
+%   - One drafting layer, several guesses: DeepSeek-V3 eqs. 21-23 (vector and token in, vector and token out) and GLM-5 (2602.15763,
+%     "Multi-token Prediction with Parameter Sharing"). Qwen4's card: "1 layer, trained with multi-steps"; vLLM serves it with 3 drafts.
+%     vLLM's "2.25 accepted" was dropped: the post does not say whether the sure token counts. Used instead: Qwen report, Table 4,
+%     four-step drafting, 4.07 on average and up to 4.30, more than 4, so the sure token is in it.
+%   - 70,272 to 890 split like with like: 2,560 bytes in 16 bits without index keys (27x, design), 720 in 4 bits (3.6x), +170 index keys.
+%   - GQA's 5.4x: 8 TPUs, up to 32 texts per chip (section 3.1). FlashAttention's 40.3 GB: 1,024 grids of 2.1 MB, about 19 trips; the
+%     paper gives the setting (16 heads, batch 64, length 1,024), the count and "one layer, 16 bits" are ours.
+%   - Linear attention without softmax: Katharopoulos et al. (2006.16236), eq. 7; Gated DeltaNet's q and k: Qwen report, eqs. 6-7.
+%
+%   Pedagogy: enters through four things students already saw as users; one question repeated for every idea ("what is
+%   stored, what is read, what does it save"); one colour per role (orange stored, blue asked or read); brackets moved
+%   three times (LoRA in LLM-13, MLA's folded query, linear attention); predict-first where the result surprises.
+%   Corrected against the first version: FlashAttention does 13% MORE arithmetic (it said "about the same"); SRAM is about
+%   13x faster than HBM (it said 10x); MLA does not rebuild old keys while decoding; "experts are not topics" now has its
+%   source and DeepSeek-V3's finding on the other side.
+%   Pointers: the KV cache itself is LLM-6 (section added 2026-12-29), its bytes LLM-12, speculative decoding LLM-2.
+%   Not covered on purpose: hyper-connections, n-gram tables, looped layers (named in one frame), diffusion LMs (LLM-6).
 % ============================================================================
