@@ -485,6 +485,7 @@ def main():
     Site(out).build()
     if args.serve:
         log.info(f"http://127.0.0.1:{args.port}")
+        ThreadingHTTPServer.request_queue_size = 128                     # a page asks for thirty things at once
         ThreadingHTTPServer(("127.0.0.1", args.port), partial(SimpleHTTPRequestHandler, directory=str(out))).serve_forever()
 
 

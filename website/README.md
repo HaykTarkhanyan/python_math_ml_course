@@ -42,7 +42,7 @@ it, on any system: `uv run --no-project --python 3.11 --with-requirements websit
 | `content.py` | One lesson to HTML (pandoc, then our changes) |
 | `site.toml`, `data/videos.json` | Texts and settings; video lengths |
 | `templates/`, `static/` | Pages; `site.css`, `site.js`, fonts, KaTeX's style |
-| `designs/` | Proposals for the look, to choose from (30 December 2026): `preview.py --serve`, then http://127.0.0.1:8792/table/ |
+| `designs/` | Proposals for the look, to choose from (30 December 2026): `preview.py --serve`, then http://127.0.0.1:8792/designs.html (`chooser.py` builds that page) |
 | `tools/check_site.py` | Every internal link, picture and `#anchor` of the built site, ~20 s. Run it before pushing |
 | `tools/compare_with_live.py` | Every page against the live one: words, links, problems, formulas |
 | `tools/katex.min.js` | KaTeX 0.19.4, used only while building |

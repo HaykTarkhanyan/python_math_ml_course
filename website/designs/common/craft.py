@@ -41,7 +41,7 @@ def path(points, close=False):
 
 
 def stop(x, px, py, r):
-    return {"u": x.url, "t": f"{x.number} {x.name}", "d": ", ".join(filter(None, (x.part["name"], x.length, f"{len(x.problems)} խնդիր" if x.problems else ""))),
+    return {"u": x.url, "p": x.part["id"], "t": f"{x.number} {x.name}", "d": ", ".join(filter(None, (x.part["name"], x.length, f"{len(x.problems)} խնդիր" if x.problems else ""))),
             "x": round(px, 1), "y": round(py, 1), "r": round(r, 1)}
 
 

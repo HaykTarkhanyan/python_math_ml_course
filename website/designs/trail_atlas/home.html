@@ -1,0 +1,53 @@
+{% extends "designs/common/home.html" %}
+{% block scene %}
+<section class="atlas">
+  <div class="legend">
+    <h1>{{ words.head }}</h1>
+    <p>{{ site.description }}</p>
+    <p class="actions"><a class="button" data-continue href="{{ first.url }}">Սկսել առաջին դասից</a></p>
+    <ul class="areas">{% for part in parts if not part.planned|default(false) %}<li><button type="button" data-area="{{ part.id }}" style="--c:{{ colours[part.id] }}"><i></i><span>{{ part.name }}</span><small>{{ part.lessons | length }} դաս, {{ duration(part.seconds) }}</small></button></li>{% endfor %}</ul>
+    <p class="hint">Ընտրեք մասը, և քարտեզը կմոտենա։ Բլրի վրա գրված թիվը տեսադասերի րոպեներն են։</p>
+  </div>
+  <div class="map-scroll">{{ art | safe }}<a class="stop-card" tabindex="-1" hidden><b></b><span></span></a><div class="names"></div><button type="button" class="whole" hidden>Ամբողջ քարտեզը</button></div>
+</section>
+{% endblock %}
+{% block script %}
+{{ super() }}
+<script>
+addEventListener("DOMContentLoaded", () => {
+  const map = document.querySelector(".art"), box = document.querySelector(".map-scroll"), whole = document.querySelector(".whole");
+  const areas = {{ regions | tojson }}, buttons = [...document.querySelectorAll("[data-area]")];
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const stops = JSON.parse(document.querySelector("#stops").textContent), legend = document.querySelector(".legend"), layer = document.querySelector(".names");
+  const wide = () => innerWidth >= 960;
+  // The part has to fit into the space the legend leaves free.
+  const fit = ([x, y, w, h], side) => { const left = wide() ? legend.offsetWidth + 44 : 0, W = box.clientWidth, H = box.clientHeight, k = Math.min((W - left - side) / w, (H - 60) / h); return [x - (left + (W - left - w * k) / 2) / k, y - (H - h * k) / 2 / k, W / k, H / k]; };
+  const xs = stops.map((s) => s.x), ys = stops.map((s) => s.y), low = [Math.min(...xs), Math.min(...ys)], trail = [...low, Math.max(...xs) - low[0], Math.max(...ys) - low[1]];
+  const goal = (id) => id ? fit(areas[id], wide() ? 150 : 70) : fit(trail, wide() ? 90 : 36);
+  let view = goal(null), run, part = null;
+  const cross = (a, b) => Math.max(0, Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1]));
+  const label = () => {
+    layer.replaceChildren(); if (!part) return;
+    const m = map.getScreenCTM(), f = box.getBoundingClientRect(), W = box.clientWidth, H = box.clientHeight;
+    const at = stops.map((s) => [s.x * m.a + m.e - f.left, s.y * m.d + m.f - f.top]), dots = at.map(([x, y]) => [x - 7, y - 7, 14, 14]), placed = wide() ? [[0, 0, legend.offsetWidth + 30, legend.offsetHeight + 30]] : [];
+    stops.forEach((s, i) => {
+      if (s.p !== part) return;
+      const a = Object.assign(document.createElement("a"), { href: s.u, textContent: s.t }); layer.append(a);
+      const w = a.offsetWidth, h = a.offsetHeight, [x, y] = at[i];
+      const best = [[12, -h / 2], [-w - 12, -h / 2], [10, -h - 5], [10, 5], [-w - 10, -h - 5], [-w - 10, 5], [-w / 2, -h - 11], [-w / 2, 11]].map(([dx, dy]) => { const r = [x + dx, y + dy, w, h];
+        const out = Math.max(0, -r[0]) * h + Math.max(0, r[0] + w - W) * h + Math.max(0, -r[1]) * w + Math.max(0, r[1] + h - H) * w; return [placed.reduce((t, p) => t + cross(r, p) * 3, 0) + dots.reduce((t, d) => t + cross(r, d), 0) + out * 4, r]; }).sort((p, q) => p[0] - q[0])[0];
+      if (best[0] > w * h * .5) { a.remove(); return; }                   // no room: the name still shows on hover
+      placed.push(best[1]); a.style.left = best[1][0] + "px"; a.style.top = best[1][1] + "px";
+    });
+    layer.classList.add("on");
+  };
+  const show = () => { map.setAttribute("viewBox", view.join(" ")); map.style.setProperty("--u", Math.min(view[2] / box.clientWidth, 2)); };
+  const fly = (to) => { cancelAnimationFrame(run); layer.classList.remove("on"); const from = view.slice(), start = performance.now(), time = calm ? 1 : 850;
+    const step = (now) => { const t = Math.min((now - start) / time, 1), e = t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2; view = from.map((v, i) => v + (to[i] - v) * e); show(); if (t < 1) run = requestAnimationFrame(step); else label(); }; run = requestAnimationFrame(step); };
+  const open = (id) => { part = id; buttons.forEach((b) => b.setAttribute("aria-pressed", b.dataset.area === id)); map.classList.toggle("near", Boolean(id)); whole.hidden = !id; if (!wide()) box.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" }); fly(goal(id)); };
+  const settle = () => { view = goal(part); show(); label(); }; addEventListener("resize", settle); settle();
+  buttons.forEach((b) => b.addEventListener("click", () => open(b.getAttribute("aria-pressed") === "true" ? null : b.dataset.area)));
+  whole.addEventListener("click", () => open(null)); addEventListener("keydown", (e) => e.key === "Escape" && !whole.hidden && !document.querySelector("dialog[open]") && open(null));
+});
+</script>
+{% endblock %}

@@ -54,6 +54,8 @@ def build(names):
             module = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(module)
             shared |= module.data(site)
+            if "art" in shared and not all((HERE / name / t).exists() for t in ("home.html", "lesson.html")):
+                raise SystemExit(f"{name}: draws a picture but has no home.html or lesson.html to show it")
 
         def write(path, up, template, **more):
             page = env.get_template(template).render(**shared, up=up, **more)
@@ -68,9 +70,12 @@ def build(names):
             first = min(max(i - 8, 0), len(site.lessons) - 17)
             write(x.url, x.up(), "lesson.html", lesson=x, body=x.finish(site.formulas),
                   range=site.mountains(site.lessons[first:first + 17], step=40, height=66, foot=13, sharp=.75))
-        shutil.copyfile(HERE / "common/common.css", (OUT / name / "_ui/design").mkdir(parents=True, exist_ok=True) or OUT / name / "_ui/design/common.css")
+        for file in (HERE / "common").iterdir():
+            if file.suffix in (".css", ".woff2"):
+                (OUT / name / "_ui/design").mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(file, OUT / name / "_ui/design" / file.name)
         for file in (HERE / name).iterdir():
-            if file.suffix in (".css", ".woff", ".woff2", ".js", ".svg"):
+            if file.suffix in (".css", ".woff", ".woff2", ".js", ".svg", ".webp"):
                 (OUT / name / "_ui/design").mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(file, OUT / name / "_ui/design" / file.name)
         log.info(f"{name}: {len(site.lessons) + 2} pages")
@@ -104,6 +109,7 @@ def main():
         build(args.names or designs())
     if args.serve or args.only_serve:
         log.info("  ".join(f"http://127.0.0.1:8792/{n}/" for n in designs()))
+        ThreadingHTTPServer.request_queue_size = 128                     # a page asks for thirty things at once
         ThreadingHTTPServer(("127.0.0.1", 8792), functools.partial(Overlay, directory=str(OUT))).serve_forever()
 
 
