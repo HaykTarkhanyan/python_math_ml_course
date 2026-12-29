@@ -18,7 +18,8 @@ ROOT = Path(__file__).resolve().parents[2]
 def read(job):
     folder, name = job
     tree = lxml.html.fromstring((folder / name).read_text(encoding="utf-8"))
-    targets = {unquote(v) for v in tree.xpath("//@href|//@src|//@data-url") if not re.match(r"(?i)[a-z][a-z0-9+.-]*:|//", v)}
+    refresh = [v.split("url=", 1)[1] for v in tree.xpath("//meta[@http-equiv='refresh']/@content")]
+    targets = {unquote(v) for v in [*tree.xpath("//@href|//@src|//@data-url"), *refresh] if not re.match(r"(?i)[a-z][a-z0-9+.-]*:|//", v)}
     for sizes in tree.xpath("//@srcset"):
         targets |= {unquote(part.split()[0]) for part in sizes.split(",")}
     return name, set(tree.xpath("//@id")), targets
@@ -29,7 +30,7 @@ def main():
     folder = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "website/_site"
     files = {p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file()}
     # Notebooks exported to HTML and the like are files of the course, not pages of this site.
-    pages = [f for f in files if f.endswith(".html") and "_ui/site.css" in (folder / f).read_text(encoding="utf-8")]
+    pages = [f for f in files if f.endswith(".html") and re.search('_ui/site.css|http-equiv="refresh"', (folder / f).read_text(encoding="utf-8"))]
     with ProcessPoolExecutor(4) as pool:
         found = {name: (ids, targets) for name, ids, targets in pool.map(read, [(folder, p) for p in pages], chunksize=8)}
     broken, checked = [], 0

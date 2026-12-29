@@ -120,13 +120,16 @@ def clean_table(markup):
     node = lxml.html.fragment_fromstring(markup, create_parent="div")
     for junk in node.xpath(".//script|.//style|.//button|.//*[contains(@class,'colab-df-buttons')]"):
         drop(junk)
+    for tag in node.iter():
+        for name in [n for n in tag.attrib if n.lower().startswith("on") or tag.attrib[n].strip().lower().startswith("javascript:")]:
+            del tag.attrib[name]
     for tag in node.iter("table", "tr", "td", "th"):
         for name in ("border", "style"):
             tag.attrib.pop(name, None)
     return f'<div class="out-html">{inner_html(node)}</div>'
 
 
-def cell_output(out, save_image):
+def cell_output(out, output_image):
     kind = out["output_type"]
     if kind == "stream":
         text = ANSI.sub("", joined(out["text"]))
@@ -139,21 +142,22 @@ def cell_output(out, save_image):
     data = out["data"]
     if "application/vnd.plotly.v1+json" in data:
         figure = data["application/vnd.plotly.v1+json"]
-        spec = json.dumps({"data": figure["data"], "layout": figure.get("layout", {})}, ensure_ascii=False).replace("</", "<\\/")
+        spec = json.dumps({k: figure[k] for k in ("data", "layout", "frames") if figure.get(k)}, ensure_ascii=False).replace("</", "<\\/")
         return f'<div class="plot"><script type="application/json">{spec}</script></div>'
     if "text/html" in data:
         return clean_table(joined(data["text/html"]))
     if "image/svg+xml" in data:
         return f'<div class="out-html">{joined(data["image/svg+xml"])}</div>'
-    for mime in ("image/png", "image/jpeg"):
+    for mime in ("image/png", "image/jpeg", "image/gif"):
         if mime in data:
-            src = save_image(base64.b64decode(joined(data[mime])), mime.split("/")[1])
-            return f'<p><img src="{src}" alt="" class="out-image"></p>'
+            return f'<p>{output_image(base64.b64decode(joined(data[mime])), mime.split("/")[1])}</p>'
+    if data and "text/plain" not in data:
+        raise ValueError(f"an output with only {', '.join(data)}: content.py cannot show that")
     text = joined(data.get("text/plain", ""))
     return f'<pre class="out">{html.escape(ANSI.sub("", text))}</pre>' if text.strip() else ""
 
 
-def read_notebook(path, save_image, stash):
+def read_notebook(path, save_image, output_image, stash):
     """(front matter, Markdown with a raw block where every code cell was)."""
     notebook = json.loads(path.read_text(encoding="utf-8"))
     language = notebook["metadata"].get("language_info", {}).get("name", "python")
@@ -172,7 +176,7 @@ def read_notebook(path, save_image, stash):
                 source = source.replace(f"attachment:{name}", src)
             parts.append(source)
         else:
-            outputs = "".join(cell_output(o, save_image) for o in cell["outputs"])
+            outputs = "".join(cell_output(o, output_image) for o in cell["outputs"])
             if not source.strip() and not outputs:
                 continue
             body = (code_block(source, language) if source.strip() else "") + outputs
@@ -203,7 +207,7 @@ class Lesson:
 
         text = self.path.read_text(encoding="utf-8") if self.path.suffix != ".ipynb" else None
         if text is None:
-            front, body = read_notebook(self.path, self.save_image, self.stash)
+            front, body = read_notebook(self.path, self.save_image, self.output_image, self.stash)
         else:
             match = FRONT.match(text)
             front, body = (match[1], text[match.end():]) if match else ("", text)
@@ -232,6 +236,11 @@ class Lesson:
         name = f"_img/{hashlib.sha1(data).hexdigest()[:16]}.{extension.replace('jpeg', 'jpg').replace('svg+xml', 'svg')}"
         self.site.add_bytes(name, data)
         return self.up() + name
+
+    def output_image(self, data, extension):
+        picture = self.site.picture(self.save_image(data, extension).removeprefix(self.up()))
+        size = f' width="{picture["width"]}" height="{picture["height"]}"' if "width" in picture else ""
+        return f'<img src="{self.up()}{picture["src"]}" alt="" class="out-image" loading="lazy" decoding="async"{size}>'
 
     def resolve(self, href):
         """Repo path of a relative link, or None when it leaves the repo folder."""
@@ -562,5 +571,8 @@ class Lesson:
 
     def finish(self, formula_html):
         """Called by the site once all formulas of all pages are rendered."""
-        text = self.stash.restore(self.html)
+        return self.settle(self.html, formula_html)
+
+    def settle(self, text, formula_html):
+        text = self.stash.restore(text)
         return re.sub("\ue002(\\d+)\ue003", lambda m: formula_html[self.formulas[int(m[1])]], text)

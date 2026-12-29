@@ -13,6 +13,7 @@ import inspect
 import json
 import logging
 import pickle
+import posixpath
 import random
 import re
 import shutil
@@ -27,6 +28,7 @@ from pathlib import Path
 
 import jinja2
 import lxml.html
+import pygments
 import yaml
 from PIL import Image, ImageOps
 
@@ -68,6 +70,16 @@ def oklab(colour):
             .0259040371 * l + .7827717662 * m - .8086757660 * s)
 
 
+def tool_version(name):
+    return subprocess.run([name, "--version"], capture_output=True, check=True).stdout.splitlines()[0]
+
+
+def print_of(path):
+    """Size and time of a file: enough to see that a picture was replaced, without reading 200 MB of photos."""
+    stat = path.stat()
+    return f"{stat.st_size}-{stat.st_mtime_ns}"
+
+
 class Site:
     def __init__(self, out):
         self.out = out
@@ -79,6 +91,7 @@ class Site:
         self.parts = self.read_parts()
         self.common = hashlib.sha1(b"".join(p.read_bytes() for p in (HERE / "content.py", HERE / "data/videos.json",
                                    ROOT / "_quarto.yml")) + listed.stdout
+                                   + repr([self.config["photo_folders"], pygments.__version__, tool_version("pandoc")]).encode()
                                    + "".join(map(inspect.getsource, (slim, Site.picture, Site.add_file, Site.is_photo, Site.duration))).encode()).digest()
         self.sources = [s for p in self.parts for s in p["sources"]]
         self.urls = {s: str(Path(s).with_suffix(".html").as_posix()) for s in self.sources} | {"index.qmd": "index.html"}
@@ -103,8 +116,7 @@ class Site:
         return path is not None and path in self.tracked and Path(path).parent.name in self.config["photo_folders"]
 
     def cached(self, path, label, suffix):
-        stat = (ROOT / path).stat()
-        key = hashlib.sha1(f"{path}|{stat.st_size}|{label}".encode()).hexdigest()[:16]
+        key = hashlib.sha1(f"{path}|{print_of(ROOT / path)}|{label}".encode()).hexdigest()[:16]
         return CACHE / f"{key}{suffix}"
 
     def picture(self, path):
@@ -119,7 +131,8 @@ class Site:
                 source.write_bytes(data)
             size, name = len(data), Path(path).stem
         elif path in self.tracked:
-            source, name = ROOT / path, hashlib.sha1(path.encode()).hexdigest()[:16]
+            source = ROOT / path
+            name = hashlib.sha1(f"{path}|{print_of(source)}".encode()).hexdigest()[:16]
             size = source.stat().st_size
         else:
             return None
@@ -168,13 +181,13 @@ class Site:
 
     def convert(self):
         """All lessons. The ones on the disk are used again when nothing they depend on has changed: their text, the
-        converter, the list of lessons, the video lengths, the tracked files and the size of their pictures."""
+        converter, the list of lessons, the video lengths, the tracked files, their pictures, pandoc and Pygments."""
         keep, old = {}, []
         for source in self.sources:
             key = hashlib.sha1(self.common + (ROOT / source).read_bytes()).hexdigest()
             store = CACHE / "lessons" / f"{source.replace('/', '__')}.pickle"
             saved = pickle.loads(store.read_bytes()) if store.exists() else None
-            if saved and saved["key"] == key and all((ROOT / f).stat().st_size == size for f, size in saved["pictures"].items()):
+            if saved and saved["key"] == key and all(print_of(ROOT / f) == was for f, was in saved["pictures"].items()):
                 keep[source] = saved
             else:
                 old.append((source, key, store))
@@ -369,6 +382,9 @@ class Site:
             for line in problems:
                 log.error(line)
             raise SystemExit(f"{len(problems)} problems, nothing written")
+        home["rest"] = self.home.settle(home["rest"], self.formulas)
+        for block in home["blocks"].values():
+            block["html"] = self.home.settle(block["html"], self.formulas)
         log.info(f"{len(self.formulas)} different formulas rendered, {time.time() - start:.0f} s")
 
         stamp = hashlib.sha1(b"".join(p.read_bytes() for p in sorted((HERE / "static").glob("site.*")))).hexdigest()[:8]
@@ -397,6 +413,9 @@ class Site:
         urls = "".join(f"<url><loc>{address}{u}</loc></url>" for u in ["", "problems.html", *(x.url for x in self.lessons)])
         self.write("sitemap.xml", f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>')
 
+        unfinished = [n for n in self.written if n.endswith(".html") and re.search("[\ue000-\ue003]", (self.out / n).read_text(encoding="utf-8"))]
+        if unfinished:
+            raise SystemExit(f"a placeholder was left on {unfinished}")
         for file in (HERE / "static").rglob("*"):
             if file.is_file():
                 self.copy(file, f"_ui/{file.relative_to(HERE / 'static').as_posix()}")
@@ -419,7 +438,7 @@ class Site:
                 if name.lower() == x.url.lower() and (self.out / x.url.upper()).exists():
                     log.info(f"{name}: left out, this disk does not tell it from {x.url} (it is there when built on Linux)")
                     continue
-                to = Path(x.url).name
+                to = posixpath.relpath(x.url, posixpath.dirname(name))
                 self.write(name, f'<!DOCTYPE html><meta charset="utf-8"><title>{to}</title><link rel="canonical" href="{to}">'
                                  f'<meta http-equiv="refresh" content="0; url={to}"><script>location.replace("{to}"+location.hash)</script>')
 
@@ -433,7 +452,7 @@ class Recorder(Site):
 
     def picture(self, path):
         if path in self.tracked:
-            self.pictures[path] = (ROOT / path).stat().st_size
+            self.pictures[path] = print_of(ROOT / path)
         return super().picture(path)
 
 

@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Մետրո | {{ site.name }}{% endblock %}
+{% block body %}class="home"{% endblock %}
+{% block main %}
+<main id="main">
+<section class="network">
+  <div class="network-text">
+    <h1 class="sign"><span>Python</span><svg viewBox="0 0 48 32" aria-label="ից մինչև"><path d="M2 16h40M29 3l13 13-13 13"/></svg><span>LLM</span></h1>
+    <p>{{ site.description }} {{ totals.lessons }} կայարան, {{ totals.hours }} ժամ տեսադաս, {{ totals.problems }} խնդիր։</p>
+    <p class="actions"><a class="button" data-continue href="{{ first.url }}">Սկսել առաջին դասից</a> <a class="button quiet" href="{{ newest.url }}">Ամենանոր կայարանը՝ {{ newest.name }}</a></p>
+  </div>
+  <div class="map-scroll">
+  <svg class="map" viewBox="0 40 1240 500" aria-hidden="true">
+    {% for line in lines %}<path class="track{{ ' planned' if line.part.planned|default(false) }}" style="--c:{{ line.part.colour }}" d="{{ line.path }}"/>{% endfor %}
+    {% for d in districts %}<text class="district" x="{{ d.x }}" y="{{ d.y }}">{{ d.name }}</text>{% endfor %}
+    {% for line in lines if not line.part.planned|default(false) %}{% for s in line.stations %}
+    <circle class="peak stop" data-url="{{ s.lesson.url }}" style="--c:{{ line.part.colour }}" cx="{{ s.x }}" cy="{{ s.y }}" r="5"/>
+    {% endfor %}{% endfor %}
+    {% for x, y in changes %}<circle class="change" cx="{{ x }}" cy="{{ y }}" r="12"/>{% endfor %}
+    {% for x, y, n in ((50, 96, 0), (850, 100, 1), (50, 470, 2), (1080, 300, 3), (1070, 510, 4)) %}
+    <g class="plate" transform="translate({{ x + (0 if n in (0, 2) else -60) }} {{ y - (34 if n != 4 else -14) }})" style="--c:{{ parts[n].colour }}"><circle cx="10" cy="0" r="12"/><text x="10" y="5">{{ n + 1 }}</text><text class="name" x="29" y="5">{{ parts[n].short }}</text></g>
+    {% endfor %}
+    <rect class="train" x="-15" y="-7" width="30" height="14" rx="6" style="offset-path:path('{{ lines[0].path }}{{ lines[1].path | replace('M', 'L') }}{{ lines[3].path | replace('M', 'L') }}{{ lines[4].path | replace('M', 'L') }}')"/>
+  </svg>
+  <a class="stop-card" tabindex="-1" hidden><b></b><span></span></a>
+  </div>
+  <p class="map-note">Ամեն կայարանը մեկ դաս է։ Որտեղ երկու գիծ հանդիպում են, պետք են երկուսն էլ։</p>
+</section>
+<section class="essentials" aria-label="Կարևորը դասընթացի մասին">
+  {% for key in ("📅", "🔗", "❓") %}<div><h2 id="{{ home.blocks[key].id }}">{{ home.blocks[key].title }}</h2>{{ home.blocks[key].html | safe }}</div>{% endfor %}
+</section>
+<div class="course">
+{% for part in parts %}
+<details class="part" id="{{ part.id }}" style="--c:{{ part.colour }}"{{ " open" if not part.planned|default(false) }}>
+  <summary>
+    {% if not part.planned|default(false) %}<span class="bullet">{{ loop.index }}</span>{% endif %}
+    <h2>{{ part.name }}{% if part.state is defined %} <small>{{ part.state }}</small>{% endif %}</h2>
+    <span class="part-size">{{ part.lessons | length }} {{ "էջ" if part.planned|default(false) else "կայարան" }}{% if part.seconds and not part.planned|default(false) %}, {{ duration(part.seconds) }}{% endif %}{% if part.problems %}, {{ part.problems }} խնդիր{% endif %}</span>
+    <span class="progress" data-part="{{ part.id }}" data-total="{{ part.lessons | length }}"><i></i><b></b></span>
+  </summary>
+  <ol class="lessons">
+    {% for x in part.lessons %}
+    <li data-url="{{ x.url }}"><button type="button" class="tick" aria-pressed="false" aria-label="Ավարտված է՝ {{ x.name }}"></button><a href="{{ x.url }}"><span class="n">{{ x.number }}</span><span class="t">{{ x.name }}</span><span class="len">{{ x.length }}</span></a></li>
+    {% endfor %}
+  </ol>
+</details>
+{% endfor %}
+</div>
+</main>
+<script type="application/json" id="stops">[{% for line in lines if not line.part.planned|default(false) %}{% set last = loop.last %}{% for s in line.stations %}{{ {"u": s.lesson.url, "t": (s.lesson.number ~ " " ~ s.lesson.name), "d": s.lesson.part.name ~ ((", " ~ s.lesson.length) if s.lesson.length else ""), "x": s.x, "y": s.y} | tojson }}{{ "," if not (last and loop.last) }}{% endfor %}{% endfor %}]</script>
+<script>
+addEventListener("DOMContentLoaded", () => {
+  const map = document.querySelector(".map"), card = document.querySelector(".stop-card"), box = document.querySelector(".map-scroll");
+  const stops = JSON.parse(document.querySelector("#stops").textContent), dots = new Map([...document.querySelectorAll(".stop")].map((c) => [c.dataset.url, c]));
+  let now = null;
+  const find = (e) => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(map.getScreenCTM().inverse()); const s = stops.reduce((a, b) => (Math.hypot(a.x - p.x, a.y - p.y) < Math.hypot(b.x - p.x, b.y - p.y) ? a : b)); return Math.hypot(s.x - p.x, s.y - p.y) < 26 ? s : null; };
+  const show = (s) => {
+    if (s === now) return; if (now) dots.get(now.u).classList.remove("here"); now = s; card.hidden = !s; map.style.cursor = s ? "pointer" : ""; if (!s) return;
+    const dot = dots.get(s.u); dot.classList.add("here"); card.querySelector("b").textContent = s.t; card.querySelector("span").textContent = s.d;
+    const r = dot.getBoundingClientRect(), f = box.getBoundingClientRect(); const x = r.left - f.left + box.scrollLeft + 5;
+    card.style.left = Math.min(Math.max(x - card.offsetWidth / 2, box.scrollLeft + 8), box.scrollLeft + f.width - card.offsetWidth - 8) + "px"; card.style.top = r.top - f.top - card.offsetHeight - 12 + "px";
+  };
+  map.addEventListener("pointermove", (e) => e.pointerType === "mouse" && show(find(e))); box.addEventListener("pointerleave", () => show(null));
+  map.addEventListener("click", (e) => { const s = find(e); if (s && (e.pointerType === "mouse" || s === now)) location.href = s.u; else show(s); });
+});
+</script>
+{% endblock %}

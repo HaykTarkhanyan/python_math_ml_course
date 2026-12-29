@@ -98,7 +98,7 @@ $(".done")?.addEventListener("click", () => {
   const yes = memory.toggle("done", HERE);
   showDone();
   if (yes) {
-    if ($(".cover").getBoundingClientRect().bottom < 120) say("Դասն ավարտված է");
+    if (($(".cover")?.getBoundingClientRect().bottom ?? 0) < 120) say("Դասն ավարտված է");
     snowfall();
   }
 });
@@ -169,6 +169,7 @@ showDone();
 // A link to a part opens it, also when it was folded.
 const unfold = () => {
   const target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+  if (target?.closest(".problem[hidden]")) $$(".problem-tools [aria-pressed='true']").forEach((button) => button.click());
   for (let node = target; node; node = node.parentElement) if (node.tagName === "DETAILS") node.open = true;
   if (target) requestAnimationFrame(() => target.scrollIntoView());
 };
@@ -200,10 +201,11 @@ document.addEventListener("click", (event) => {
   close.addEventListener("click", () => { link.hidden = false; player.remove(); link.focus(); });
   link.hidden = true;
   link.after(player);
+  $("iframe", player).focus();
 });
 
 // ---------------------------------------------------------------- inside a lesson
-$$(".code").forEach((block) => {
+$$("div.code").forEach((block) => {
   const button = make("button", { type: "button", className: "copy", textContent: "Պատճենել" });
   button.addEventListener("click", async () => {
     try {
@@ -220,14 +222,21 @@ $$(".prose :is(h2, h3, h4)[id]").forEach((head) => {
   if (head.closest(".callout")) return;
   head.append(make("a", { className: "anchor", href: "#" + head.id, textContent: "#", ariaLabel: "Հղում այս բաժնին" }));
 });
-document.addEventListener("click", (event) => {
-  const image = event.target.closest(".prose img, .cover-photo");
-  if (!image || image.closest("a")) return;
-  const zoom = $(".zoom");
-  $("img", zoom).src = image.currentSrc || image.src;
-  zoom.showModal();
+const zoom = $(".zoom");
+$$(".prose img, .cover-photo").filter((image) => !image.closest("a")).forEach((image) => {
+  image.tabIndex = 0;
+  image.setAttribute("role", "button");
+  image.setAttribute("aria-label", ["Մեծացնել նկարը", image.alt].filter(Boolean).join("՝ "));
+  const open = () => {
+    Object.assign($("img", zoom), { src: image.currentSrc || image.src, alt: image.alt });
+    zoom.showModal();
+  };
+  image.addEventListener("click", open);
+  image.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); }
+  });
 });
-$(".zoom").addEventListener("click", (event) => event.currentTarget.close());
+zoom.addEventListener("click", () => zoom.close());
 
 const toc = $(".toc");
 if (toc) {
@@ -341,6 +350,10 @@ if (problems.length) {
   showSolved();
 }
 
+const refresh = () => { showDone(); if (problems.length) showSolved(); };
+addEventListener("storage", refresh);
+addEventListener("pageshow", (event) => event.persisted && refresh());
+
 // ---------------------------------------------------------------- search
 const search = $("dialog.search");
 const field = $("input", search);
@@ -374,6 +387,7 @@ function marked(text, words) {
 
 function choose(item) {
   $$("[aria-selected]", found).forEach((li) => li.setAttribute("aria-selected", li === item));
+  if (item) field.setAttribute("aria-activedescendant", item.id); else field.removeAttribute("aria-activedescendant");
   item?.scrollIntoView({ block: "nearest" });
 }
 
@@ -411,7 +425,7 @@ async function look() {
     perPage.set(row.page, n);
     return n <= 4;
   }).slice(0, 24);
-  found.replaceChildren(...shown.map(([, row]) => {
+  found.replaceChildren(...shown.map(([, row], place) => {
     const video = row.mark.startsWith("▶");
     const link = make("a", { href: UP + row.page.u + (row.id ? "#" + row.id : ""), tabIndex: -1 });
     link.append(make("b", {}, marked(row.title || row.page.t, words), row.mark && !video ? ` ${row.mark}` : ""));
@@ -419,7 +433,7 @@ async function look() {
     const piece = at === undefined ? "" : (at > 40 ? "… " : "") + row.text.slice(Math.max(0, at - 40), at + 110);
     link.append(make("small", {}, `${row.page.p}, ${row.page.n} ${row.page.t}${video ? ", տեսադաս" : ""}`.replace(",  ", ", ")));
     if (piece) link.append(make("small", {}, marked(piece, words)));
-    const item = make("li", {}, link);
+    const item = make("li", { id: `found-${place}` }, link);
     item.style.setProperty("--c", row.page.c);
     item.setAttribute("role", "option");
     item.setAttribute("aria-selected", "false");
@@ -444,6 +458,7 @@ field.addEventListener("input", look);
 found.addEventListener("pointermove", (event) => choose(event.target.closest("li")));
 search.addEventListener("click", (event) => { if (event.target === search || event.target.closest("#found a")) search.close(); });
 search.addEventListener("keydown", (event) => {
+  if (event.target !== field) return;
   const now = $("[aria-selected='true']", found);
   if (event.key === "ArrowDown" || event.key === "ArrowUp") {
     event.preventDefault();
