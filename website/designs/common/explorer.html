@@ -1,0 +1,95 @@
+{# A whole picture whose parts can be opened: it flies there, and the panel shows the lessons of that part. The address (#math) says what is open.
+   A design gives `art`, `stops` and `regions` (the rectangle of every part, "*" for the whole), and `look`: side ("left" or "top"), names (on the picture or not), flight. #}
+{% extends "designs/common/home.html" %}
+{% block scene %}
+<section class="explorer" data-side="{{ look.side }}">
+  <div class="map-scroll">{{ art | safe }}<div class="names" aria-hidden="true"></div><a class="stop-card" tabindex="-1" hidden><b></b><span></span></a></div>
+  <div class="panel">
+    <div class="intro">
+      <h1>{{ words.head }}</h1>
+      <p>{{ site.description }}</p>
+      <p class="actions"><a class="button" data-continue href="{{ first.url }}">Սկսել առաջին դասից</a></p>
+      <ul class="areas">{% for part in parts %}<li><a href="#{{ part.id }}" data-area="{{ part.id }}" style="--c:{{ colours[part.id] }}"><i></i><span>{{ part.name }}</span><small>{{ part.lessons | length }} {{ "էջ" if part.planned|default(false) else "դաս" }}{% if part.seconds and not part.planned|default(false) %}, {{ (part.seconds / 3600) | round | int }} ժամ{% endif %}</small></a></li>{% endfor %}</ul>
+      <p class="hint">{{ words.note }}</p>
+    </div>
+    {% for part in parts %}
+    <section class="part" id="{{ part.id }}" style="--c:{{ colours[part.id] }}">
+      <p class="back"><a href="#">{{ words.whole }}</a></p>
+      <h2>{{ part.name }}</h2>
+      <p class="size"><span>{{ part.lessons | length }} {{ "էջ" if part.planned|default(false) else "դաս" }}{% if part.seconds and not part.planned|default(false) %}, {{ duration(part.seconds) }}{% endif %}{% if part.problems %}, {{ part.problems }} խնդիր{% endif %}</span><span class="progress" data-part="{{ part.id }}" data-total="{{ part.lessons | length }}"><i></i><b></b></span></p>
+      <ol class="lessons">{% for x in part.lessons %}<li data-url="{{ x.url }}"><button type="button" class="tick" aria-pressed="false" aria-label="Ավարտված է՝ {{ x.name }}"></button><a href="{{ x.url }}"><span class="n">{{ x.number }}</span><span class="t">{{ x.name }}</span><span class="len">{{ x.length }}</span></a></li>{% endfor %}</ol>
+      {% if not loop.last %}<p class="after"><a href="#{{ loop.nextitem.id }}">Հաջորդը՝ {{ loop.nextitem.name }}</a></p>{% endif %}
+    </section>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}
+{% block lists %}{% endblock %}
+{% block script %}
+{{ super() }}
+<script>
+addEventListener("DOMContentLoaded", () => {
+  const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)], root = $(".explorer"), map = $(".art"), box = $(".map-scroll"), panel = $(".panel"), layer = $(".names"), card = $(".stop-card");
+  const areas = {{ regions | tojson }}, look = {{ look | tojson }}, stops = JSON.parse($("#stops").textContent), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const marks = new Map($$(".art .stop").map((m) => [m.dataset.url, m])), rows = new Map($$(".panel li[data-url]").map((l) => [l.dataset.url, l])), ids = $$(".panel .part").map((p) => p.id);
+  const wide = () => innerWidth >= 960, wanted = () => (ids.includes(location.hash.slice(1)) ? location.hash.slice(1) : null);
+  let part = null, view = null, run, lit = null;
+  // The space on the screen that neither the panel nor the headline covers: left, top, right, bottom.
+  const free = () => { const W = box.clientWidth, H = box.clientHeight; if (!wide()) return [0, 0, W, H]; if (look.side === "left") return [panel.offsetWidth + 26, 0, W, H]; return part ? [0, 0, W - $(".part.open").offsetWidth - 26, H] : [0, $(".intro").offsetHeight + 16, W, H]; };
+  const goal = () => {
+    const near = part && areas[part], [x, y, w, h] = areas[near ? part : "*"], [L, T, R, B] = free(), side = near && look.names && wide() ? 84 : look.side === "top" && !near ? 0 : 18, k = Math.min((R - L - 2 * side) / w, (B - T - (wide() ? 36 : 16)) / h);
+    return [x + w / 2 - (L + R) / 2 / k, y + h / 2 - (T + B) / 2 / k, box.clientWidth / k, box.clientHeight / k];
+  };
+  const show = () => { map.setAttribute("viewBox", view.map((v) => v.toFixed(2)).join(" ")); map.style.setProperty("--u", (view[2] / box.clientWidth).toFixed(3)); };
+  const cross = (a, b) => Math.max(0, Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1]));
+  // Names beside the stops of the open part; where a name has no room (or on a phone) only the number.
+  const label = () => {
+    layer.replaceChildren(); if (!look.names || !part || !areas[part]) return;
+    const m = map.getScreenCTM(), f = box.getBoundingClientRect(), W = box.clientWidth, H = box.clientHeight, [L] = free();
+    const at = stops.map((s) => [s.x * m.a + m.e - f.left, s.y * m.d + m.f - f.top]), dots = at.map(([x, y]) => [x - 8, y - 8, 16, 16]), placed = [];
+    stops.forEach((s, i) => {
+      if (s.p !== part) return;
+      const a = Object.assign(document.createElement("span"), { textContent: s.t }), [x, y] = at[i]; a.dataset.url = s.u; layer.append(a);
+      const place = () => { const w = a.offsetWidth, h = a.offsetHeight; return [w * h, ...[[13, -h / 2], [-w - 13, -h / 2], [10, -h - 6], [10, 6], [-w - 10, -h - 6], [-w - 10, 6], [-w / 2, -h - 12], [-w / 2, 12]].map(([dx, dy]) => { const r = [x + dx, y + dy, w, h];
+        const out = Math.max(0, L - r[0]) * h + Math.max(0, r[0] + w - W) * h + Math.max(0, -r[1]) * w + Math.max(0, r[1] + h - H) * w; return [placed.reduce((t, p) => t + cross(r, p) * 4, 0) + dots.reduce((t, d) => t + cross(r, d), 0) + out * 4, r]; }).sort((p, q) => p[0] - q[0])[0]]; };
+      if (!wide()) a.textContent = s.t.split(" ")[0];
+      let [size, cost, r] = place(); if (cost > size * .3 && wide()) { a.textContent = s.t.split(" ")[0]; [size, cost, r] = place(); }
+      placed.push(r); a.style.left = r[0] + "px"; a.style.top = r[1] + "px";
+    });
+    layer.classList.add("on");
+  };
+  const fly = () => {
+    cancelAnimationFrame(run); layer.classList.remove("on"); const to = goal(); if (!view || calm) { view = to; show(); label(); return; }
+    const from = view.slice(), start = performance.now();
+    const step = (now) => { const t = Math.min((now - start) / 900, 1), e = t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2; view = from.map((v, i) => v + (to[i] - v) * e); show(); if (t < 1) run = requestAnimationFrame(step); else label(); }; run = requestAnimationFrame(step);
+  };
+  const point = (id) => { if (id === lit) return; lit = id; $$("[data-part], [data-area]").forEach((n) => n.classList.toggle("over", Boolean(id) && (n.dataset.area || n.dataset.part) === id)); map.style.cursor = id ? "pointer" : ""; };
+  const open = () => {
+    const id = wanted(); if (id === part && view) return; const first = !view; part = id; root.classList.toggle("opened", Boolean(id)); ids.forEach((i) => document.getElementById(i).classList.toggle("open", i === id));
+    map.classList.toggle("near", Boolean(areas[id])); map.classList.toggle("far", !areas[id]); $$(".art [data-part]").forEach((n) => n.classList.toggle("mine", n.dataset.part === id)); card.hidden = true; point(null); panel.scrollTop = 0; if (id) $(".part.open").scrollTop = 0;
+    $$(".top-nav a").forEach((a) => (a.hash === "#" + id ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current")));
+    if (!first || id) scrollTo({ top: 0, behavior: first || calm ? "auto" : "smooth" }); fly();
+  };
+  root.classList.add("live"); open(); addEventListener("hashchange", () => (wanted() || !location.hash || location.hash === "#") && open());
+  addEventListener("resize", () => { cancelAnimationFrame(run); view = goal(); show(); label(); });
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && part && !$("dialog[open]")) location.hash = ""; });
+  // Far away the picture opens parts, close by it opens lessons (that part is in home.html).
+  const under = (e) => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(map.getScreenCTM().inverse()), s = stops.reduce((a, b) => (Math.hypot(a.x - p.x, a.y - p.y) < Math.hypot(b.x - p.x, b.y - p.y) ? a : b)); return Math.hypot(s.x - p.x, s.y - p.y) < look.reach && areas[s.p] ? s.p : null; };
+  map.addEventListener("pointermove", (e) => map.classList.contains("far") && e.pointerType === "mouse" && point(under(e))); map.addEventListener("pointerleave", () => point(null));
+  map.addEventListener("click", (e) => { if (map.classList.contains("far")) { const id = under(e); if (id) { e.stopImmediatePropagation(); location.hash = id; } } }, true);
+  $$("[data-area]").forEach((a) => { a.addEventListener("pointerenter", () => point(a.dataset.area)); a.addEventListener("pointerleave", () => point(null)); });
+  // A lesson in the list and its mark on the picture light up together.
+  const light = (url, on) => { rows.get(url)?.classList.toggle("lit", on); marks.get(url)?.classList.toggle("here", on); layer.querySelector(`[data-url="${url}"]`)?.classList.toggle("lit", on); };
+  let last = null; map.addEventListener("stop", (e) => { if (last) light(last, false); last = e.detail; if (last) light(last, true); });
+  rows.forEach((row, url) => {
+    for (const [on, off] of [["pointerenter", "pointerleave"], ["focusin", "focusout"]]) { row.addEventListener(on, () => light(url, true)); row.addEventListener(off, () => light(url, false)); }
+    row.querySelector(".tick").addEventListener("click", (e) => {                // the finished lesson flies from the list into the picture
+      const seed = marks.get(url); if (!look.flight || !seed || calm || row.classList.contains("climbed")) return;
+      const a = e.currentTarget.getBoundingClientRect(), b = seed.getBoundingClientRect(), fly = document.createElement("i"); fly.className = "flying"; document.body.append(fly);
+      const x0 = a.left + a.width / 2, y0 = a.top + a.height / 2, x1 = b.left + b.width / 2, y1 = b.top + b.height / 2; seed.classList.add("waiting");
+      fly.animate([{ transform: `translate(${x0}px, ${y0}px) scale(.6)` }, { transform: `translate(${(x0 + x1) / 2}px, ${Math.min(y0, y1) - 90}px) scale(1.5)`, offset: .5 }, { transform: `translate(${x1}px, ${y1}px) scale(1)` }], { duration: 850, easing: "cubic-bezier(.4, 0, .3, 1)" }).finished.then(() => { fly.remove(); seed.classList.remove("waiting"); });
+    });
+  });
+});
+</script>
+{% endblock %}

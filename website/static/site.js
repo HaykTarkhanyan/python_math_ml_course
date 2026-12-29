@@ -168,7 +168,7 @@ showDone();
 
 // A link to a part opens it, also when it was folded.
 const unfold = () => {
-  const target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+  const target = location.hash ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
   if (target?.closest(".problem[hidden]")) $$(".problem-tools [aria-pressed='true']").forEach((button) => button.click());
   for (let node = target; node; node = node.parentElement) if (node.tagName === "DETAILS") node.open = true;
   if (target) requestAnimationFrame(() => target.scrollIntoView());
