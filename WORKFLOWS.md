@@ -22,6 +22,7 @@ matches a row below, follow the referenced workflow - do not improvise a new one
 | Collapsible solutions inside a `.qmd` | `add-inline-solutions` skill | `math/SOLUTIONS_STATUS.md` |
 | Add YouTube / video links after a session | `update-youtube` skill | `_meta/youtube_channel.md` |
 | Pull reference material from a video link (transcript, screenshots, borrow visuals into slides) | `youtube-reference` skill, user-global (yt-dlp + ffmpeg pipeline -> `_reference_<slug>/`) | `~/.claude/skills/youtube-reference/SKILL.md` + the repo overrides in `CONVENTIONS.md` (Borrowed video material) |
+| Build, change or preview the new website (own generator, not live yet) | `./ma/.venv/Scripts/python.exe website/build.py --serve`, then `website/tools/check_site.py` | `website/README.md` |
 | Check the website for broken links (before pushing site changes; `--live` every few weeks) | `./ma/.venv/Scripts/python.exe non_essential/check_links.py [--live]` | `CONVENTIONS.md` (Links on rendered pages) |
 | Review a student project submission (repo / notebook link) | `review-submission` skill -> private `_submissions/NN_task/student/FEEDBACK.md` (gitignored) | `_submissions/README.md` |
 | Delete LaTeX build junk | `clean-tex` skill or `clean_latex.py` | - |

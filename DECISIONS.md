@@ -9,6 +9,30 @@ this file holds the choice and a pointer.
 
 ---
 
+## #150 - The course website gets its own generator and design in `website/`, instead of Quarto
+
+**Date:** 2026-12-29 · **Status:** built and checked, NOT live: the switch waits for the instructor's yes. Instructor: "im bored of our quarto
+website pls do something custom and a lot nicer", then "work on your own". Chosen by Claude on that word.
+
+**Decision.** `website/build.py` (Python, pandoc, Jinja2, KaTeX at build time, plain CSS and JavaScript) reads the unchanged lessons and
+`_quarto.yml` and writes the whole site. The design is a mountain range made of the course: one peak per lesson, as high as its videos are
+long, snow on the finished ones. Progress stays in the visitor's browser.
+
+**Why.** The 98 pages use nothing that only Quarto can do: no tabsets, shortcodes, includes or cross-references. Pandoc, which Quarto uses too,
+keeps the section ids, so old links into pages work. Compared with the live site: 294,277 words, 0 links, 0 of 234 problems and 0 of 6,558
+formulas lost; the 780 words that differ are labels like "Tip" and file names under pictures. 30 charts that the live site shows as "Unable to
+display output" work. Photos were served as uploaded, up to 20.6 MB; that one is 274 KB now, 64 KB on a phone. A rebuild takes 7 to 20 s, all lessons 1 to 2 minutes.
+
+**Alternatives rejected.** A Quarto theme: the frame, sidebar and search stay Quarto's, which is what he was bored of. Astro or another
+JavaScript framework: every callout, notebook and formula rule would have to be written again for its Markdown, plus a tree of npm packages.
+Rendering with Quarto and restyling its HTML: two generators to keep in step.
+
+**Hard to reverse?** No. Until the switch nothing changes for students, and after it `publish.yml` can go back to Quarto, since the lessons are the same files.
+
+**What would change this.** Lessons that need Quarto-only features (cross-references, tabsets), or the upkeep of ~1,000 lines of Python taking more time than the site is worth.
+
+---
+
 ## #148 - The interview app is opened for students: Google and a class code, one dollar a month each, a plan per job, a verdict per point, Render's free plan
 
 **Date:** 2026-12-27 · **Status:** active, online since the same day: https://metric-academy-interview.onrender.com. Instructor: "extend this demo ... to be quite good standalone thingy ... so that the
