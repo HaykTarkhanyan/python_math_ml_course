@@ -378,7 +378,7 @@ class Lesson:
                 body.append(child)
             replace(div, box)
 
-    def video_row(self, anchor, extra=""):
+    def video_row(self, anchor, label=None):
         href = anchor.get("href")
         ident = VIDEO.match(href)[1]
         start = START.search(href)
@@ -386,12 +386,12 @@ class Lesson:
         # Only the channel's own videos count as lesson time, not the songs in the Random part.
         if known and ident not in self.videos:
             self.videos.append(ident)
-        label = EMOJI.sub("", text_of(anchor)) or href
+        label = EMOJI.sub("", label or text_of(anchor)) or href
         length = f'<span class="video-time">{self.site.duration(known["seconds"])}</span>' if known else ""
         where = f' data-start="{start[1]}"' if start else ""
         return (f'<a class="video{"" if known else " other"}" href="{html.escape(href)}" data-video="{ident}"{where}>'
                 f'<span class="video-still"><img src="https://i.ytimg.com/vi/{ident}/mqdefault.jpg" alt="" width="320" height="180" loading="lazy">{length}</span>'
-                f'<span class="video-title">{html.escape(label)}</span></a>{extra}')
+                f'<span class="video-title">{html.escape(label)}</span></a>')
 
     def link_rows(self, root):
         """A list item that is only a video link becomes a player, one that is only file links becomes buttons."""
@@ -403,6 +403,10 @@ class Lesson:
                 continue
             loose = (holder.text or "") + "".join(a.tail or "" for a in anchors)
             if re.sub(r"[\s·,.;|()\-]+", "", loose):
+                # "📺 Տեսագրությունը (Pytest, debugging)": a recording of ours with a few words around the link.
+                match = VIDEO.match(anchors[0].get("href"))
+                if item.tag == "li" and len(anchors) == 1 and match and match[1] in self.site.videos and len(text_of(item)) < 140:
+                    replace(item, element(f"<li class='row'>{self.video_row(anchors[0], text_of(item))}</li>"))
                 continue
             videos = [a for a in anchors if VIDEO.match(a.get("href"))]
             files = [a for a in anchors if a not in videos and EMOJI.match(text_of(a))]
