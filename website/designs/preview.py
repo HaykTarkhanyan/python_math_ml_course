@@ -19,7 +19,7 @@ from pathlib import Path
 import jinja2
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent))
+sys.path[:0] = [str(HERE.parent), str(HERE / "common")]
 from build import REPO, ROOT, Site  # noqa: E402
 
 OUT = HERE.parent / "_designs"
@@ -68,6 +68,7 @@ def build(names):
             first = min(max(i - 8, 0), len(site.lessons) - 17)
             write(x.url, x.up(), "lesson.html", lesson=x, body=x.finish(site.formulas),
                   range=site.mountains(site.lessons[first:first + 17], step=40, height=66, foot=13, sharp=.75))
+        shutil.copyfile(HERE / "common/common.css", (OUT / name / "_ui/design").mkdir(parents=True, exist_ok=True) or OUT / name / "_ui/design/common.css")
         for file in (HERE / name).iterdir():
             if file.suffix in (".css", ".woff", ".woff2", ".js", ".svg"):
                 (OUT / name / "_ui/design").mkdir(parents=True, exist_ok=True)

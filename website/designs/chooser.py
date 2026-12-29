@@ -14,30 +14,37 @@ SHOTS = ROOT / ".playwright-mcp"
 OUT = ROOT / "website/_designs/designs.html"
 
 DESIGNS = [
-    ("A", "table", "Periodic table", "Every lesson is an element, and the whole course is on one screen.",
-     "Your course fills an 18-column table exactly: Python 18, Libraries 18, Math 18 + 13, ML 13 + LLM 5. Np, Pd, Gd, Fe, Ag and Ra are real elements too. "
-     "Finished lessons fill with colour. A lesson page has its row of elements on top, so one click goes anywhere in the part.",
-     "Finding any lesson at once, seeing progress at a glance.", "One has to learn the symbols; names in the cells are small. A new lesson in a full row starts another row."),
-    ("B", "metro", "Metro map", "Parts are lines, lessons are stations, and lines meet where you need both.",
-     "The map shows what the course is built on: Libraries and Math meet where ML starts. Every lesson page has the strip from above the metro doors, "
-     "with the previous and the next station. A train rides through the course when the page opens.",
-     "Showing the order of things, and always knowing where you are.", "The map takes most of the first screen, and on a phone one swipes along it."),
-    ("C", "kino", "Kino", "275 hours of video, so it works like a cinema.",
-     "The newest lesson is on the big screen, every part is a shelf that opens at your first unfinished lesson. A lesson starts with the player and the list of its "
-     "recordings; the text below it is on a light page. The photos and video stills do all the decorating.",
-     "Watching. Your photos look best here.", "Homework and slides come second. The home page is dark by design, and a shelf hides what is further right."),
-    ("D", "notebook", "Squared notebook", "The school notebook, with a red margin and the teacher's red pen.",
-     "Students sign the cover with their own name (it stays in their browser). Lessons are a table of contents, and finishing one draws a red tick in the margin. "
-     "Photos are taped onto the page.",
-     "Warmth and your informal tone; the calmest list of lessons.", "The handwriting is harder to read in long titles, and some will find it childish next to LLMs."),
-    ("E", "desk", "Desk", "No theme at all: what is next, when is class, what is unsolved.",
-     "Built from Codex's strongest idea. The parts are tabs, so the plan fits on one screen. A lesson opens with a compact title and the recording right under it, "
-     "and one button copies the link to the exact place for a question in Telegram.",
-     "Speed and convenience. The best lesson page of the six.", "It is the least memorable one."),
-    ("F", "mountains", "Mountains", "The first design, without terrain on the photos.",
-     "Your photos are left alone in a plain frame, and the small mountains in the lists are video stills now. The range on the home page is still there.",
-     "A strong first impression.", "You said you do not like the terrain, and the home page is still built on it."),
+    ("G", "trail", "Trail map", "Mountains and Metro in one: a hiking map of the course.",
+     "A real topographic map with contour lines. Next to the trail stands one hill per lesson, as high as its videos are long, with the minutes written on it as on "
+     "real maps. The trail behind you turns solid red. Every lesson page opens on its own piece of the map, with yellow signposts to the previous and the next lesson. "
+     "The lake is called Data Lake.",
+     "The two you liked, joined. Contour lines are also what your optimization lectures draw.", "The busiest picture of all; it needs a big screen to shine."),
+    ("H", "sky", "Star chart", "Five constellations, each in the shape of its part.",
+     "Python's 18 lessons are a snake with a tongue. Libraries are an open book, Math is the letter pi, and Machine Learning's 13 lessons are exactly a 4-5-4 neural "
+     "network. Longer lessons are brighter stars, and finished ones turn gold. New LLM lessons add stars to the speech bubble.",
+     "The shapes say what each part is about. Calm, and easy on the eyes at night.", "The least Armenian of the six, and the order inside the network is harder to follow."),
+    ("J", "carpet", "Carpet", "An Armenian carpet that you weave lesson by lesson.",
+     "17 motifs in a row, so today's 85 lessons are exactly five rows, and the next lesson starts a sixth one. Python is the S-shaped dragon of old Armenian carpets, "
+     "Libraries a box, Math the eight-pointed star, Machine Learning a tree. The talking birds of the LLMs came out as ducks, which programmers will understand. "
+     "After the first finished lesson the carpet goes pale, and the student weaves it back.",
+     "Nobody else can have this site. Progress looks beautiful, and one wants to finish it.", "The knotted letters are playful in long titles; a normal font for lesson titles would fix that."),
+    ("K", "cheese", "Cheese", "Your cheese joke, taken seriously.",
+     "The course is a slab of cheese and every lesson is a hole, bigger when its videos are longer. A mouse sits in the hole where you stopped, and it moves its ears. "
+     "Finished lessons are eaten through. Party flags mark the parts. On a lesson page the slice above the title shows where you are.",
+     "Your humour. Students will send each other screenshots.", "Very yellow, and a serious visitor may take the course less seriously."),
+    ("L", "city", "City", "Yerevan in pink tuff, under Ararat.",
+     "Every lesson is a house, taller when its videos are longer, on three hills: Python and Libraries in front, Math in the middle, ML and LLM on top, with the TV "
+     "tower. Finishing a lesson switches on the lights in its house. In the dark theme it is evening, and the lights glow.",
+     "Closest to what works in Mountains, but warmer and with more to look at. The best dark theme.", "The houses are small on a phone."),
+    ("M", "pomegranate", "Pomegranate", "One fruit, five chambers, a seed for every lesson.",
+     "The chambers are the parts of the course. Seeds are pale at first and ripen to ruby as lessons get finished. Everything around the fruit is quiet and white.",
+     "The simplest picture: one glance, one symbol. Fits on a phone as a whole.", "Seeds do not show the order, so the map helps less with finding the next lesson."),
+    ("B", "metro", "Metro map", "From the first round, you said not bad.",
+     "Parts are lines, lessons are stations, and lines meet where you need both.", "Order, and knowing where you are.", "More a diagram than a picture."),
+    ("F", "mountains", "Mountains", "From the first round, you said not bad. No terrain on the photos any more.",
+     "One peak per lesson, as high as its videos are long, with snow on the finished ones.", "A strong first impression.", "Beautiful at the top of the home page, but it has no idea of its own for the lesson pages."),
 ]
+FIRST_ROUND = ("metro", "mountains")
 
 
 def picture(name, view, width):
@@ -55,6 +62,7 @@ def section(letter, name, title, idea, text, good, risk):
 <p class="idea">{idea}</p>
 <p><a class="open" href="{link}" target="_blank">Open {title} and click around</a></p>
 <img src="{picture(name, 'home', 1120)}" alt="{title}: home page">
+{"" if name in FIRST_ROUND else f'<p class="cap">After 24 finished lessons:</p><img src="{picture(name, "list", 1120)}" alt="{title}: home page with progress">'}
 <div class="pair"><img src="{picture(name, 'lesson', 900)}" alt="{title}: a lesson"><img src="{picture(name, 'phone', 300)}" alt="{title}: home page on a phone"></div>
 <p>{html.escape(text)}</p>
 <ul><li><b>Best at:</b> {html.escape(good)}</li><li><b>Risk:</b> {html.escape(risk)}</li></ul>
@@ -64,21 +72,21 @@ def section(letter, name, title, idea, text, good, risk):
 def main():
     rows = "".join(f'<tr><td>{d[0]}</td><td><a href="#{d[1]}">{d[2]}</a></td><td>{html.escape(d[3])}</td><td>{html.escape(d[5])}</td></tr>' for d in DESIGNS)
     toc = "".join(f'<a href="#{d[1]}">{d[0]}. {d[2]}</a>' for d in DESIGNS)
-    page = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Six designs for the course website</title>
+    page = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Second round: designs for the course website</title>
 <style>
 body {{ margin: 0; font: 17px/1.6 system-ui, sans-serif; color: #1b2430; background: #fff; }}
 nav {{ position: fixed; top: 0; left: 0; bottom: 0; width: 13.5rem; padding: 1.6rem 1.2rem; box-sizing: border-box; background: #f2f4f6; overflow-y: auto; }}
 nav a {{ display: block; padding: .35rem .6rem; color: #41505f; text-decoration: none; border-left: 3px solid transparent; }} nav a.on {{ color: #1b2430; font-weight: 600; border-color: #d90012; }}
 main {{ max-width: 71rem; margin-left: 13.5rem; padding: 1.6rem 2.4rem 5rem; }}
 h1 {{ font-size: 2rem; margin: 0 0 .4rem; }} h2 {{ display: inline; font-size: 1.55rem; }} summary {{ cursor: pointer; padding: 1rem 0 .3rem; }} details {{ border-top: 1px solid #dbe0e6; margin-top: 1.6rem; scroll-margin-top: .5rem; }}
-.idea {{ font-size: 1.15rem; margin: .3rem 0 .8rem; }} img {{ display: block; max-width: 100%; height: auto; border: 1px solid #cfd6de; }} .pair {{ display: grid; grid-template-columns: 900fr 270fr; gap: 1rem; align-items: start; margin-top: 1rem; }}
+.idea {{ font-size: 1.15rem; margin: .3rem 0 .8rem; }} img {{ display: block; max-width: 100%; height: auto; border: 1px solid #cfd6de; }} .cap {{ margin: 1rem 0 .3rem; color: #56626f; }} .pair {{ display: grid; grid-template-columns: 900fr 270fr; gap: 1rem; align-items: start; margin-top: 1rem; }}
 .open {{ display: inline-block; padding: .5rem 1rem; background: #1b2430; color: #fff; border-radius: 5px; text-decoration: none; }}
 table {{ border-collapse: collapse; width: 100%; table-layout: fixed; }} td, th {{ padding: .5rem .7rem .5rem 0; border-bottom: 1px solid #dbe0e6; text-align: left; vertical-align: top; }} col.a {{ width: 2rem; }} col.b {{ width: 10rem; }}
 @media (max-width: 60rem) {{ nav {{ position: static; width: auto; }} main {{ margin: 0; padding: 1rem; }} .pair {{ grid-template-columns: 1fr; }} }}
 </style></head><body>
-<nav><a href="#top">All six</a>{toc}</nav>
-<main id="top"><h1>Six designs for the course website</h1>
-<p>All six hold the same 98 lessons and have search, dark theme, progress, problems and videos that play in the page. Only the look and the way around differ. You can mix them, for example "A's home page with E's lesson page".</p>
+<nav><a href="#top">All of them</a>{toc}</nav>
+<main id="top"><h1>Second round: designs for the course website</h1>
+<p>Six new ones, then the two from the first round you did not mind. All hold the same 98 lessons with search, dark theme, progress, problems and videos. Hover over anything in the pictures on the working sites: every hole, star, house and motif is a lesson. Every picture grows when you add lessons.</p>
 <table><colgroup><col class="a"><col class="b"><col><col></colgroup><tr><th></th><th>Design</th><th>Idea</th><th>Best at</th></tr>{rows}</table>
 {"".join(section(*d) for d in DESIGNS)}
 </main>
