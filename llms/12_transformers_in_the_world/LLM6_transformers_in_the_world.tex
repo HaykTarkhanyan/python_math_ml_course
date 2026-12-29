@@ -1,18 +1,8 @@
 \documentclass[aspectratio=169]{beamer}
 \input{../../ml/preamble}
 
-\usepackage{listings}
-\lstset{
-  basicstyle=\ttfamily\scriptsize,
-  keywordstyle=\color{armblue}\bfseries,
-  commentstyle=\color{paramgreen}\itshape,
-  stringstyle=\color{armred},
-  showstringspaces=false,
-  language=Python,
-  frame=single, framerule=0pt,
-  backgroundcolor=\color{lightbg},
-  numbers=none, breaklines=true, xleftmargin=4pt, xrightmargin=4pt,
-}
+\input{../../ml/code_style}
+\input{LLM6_kv_numbers}   % measured numbers, written by py_src/kv_cache_figs.py
 
 \graphicspath{{fig/}{../00_shared/fig/}{../00_shared/fig/borrowed/}{../00_shared/fig/borrowed/3b1b/}{../00_shared/fig/borrowed/paper/}}
 
@@ -50,7 +40,7 @@
   \end{frame}}
 
 \title{Transformers in the World}
-\subtitle{The family, the LM head, and what it costs}
+\subtitle{The family, the LM head, the KV cache, and what it costs}
 \author{}
 \date{}
 
@@ -92,8 +82,8 @@
 \begin{frame}{Where we are: one forward pass}
   \begin{center}\includegraphics[width=\linewidth]{roadmap_transformers_pass.pdf}\end{center}
   \vskip -2pt
-  {\small Today: the \textbf{LM head} (last vector to a distribution) and three ways to wire the
-  block.}
+  {\small Today: the \textbf{LM head} (last vector to a distribution), three ways to wire the
+  block, and the red arrow: how to run it again without starting over.}
 \end{frame}
 
 \begin{frame}{Where we are: the life of a model}
@@ -271,7 +261,7 @@
   \vskip 10pt
   \watchbox{This is a statement about the last few years, not a theorem. Encoder-only models
   are still the right tool when you want an \emph{embedding} rather than a continuation -- which
-  is exactly what the retrieval chapter (RAG, after LLM-11) will use them for.}
+  is exactly what you used one for in the RAG lessons (videos 08 to 11).}
 \end{frame}
 
 \begin{frame}{Mask A writes after all: diffusion language models}
@@ -321,8 +311,8 @@ distribution over the whole vocabulary, and one continuation is far more likely 
   \end{columns}
 
   \vskip 4pt
-  \keybox{The model produces a \emph{distribution} over every word, not a word. Choosing is a
-  separate decision: temperature and the other decoding strategies (LLM-2).}
+  \keybox{The model produces a \emph{distribution}, not a word (\texttt{logprobs} in video 04 printed the
+  top of it). Choosing is a separate decision: LLM-2's temperature, top-p and the rest.}
 \end{frame}
 
 \begin{frame}{GPT-2's head, on the map's prompt}
@@ -433,7 +423,175 @@ distribution over the whole vocabulary, and one continuation is far more likely 
   12 to 1. LLM-2 started from exactly that tail.}
 \end{frame}
 
-% ============================================================ SECTION 3
+% ============================================================ SECTION 3 (py_src/kv_cache_figs.py, added 2026-12-29)
+\section{Writing without starting over}
+\sectiontransition{Writing without starting over}{One pass gives one token. An answer needs hundreds
+of passes.}
+
+\begin{frame}{A question left over from video 03}
+  \vskip 4pt
+  We sent GPT-4o mini (2024) the same 25 slides several times, each time with a short question:
+  \vskip 8pt
+  \begin{center}
+  \small
+  \begin{tabular}{lrrr}
+    \toprule
+    \textbf{request} & \textbf{tokens sent} & \textbf{read from cache} & \textbf{price} \\
+    \midrule
+    1: the slides, then a question & 3,309 & 0 & \$0.000520 \\
+    \midrule
+    2: the slides, then another question & 3,310 & \textbf{3,200} & \$0.000276 \\
+    \midrule
+    3: the slides, then a third question & 3,310 & \textbf{3,200} & \$0.000273 \\
+    \midrule
+    4: \textbf{one sentence}, the slides, a question & 3,318 & \textbf{0} & \$0.000520 \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+
+  \vskip 10pt
+  \keybox{\textbf{Predict:} after request 1 the provider kept something. What exactly? And why did one
+  new sentence at the \emph{top} make all of it useless, while a new question at the \emph{bottom}
+  did not?}
+\end{frame}
+
+\begin{frame}{The writing loop, done naively}
+  \begin{center}\includegraphics[width=\linewidth]{kv_loop.pdf}\end{center}
+  \vskip -6pt
+  {\small LLM-2's loop: run the model, pick a token, append it, run again. Done literally, every pass
+  sends the whole text through all layers again. For an answer of 500 tokens after a prompt of 500, that
+  is 374,750 tokens computed instead of 999.}
+
+  \vskip 6pt
+  \keybox{\textbf{Predict:} does the repeated work ever give a \emph{different} result? In LLM-4's toy,
+  ``creature'' arrives after ``fluffy blue''. Which rows of the weight grid change?}
+\end{frame}
+
+\begin{frame}{By hand: with the mask, old rows never change}
+  \begin{center}\includegraphics[width=\linewidth]{kv_rows.pdf}\end{center}
+  \vskip -4pt
+  {\small LLM-4's matrix toy ($d_k = 2$). \textbf{Left}: fluffy and blue may not look at creature, so
+  their rows stay exactly as they were. \textbf{Right}: no mask, as in BERT. Now both look at creature
+  too, 0.50 becomes 0.41, and all of it has to be computed again.}
+
+  \vskip 5pt
+  \takebox{Row $t$ looks only at tokens up to $t$. A new token adds a row and cannot touch an old one.
+  In LLM-4 this let training use every prefix at once; here it makes writing cheap.}
+\end{frame}
+
+\begin{frame}{And in all twelve layers}
+  \begin{columns}[c]
+    \column{0.49\textwidth}
+      \includegraphics[width=\linewidth]{kv_layers.pdf}
+    \column{0.49\textwidth}
+      \small
+      An arrow means ``is read by''. With the causal mask they go up and to the right, never to the left.
+      \begin{itemize}\small
+        \item \textbf{Layer 1}: the rows of fluffy and blue did not change (previous slide), and the MLP
+          works on each token alone (LLM-5). They leave layer 1 as before.
+        \item \textbf{Layer 2} reads those same vectors, so the argument repeats. And so on, up to layer
+          12.
+      \end{itemize}
+  \end{columns}
+
+  \vskip 6pt
+  \keybox{A token depends on itself and on \textbf{everything before it}. So the key and the value of an
+  old token are \textbf{final}, in every layer, the moment they are computed.}
+
+  \vskip 4pt
+  {\small An encoder (mask A of today's opening, BERT) also has arrows to the left: one more word, and
+  everything is new.}
+\end{frame}
+
+\begin{frame}{What to keep: keys and values}
+  \begin{center}\includegraphics[width=\linewidth]{kv_new_row.pdf}\end{center}
+  \vskip -4pt
+  {\small The new token needs its own query, key and value. From the earlier words it needs only their
+  \textbf{keys} (to score them) and \textbf{values} (to add them up). One row, and it is creature's
+  row from LLM-4, to the digit.}
+
+  \vskip 5pt
+  \keybox{\textbf{Why not keep the queries?} Fluffy's query was used once, for fluffy's own row, and that
+  row is finished. What is kept, two vectors per token, per head, per layer, is the
+  \textbf{KV cache}.}
+\end{frame}
+
+\begin{frame}[fragile]{In code: one row, and no mask}
+\begin{pycode}
+def next_row(x_new, K, V):              # one token per row, as in LLM-4
+    # 1. the new token's own query, key and value
+    q, k, v = x_new @ Wq, x_new @ Wk, x_new @ Wv
+
+    # 2. the cache grows by one row
+    K = np.vstack([K, k])
+    V = np.vstack([V, v])
+
+    # 3. one row of attention instead of the whole grid
+    weights = softmax(q @ K.T / np.sqrt(K.shape[1]))
+    return weights @ V, K, V
+\end{pycode}
+  \vskip 4pt
+  \keybox{There is no mask in it, and none is needed: the future is not in the cache. LLM-4's ten lines
+  built the full $n \times n$ grid; this builds its last row from the kept \texttt{K} and \texttt{V}.}
+\end{frame}
+
+\begin{frame}{Measured: GPT-2 on a laptop}
+  \begin{columns}[c]
+    \column{0.60\textwidth}
+      \includegraphics[width=\linewidth]{kv_timing.pdf}
+    \column{0.38\textwidth}
+      {\small GPT-2 small (2019), one new token, on a laptop's processor. After 1,000 tokens:
+      \textbf{\kvNaiveMs~ms} if everything is computed again, \textbf{\kvCacheMs~ms} with the cache.
+
+      \vskip 6pt
+      A whole answer, 40 tokens after a prompt of 200: \textbf{\kvGenNaive~s} against
+      \textbf{\kvGenCache~s}, for 8,780 tokens computed against 239.
+
+      \vskip 6pt
+      The new row still looks at every kept key. That work grows too, but too slowly to see here.}
+  \end{columns}
+
+  \vskip 6pt
+  \takebox{Both ways wrote the same 40 tokens. Like speculative decoding (LLM-2), the cache changes
+  \textbf{how fast} the text comes out, not \textbf{which} text.}
+\end{frame}
+
+\begin{frame}{Back to the question}
+  \begin{center}\includegraphics[width=\linewidth]{kv_requests.pdf}\end{center}
+  \vskip -4pt
+  {\small \textbf{What was kept}: the keys and values of the slides, in every layer. Request 2 starts
+  with the same tokens, so they are still right (OpenAI reports them rounded down to a multiple of 128). A sentence at the top
+  gives every later token a different past, and a different position.
+
+  \vskip 3pt
+  \textbf{Measured} on GPT-2 with 300 tokens of the same slides: a sentence at the bottom changes no
+  stored key or value beyond rounding. One at the top changes \textbf{every} token's key in every
+  layer, typically by \kvTopMedian\% of its length: the old keys belong to another text.}
+
+  \vskip 5pt
+  \keybox{That is video 03's rule, now with its reason: fixed things first, changing things last.}
+\end{frame}
+
+\begin{frame}{Two phases, and a new bill}
+  \vskip 4pt
+  \begin{itemize}
+    \item \textbf{Prefill}: the prompt goes through in one pass, all tokens at once, and fills the cache.
+      The first token has to wait for it, so a long prompt means a longer pause.
+    \item \textbf{Decode}: one token per pass, one new row of the grid, reading the cache every time. That
+      is the text you see streaming in.
+    \item In video 04's streaming run the first piece came after 0.93~s and the whole answer after
+      2.08~s. Prefill is part of that first wait (the network and the queue are the rest).
+  \end{itemize}
+
+  \vskip 8pt
+  \watchbox{The time saved is paid in \textbf{memory}. GPT-2 keeps $2 \times 12 \times 768 = 18{,}432$ numbers
+  for every token; at 2 bytes each, a full window of 1,024 tokens takes 38~MB. LLM-12 does the same sum
+  for a big model and gets gigabytes, and LLM-14 shows how 2026 models shrink it.}
+  \vskip 2pt
+  \src{The names prefill and decode: Pope et al. (2023), ``Efficiently Scaling Transformer Inference''.}
+\end{frame}
+
+% ============================================================ SECTION 4
 \section{Why it won, and what it costs}
 \sectiontransition{Why it won, and what it costs}{Every architecture buys something with
 something.}
@@ -484,25 +642,24 @@ something.}
 
   \vskip 2pt
   You can work out where it flips in two lines. Attention's $n \times n$ part costs about
-  $n^2 d$ (only the $n \times n$ part; the Q, K, V and output projections grow like the
-  feed-forward and would only push the crossover further out); the feed-forward costs about
-  $n d^2 f$, where $f$ is the widening factor
+  $2 n^2 d$; the feed-forward costs about $2 n d^2 f$, where $f$ is the widening factor
   (usually 4). Set them equal:
   \vskip 2pt
   \begin{center}
-    $n^2 d = n d^2 f \quad\Longrightarrow\quad \boxed{n = d \cdot f}$
+    $2 n^2 d = 2 n d^2 f \quad\Longrightarrow\quad \boxed{n = d \cdot f}$
   \end{center}
 
   \vskip 4pt
   So for $d_{\text{model}} = 4096$ and $f = 4$, the crossover is at
-  $4096 \times 4 = \mathbf{16{,}384}$ tokens. Halve the model and you halve the crossover. For
-  GPT-2 small, $768 \times 4 = 3{,}072$: three times its whole 1{,}024-token window.
+  $4096 \times 4 = \mathbf{16{,}384}$ tokens; for GPT-2 small at $768 \times 4 = 3{,}072$, three times its window.
+  Attention also has four projections, $4 n d^2$ in all. Count them in, and attention as a whole overtakes the
+  feed-forward at $n = (f - 2)\,d = 8{,}192$. Still thousands of tokens.
 
   \vskip 4pt
   \watchbox{So for a 2,048-token context, optimising attention is optimising the smaller half.
   ``Quadratic'' describes how the cost \emph{grows}, not where the cost \emph{is} at every
-  size. FlashAttention and sparse variants attack the $n^2$ term; 2025 hybrids keep full
-  attention in a quarter of their layers or fewer (LLM-14).}
+  size. Sparse attention computes fewer pairs; FlashAttention computes them all and moves less
+  data; 2025 hybrids keep full attention in a quarter of their layers or fewer (LLM-14).}
 \end{frame}
 
 \begin{frame}{The honest limit: almost no inductive bias}
@@ -518,22 +675,21 @@ something.}
     Decision tree & axis-aligned splits matter & works on tiny tabular data \\
     CNN & nearby pixels are related & learns vision from thousands of images \\
     RNN & order matters, recent matters more & handles sequences by construction \\
-    \textbf{Transformer} & \textbf{almost nothing} & \textbf{needs enormous data} \\
+    \textbf{Transformer} & \textbf{very little: any token may matter} & \textbf{needs enormous data} \\
     \bottomrule
   \end{tabular}
   \end{center}
 
   \vskip 2pt
   A Transformer does not know that neighbouring words are related, or even that words have an
-  order -- we had to \emph{bolt position on} in LLM-3. Its only built-in assumptions are the
-  ones we add by hand: positions, and the causal mask.
+  order -- we had to \emph{bolt position on} in LLM-3. Built in: the same weights for every token, mixing by
+  content, and the positions and mask we add by hand.
 
   \vskip 3pt
-  \trapbox{That weakness is the same fact as its strength. Assuming nothing means it can learn
-  any structure, and \textbf{must} learn all of it from data. This is why a ViT loses to a CNN
+  \trapbox{That weakness is the same fact as its strength. Assuming little leaves many
+  structures open, and it \textbf{must} learn them from data. This is why a ViT loses to a CNN
   on a small image dataset and wins on a huge one (Dosovitskiy et al., 2021: behind ResNets on
-  ImageNet alone, ahead after 14-300M images), and why transformers arrived only once
-  the data and the compute did.}
+  ImageNet alone, ahead after 14-300M images).}
 \end{frame}
 
 \begin{frame}{Same block, everywhere}
@@ -545,20 +701,24 @@ something.}
     \textbf{Domain} & \textbf{What became a token} & \textbf{Chapter} \\
     \midrule
     Text & subword pieces & this chapter \\
+    \midrule
     Images (ViT) & 16$\times$16 patches & vision-language models \\
+    \midrule
     Audio & spectrogram frames or codec codes & audio \\
+    \midrule
     Proteins & amino acids & protein language models, AlphaFold \\
+    \midrule
     Actions & robot commands & vision-language-action \\
     \bottomrule
   \end{tabular}
   \end{center}
 
   \vskip 4pt
-  \takebox{Nobody redesigned the block for any of these. They redesigned what counts as a
-  \textbf{token}. That is the practical legacy of the architecture: if you can serialise your
-  problem into a sequence of vectors, you can throw a Transformer at it.}
+  \takebox{Most of these kept the block and changed what counts as a \textbf{token}. That is the practical
+  legacy of the architecture: if you can serialise your problem into a sequence of vectors, you can
+  throw a Transformer at it.}
   \vskip 4pt
-  {\small AlphaFold 2 is built on attention. Half of the 2024 Nobel Prize in Chemistry went to its
+  {\small AlphaFold 2 (2021) went further: built on attention, but with new blocks for pairs and triangles of amino acids. Half of the 2024 Nobel Prize in Chemistry went to its
   makers, Demis Hassabis and John Jumper, ``for protein structure prediction''.}
 \end{frame}
 
@@ -575,11 +735,13 @@ something.}
     \item \textbf{The LM head} is one dot product per vocabulary entry with the token table
       (tied in GPT-2), then a softmax. The output is a distribution, not a word, and only the
       differences between logits matter.
+    \item \textbf{The KV cache}: the causal mask makes every old token's keys and values final, so
+      each new token computes one row. An identical beginning can be reused; a change at the top
+      cannot.
     \item \textbf{It won because it fits the GPU}, not because it is a better theory of language.
-    \item \textbf{It is quadratic in sequence length}, but at $d_{\text{model}}=4096$ that only
-      dominates past 16,384 tokens.
-    \item \textbf{It assumes almost nothing}, so it can learn anything and needs vast data to
-      do it.
+    \item \textbf{It is quadratic in sequence length}, but at $d_{\text{model}}=4096$ the $n \times n$ part
+      passes the feed-forward only after 16,384 tokens.
+    \item \textbf{It assumes very little}, so it has to learn structure from data, and needs a lot of it.
   \end{itemize}
 \end{frame}
 
@@ -602,6 +764,9 @@ something.}
       ``ModernBERT'', ACL.
     \item Radford et al. (2019), ``Language Models are Unsupervised Multitask Learners'' (GPT-2).
     \item Nie et al. (2025), ``Large Language Diffusion Models'' (LLaDA), NeurIPS.
+    \item Pope et al. (2023), \link{https://arxiv.org/abs/2211.05102}{``Efficiently Scaling Transformer
+      Inference''}, MLSys (prefill, decode, the KV cache); OpenAI,
+      \link{https://developers.openai.com/api/docs/guides/prompt-caching}{Prompt caching} (read 29 Dec 2026).
     \item Dosovitskiy et al. (2021), ``An Image is Worth 16x16 Words'' (ViT), ICLR; Jumper et al.
       (2021), ``Highly accurate protein structure prediction with AlphaFold'', \emph{Nature}.
     \item Qwen team (2025), Qwen3-Next model card; Moonshot AI (2025), ``Kimi Linear''; NVIDIA
@@ -609,7 +774,7 @@ something.}
   \end{itemize}
   \vskip 2pt
   \src{GPT-2's head: \texttt{py\_src/head\_figs.py} (cached GPT-2 small, raw results in
-  \texttt{results/head\_gpt2.json}).}
+  \texttt{results/head\_gpt2.json}). The cache: \texttt{py\_src/kv\_cache\_figs.py}.}
 \end{frame}
 
 \end{document}
@@ -728,4 +893,15 @@ something.}
 %   before this deck. The closing frame points to LLM-7 (roadmap_pretraining_life.pdf, taken over
 %   from LLM-6's old closing frame, same one-line caption); "LLM-6 starts from that tail" ->
 %   "started". The other LLM-6 mentions read the same in either order.
+%   2026-12-29 (DECISIONS #149): new section "Writing without starting over", the KV cache. Until now no
+%   deck showed how it works: LLM-2 pointed to LLM-14, LLM-14 to LLM-12, LLM-12 to LLM-4, and LLM-4 never
+%   mentions it. It sits here because it needs the causal mask (LLM-4), the MLP working token by token
+%   (LLM-5) and the LM head. It opens with the class's own caching run of 6 November
+%   (llms/02_decoding/04_llm_api.ipynb, section 7; shown on a slide of video 03). Toy = LLM-4's matrix toy, recomputed and checked in
+%   py_src/kv_cache_figs.py; timings and the key/value comparison measured on GPT-2 small
+%   (results/kv_cache_gpt2.json, 2 threads, fastest of 4 and 8 runs, third measurement: the first two ran on a busy laptop). 128-token blocks: OpenAI's guide, read
+%   2026-12-29. Reviews: one Sonnet student (images only) and Codex (gpt-6.1-sol, high), each point checked first: a picture for
+%   "all twelve layers", "computed" instead of "read" (a cached row still reads every key), both crossovers (n^2 part alone
+%   f d, attention with its projections (f - 2) d), no "can learn anything", AlphaFold 2's own blocks.
+%   "RAG, after LLM-11" became "videos 08 to 11": RAG is taught before the theory now.
 % ============================================================================

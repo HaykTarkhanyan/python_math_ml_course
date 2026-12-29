@@ -498,8 +498,8 @@ def fig_permutation(log):
     gap_pe = float(np.abs(a_pe - b_pe).max())
     if f"{gap:.1e}" != "1.1e-16" or gap_pe < 1e-3:
         raise AssertionError(f"permutation: gap {gap:.1e} (slides: 1.1e-16), with positions {gap_pe:.3f}")
-    fig, axes = plt.subplots(1, 2, figsize=(W, 1.75), sharey=True)
-    fig.subplots_adjust(left=0.08, right=0.99, top=0.8, bottom=0.2, wspace=0.08)
+    fig, axes = plt.subplots(1, 2, figsize=(W, 1.45), sharey=True)
+    fig.subplots_adjust(left=0.08, right=0.99, top=0.86, bottom=0.24, wspace=0.08)
     x = np.arange(d_k)
     for ax, (a, b, title) in zip(axes, [(head(Ea)[0], head(Eb)[2], f"no positions: max difference {gap:.1e}"),
                                         (a_pe, b_pe, f"positions added (LLM-3): max difference {gap_pe:.2f}")]):
