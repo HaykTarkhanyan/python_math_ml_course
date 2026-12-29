@@ -6,6 +6,19 @@ Last updated: 2026-11-27
 
 ---
 
+## Theory block (LLM-3 to LLM-14): what was left (2026-12-30, DECISIONS #149)
+
+- **LLM-9 Post-training** is unchanged apart from one callback. The instructor finds its slides not good; #141 waits for the verdict on the
+  reading pages in `llms/15_post_training/rl_explained/` before the deck is rebuilt from them.
+- **P2, the QLoRA practical** after LLM-13: its library and base model are the instructor's choice (#75).
+- **LLM-7, 8, 10, 11, 12** are still 23 to 35 pages with few figures. LLM-14 was in the same state and is rebuilt.
+- **LLM-11's judge frames** partly repeat video 10; they only got a callback. Whether they move is Q5c of `llms/TWO_STREAMS_PROPOSAL.html`.
+- **Before LLM-14 is taught:** read the config.json files of its 2026 models again (last read 2026-12-29).
+- **The topic pages** `embeddings.qmd`, `attention.qmd`, `transformer_block.qmd`, `transformers.qmd` go into `_quarto.yml` when their lesson is
+  taught, with the video link; LLM-3 and LLM-5 have no homework yet.
+- **`non_essential/notebook_to_html.py` drops Plotly charts** with only a warning. `llms/05_voice/12_voice_solution.html` is missing its 4 charts
+  because of it. `llms/13_pretraining/py_src/build_tiny_gpt_nb.py` has a workaround that could move into the exporter.
+
 ## RAG practical (video 11): what was left (2026-12-25)
 
 - **Project kickoff** (teams and topics): taken out of video 11. Since 2026-12-25 the project is an ML interview prep platform built

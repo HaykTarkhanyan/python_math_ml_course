@@ -21,12 +21,16 @@ DECISIONS #133, #143); from `09_` on, folder NN holds deck LLM-(NN-6). Files ins
 | `08_shipping/` | Shipping it (video 15), built 2026-12-23, not taught yet; the Docker build has never been run | deck `15_shipping`, `app/` (the template students copy: FastAPI, limits, spending cap, tests, Dockerfile), `15_shipping_HOMEWORK.md`, outline with the open choices Q113-Q118; DECISIONS #139 |
 | `interview_prep/` | The class project (since 2026-12-25): an ML interview prep platform, built together in class; no date yet | `PLAN.md`, `SESSION_1_OUTLINE.md`, `SESSION_2_OUTLINE.md`, `app/` (since 27 December for real students: Google sign-in, a plan per job, 52 questions, a verdict per point, progress; FastAPI, Postgres; 134 tests; `app/README.md` says how it goes online), `voice_demo.py`, `speech_test/`, `followup_test/`; DECISIONS #144, #145 |
 | `09_embeddings_position/` | LLM-3 Embeddings and position | same layout (`long_context_figs.py` also lives here) |
-| `10_attention/` | LLM-4 Attention | same layout, plus `attention.qmd` (the older page covering LLM-4 to LLM-6) |
+| `10_attention/` | LLM-4 Attention | same layout, plus `attention.qmd` |
 | `11_transformer_block/` | LLM-5 The Transformer block | same layout |
-| `12_transformers_in_the_world/` | LLM-6 Transformers in the world | same layout |
-| `13_pretraining/` ... `20_anatomy_2026/` | LLM-7 to LLM-14 | same layout |
+| `12_transformers_in_the_world/` | LLM-6 Transformers in the world | same layout; since 2026-12-29 the KV cache section (`py_src/kv_cache_figs.py`, measured numbers in `LLM6_kv_numbers.tex`) and the practical `xx_gpt2_from_scratch_solution.ipynb`: GPT-2 written by hand, with the real weights |
+| `13_pretraining/` ... `20_anatomy_2026/` | LLM-7 to LLM-14 | same layout; `13_pretraining/` also holds the practical `xx_tiny_armenian_gpt_solution.ipynb` (a tiny GPT on the 689 surnames of [47]) |
+| `00_shared/playground/` | LLM-3 to LLM-6 | `transformer_playground.html`, one standalone interactive page with six figures; built by `build_playground.py` |
 | `15_post_training/rl_explained/` | no deck: three reading pages on RL, PPO and GRPO from zero (open `index.html`; DECISIONS #141) | Markdown in `src/`, built and checked with `medical_ai/tools/` and `--site llms/15_post_training/rl_explained`; `src/check_numbers.py` recalculates every number |
 | `00_shared/` | used by several decks | `fig/roadmap_*.pdf` (the course map, from `py_src/llm_roadmap.py`), `fig/borrowed/` (3Blue1Brown, paper and Welch Labs stills), `research/`, `sources/`, `archive/` |
+
+The website pages of the theory topics (`embeddings.qmd`, `attention.qmd`, `transformer_block.qmd`, `transformers.qmd`) are drafts, not
+registered in `_quarto.yml` until their lesson is taught (DECISIONS #149).
 
 Chapter-level plans sit here at the top: `LLM_CHAPTER_PLAN.md`, `INTERVIEW_QUEUE.md`, `ATTENTION_CHAPTER_PLAN.md`,
 `VISION_DOCS_PLAN.md` (video 13, vision and documents; its review in `VISION_DOCS_PLAN_REVIEW.md`).

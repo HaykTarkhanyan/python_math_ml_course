@@ -179,6 +179,10 @@ match the table below.
 | 13 | LLM-13 LoRA and QLoRA | LoRA | `lora` | built and student-reviewed 2026-10-06 (`LLM13_lora.tex`; `LLM13_lora_OUTLINE.md`) |
 | 14 | LLM-14 Anatomy of a 2026 LLM | Attention, MLP again (KV cache, MLA; MoE) | `anatomy_2026` | built 2026-10-06 (`LLM14_anatomy_2026.tex`), one deck |
 
+**2026-12-29 (DECISIONS #149):** the decks were adjusted to the order in which they will be taught (after videos 01 to 15): callbacks to
+RAG, tools and the API in LLM-3 to LLM-12, a KV cache section in LLM-6, LLM-14 extended, two practicals (GPT-2 from scratch after
+LLM-6, P1 after LLM-7) and an interactive page for LLM-3 to LLM-6.
+
 The LLM-n labels are planning names; decks get their `NN_` playlist number on delivery.
 
 Frame counts below are for the source decks as they exist on 2026-10-02.

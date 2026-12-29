@@ -33,6 +33,35 @@ Rendering with Quarto and restyling its HTML: two generators to keep in step.
 
 ---
 
+## #149 - The theory decks open with what the class already built; the KV cache is explained in LLM-6
+
+**Date:** 2026-12-29 · **Status:** active, decided by Claude while the instructor asked for no questions ("see what materials are missing for our
+upcoming theoretical parts on transformers ... make pedagogical improvements ... html files whenever they make more sense"). None of it has been
+taught yet, so all of it can still be undone.
+
+**Decision.** (1) The decks LLM-3 to LLM-14 were written before RAG, tools and voice moved ahead of them (#118, #120), so "RAG comes later" became
+callbacks to videos 04 to 11, and three decks got frames that use them: attention as retrieval inside a sentence (LLM-4), closed book and open
+book on GPT-2 (LLM-5), three suspects for the lost middle (LLM-3). (2) How the KV cache works has one home, a new section in LLM-6; LLM-12 counts
+its bytes and LLM-14 shrinks it. (3) The theory block gets its first hands-on parts: GPT-2 written from scratch with the real weights (after LLM-6)
+and a tiny GPT on the 689 surnames of [47] (after LLM-7, the P1 of the chapter plan). (4) What only movement can show goes into one interactive page,
+`llms/00_shared/playground/`, not into slides. (5) LLM-14 is rebuilt (27 to 82 pages): each idea gets a picture and its bill by hand, sparse
+attention is new, and it ends on reading a December 2026 config.json. Reviewed by one Sonnet student (images only) and by Codex (21 findings, all
+checked and applied).
+
+**Why.** The plan's own warning (`TWO_STREAMS_PROPOSAL.html`, section 8): students may ask "why learn attention if I can call the API?", and the
+defence is that every theory lecture opens with something they have used. No deck did. The KV cache was a loop of pointers: LLM-2 sent to LLM-14,
+LLM-14 to LLM-12, LLM-12 to LLM-4, and LLM-4 never mentions it, although the class saw 3,200 cached tokens drop to 0 on 6 November. It sits in LLM-6
+because it needs the causal mask, the MLP working token by token, and the LM head. Measured for LLM-5: with one sentence in front, GPT-2's
+"football" for Mkhitaryan goes from 4.9% to 44.7%, and a false sentence gives chess 65.7%.
+
+**Alternatives rejected.** The KV cache in LLM-4 (the mask is there, the rest of the argument is not) or left to LLM-14 (eight lectures after the
+question). Rebuilding LLM-9: #141 ties that to the instructor's verdict on the reading pages. The QLoRA practical P2: its library and base model
+are his choice (#75). Cutting LLM-11's judge frames, which video 10 partly covered: open as Q5c of the two-stream plan, so they only got a callback.
+
+**What would change this.** The instructor moving a deck or skipping one; then the callbacks in the decks after it need another look.
+
+---
+
 ## #148 - The interview app is opened for students: Google and a class code, one dollar a month each, a plan per job, a verdict per point, Render's free plan
 
 **Date:** 2026-12-27 · **Status:** active, online since the same day: https://metric-academy-interview.onrender.com. Instructor: "extend this demo ... to be quite good standalone thingy ... so that the
