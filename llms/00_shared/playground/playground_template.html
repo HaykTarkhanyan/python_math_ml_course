@@ -1,0 +1,1571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transformer playground</title>
+<link rel="icon" href="data:,">
+<style>
+/* ---- fonts: the slides' Latin Modern for headings and maths, the reader's own system font for text ---- */
+@font-face { font-family: "Slide Sans"; src: url(data:font/woff;base64,{{FONT_heading}}) format("woff"); font-weight: 400 700; }
+@font-face { font-family: "Slide Math"; src: url(data:font/woff;base64,{{FONT_roman}}) format("woff"); }
+@font-face { font-family: "Slide Math"; src: url(data:font/woff;base64,{{FONT_italic}}) format("woff"); font-style: italic; }
+@font-face { font-family: "Slide Math"; src: url(data:font/woff;base64,{{FONT_bold}}) format("woff"); font-weight: 700; }
+@font-face { font-family: "Slide Symbols"; src: url(data:font/woff;base64,{{FONT_symbols}}) format("woff"); }
+
+/* ---- colours: the roles of LLM-4 (query, key, value, division, softmax); red marks "look here" ---- */
+:root {
+  color-scheme: light;
+  --page: #ffffff; --bench: #f1f5fa; --cell: #ffffff; --ink: #1b2532; --muted: #56657a; --line: #ccd6e3;
+  --q: #3465a4; --k: #dc7800; --v: #006b3c; --root: #7832a0; --red: #d90012;
+  --q-ink: #2a5796; --k-ink: #9a5200; --v-ink: #006b3c; --root-ink: #7832a0; --red-ink: #b80010;
+  --heat: #2a5796; --heat-ink: #ffffff; --off: #b4bfcd; --grey: #8b99aa;
+  --ask-bg: #eaf0f9; --ask-line: #3465a4; --tell-bg: #e8f4ee; --tell-line: #006b3c; --focus: #d90012;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --page: #17212d; --bench: #1e2b3a; --cell: #17212d; --ink: #e7edf4; --muted: #a5b3c4; --line: #3a4b60;
+    --q: #5b93db; --k: #d9852a; --v: #1f8f63; --root: #b583da; --red: #f0606a;
+    --q-ink: #93bcf2; --k-ink: #f0ae66; --v-ink: #66c99c; --root-ink: #cda6ea; --red-ink: #ff8f96;
+    --heat: #7fb0ee; --heat-ink: #0f1924; --off: #55667b; --grey: #7f90a5;
+    --ask-bg: #1f3048; --ask-line: #5b93db; --tell-bg: #1b352c; --tell-line: #1f8f63; --focus: #ffb0b5;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #17212d; --bench: #1e2b3a; --cell: #17212d; --ink: #e7edf4; --muted: #a5b3c4; --line: #3a4b60;
+  --q: #5b93db; --k: #d9852a; --v: #1f8f63; --root: #b583da; --red: #f0606a;
+  --q-ink: #93bcf2; --k-ink: #f0ae66; --v-ink: #66c99c; --root-ink: #cda6ea; --red-ink: #ff8f96;
+  --heat: #7fb0ee; --heat-ink: #0f1924; --off: #55667b; --grey: #7f90a5;
+  --ask-bg: #1f3048; --ask-line: #5b93db; --tell-bg: #1b352c; --tell-line: #1f8f63; --focus: #ffb0b5;
+}
+
+/* ---- page ---- */
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--page); color: var(--ink);
+  font: 1.0625rem/1.55 "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", sans-serif;
+  display: grid; grid-template-columns: 17.5rem minmax(0, 1fr);
+  grid-template-areas: "nav top" "nav main";
+  grid-template-rows: auto 1fr;
+}
+.top { grid-area: top; padding: 2.6rem 3rem 0.6rem; max-width: 74rem; }
+main { grid-area: main; padding: 0 3rem 5rem; max-width: 74rem; min-width: 0; }
+nav { grid-area: nav; position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto;
+  padding: 2.6rem 1.25rem 1.25rem 1.75rem; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 1.4rem; }
+h1, h2, h3, .lead { font-family: "Slide Sans", "Segoe UI", system-ui, sans-serif; font-weight: 400; }
+h1 { font-size: clamp(2.1rem, 5vw, 3.1rem); line-height: 1.05; margin: 0 0 1.1rem; }
+h2 { font-size: clamp(1.5rem, 3.4vw, 2rem); line-height: 1.15; margin: 0; display: inline; }
+#dk-bars h3 { min-height: 1.9rem; }
+h3 { font-size: 1.15rem; line-height: 1.3; margin: 0 0 0.45rem; }
+p { margin: 0 0 0.8rem; max-width: 68ch; }
+a { color: var(--q-ink); }
+.lead { font-size: 1.3rem; line-height: 1.4; max-width: 60ch; margin: 1.2rem 0 0; }
+.small { font-size: 0.92rem; color: var(--muted); }
+.math, .eq { font-family: "Slide Math", "Slide Symbols", "Cambria Math", Georgia, serif; }
+.math { font-size: 1.08em; white-space: nowrap; }
+.root { display: inline-flex; white-space: nowrap; }                /* a square root: the hook is drawn, the bar is a border */
+.root > span { align-self: baseline; border-top: 0.07em solid currentColor; padding: 0.04em 0.1em 0 0.04em; line-height: 1.12; }
+.rad { width: 0.52em; background: currentColor; overflow: hidden; text-indent: 2em; font-weight: 400;
+  clip-path: polygon(3% 62%, 27% 52%, 50% 84%, 90% 0, 101% 0, 101% 5%, 98% 5%, 54% 100%, 44% 100%, 20% 63%, 5% 69%); }
+sub, sup { line-height: 0; }
+.num { font-variant-numeric: tabular-nums; }
+.c-q { color: var(--q-ink); } .c-k { color: var(--k-ink); } .c-v { color: var(--v-ink); } .c-red { color: var(--red-ink); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 3px; }
+
+/* ---- the equation: big at the top, small in the sidebar with the current piece lit ---- */
+.eq { display: inline-flex; align-items: center; gap: 0.12em; line-height: 1.1; }
+.eq .frac { display: inline-flex; flex-direction: column; align-items: center; }
+.eq .frac > span:first-child { border-bottom: 0.055em solid currentColor; padding: 0 0.18em 0.1em; }
+.eq .frac > span:last-child { padding-top: 0.14em; }
+.eq [data-part="paren"] { font-size: 2em; line-height: 0.8; transform: translateY(-0.04em); }
+.eq [data-part] { color: var(--off); text-decoration: none; }
+.eq [data-part="softmax"].on { color: var(--red-ink); }
+.eq [data-part="q"].on { color: var(--q-ink); }
+.eq [data-part="k"].on { color: var(--k-ink); }
+.eq [data-part="root"].on { color: var(--root-ink); }
+.eq [data-part="mask"].on { color: var(--ink); }
+.eq [data-part="v"].on { color: var(--v-ink); }
+.eq a[data-part]:hover { text-decoration: underline; text-decoration-thickness: 0.06em; text-underline-offset: 0.18em; }
+.top .eq { font-size: clamp(1.55rem, 5.6vw, 3rem); }
+nav .eq { font-size: 1.3rem; }
+
+/* ---- sidebar ---- */
+nav ol { list-style: none; margin: 0; padding: 0; }
+nav li a { display: grid; grid-template-columns: 1.4rem 1fr; gap: 0.35rem; padding: 0.5rem 0.6rem; margin-left: -0.6rem;
+  text-decoration: none; color: var(--ink); border-radius: 5px; line-height: 1.3; }
+nav li a:hover { background: var(--bench); }
+nav li a .lec { grid-column: 2; font-size: 0.85rem; color: var(--muted); }
+nav li a[aria-current] { background: var(--ask-bg); box-shadow: inset 3px 0 0 var(--red); }
+.nav-tools { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+/* ---- a figure ---- */
+.figure { border-top: 1px solid var(--line); padding: 1.6rem 0 1.4rem; scroll-margin-top: 0.5rem; }
+.figure > summary { cursor: pointer; list-style: none; display: grid; grid-template-columns: 1.6rem 1fr; gap: 0 0.4rem; align-items: baseline; }
+.figure > summary::-webkit-details-marker { display: none; }
+.figure > summary::before { content: ""; width: 0.62rem; height: 0.62rem; border: solid var(--muted); border-width: 0 0.15rem 0.15rem 0;
+  transform: translateY(-0.22rem) rotate(-45deg); }
+.figure[open] > summary::before { transform: translateY(-0.3rem) rotate(45deg); }
+.figure > summary .lec { grid-column: 2; color: var(--muted); font-size: 0.95rem; margin-top: 0.2rem; }
+.ask, .tell { border: 1px solid; border-radius: 4px; padding: 0.75rem 1rem; margin: 1rem 0; max-width: 62rem; }
+.ask { background: var(--ask-bg); border-color: var(--ask-line); }
+.ask p, .tell p { max-width: 80ch; }
+.ask p:last-child, .tell p:last-child { margin-bottom: 0; }
+.tell { background: var(--tell-bg); border-color: var(--tell-line); }
+.tell > summary { cursor: pointer; font-weight: 600; color: var(--v-ink); }
+.tell[open] > summary { margin-bottom: 0.6rem; }
+.bench { background: var(--bench); border-radius: 8px; padding: 1.25rem; }
+.bench > * + * { margin-top: 1.25rem; }
+.row { display: flex; flex-wrap: wrap; gap: 0.6rem 0.9rem; align-items: center; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1.5rem; align-items: start; }
+.cols > * { min-width: 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1.1rem; font-size: 0.92rem; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
+.swatch { width: 0.95rem; height: 0.95rem; border-radius: 2px; display: inline-block; flex: none; }
+svg { display: block; width: 100%; height: auto; overflow: visible; }
+svg text { font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; fill: var(--ink); font-variant-numeric: tabular-nums; }
+svg text.quiet { fill: var(--muted); }
+
+/* ---- controls ---- */
+button, input[type="number"], select { font: inherit; color: inherit; }
+.btn { background: var(--cell); border: 1px solid var(--grey); border-radius: 5px; padding: 0.42rem 0.85rem; cursor: pointer; min-height: 2.5rem; font-size: 0.98rem; }
+.btn:hover { border-color: var(--ink); }
+.btn:disabled { opacity: 0.5; cursor: default; }
+.btn.main { background: var(--q-ink); border-color: var(--q-ink); color: var(--page); font-weight: 600; }
+.btn[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--page); }
+nav .btn { font-size: 0.9rem; min-height: 2.1rem; padding: 0.25rem 0.65rem; }
+.choice { display: inline-flex; flex-wrap: wrap; gap: 0.4rem; border: 0; padding: 0; margin: 0; }
+.switch { display: inline-flex; align-items: center; gap: 0.55rem; cursor: pointer; min-height: 2.5rem; }
+.switch input { width: 1.25rem; height: 1.25rem; accent-color: var(--red); margin: 0; }
+input[type="range"] { display: block; width: 100%; accent-color: var(--q); height: 2rem; margin: 0.4rem 0 0; }
+input[type="number"] { background: var(--cell); border: 1px solid var(--grey); border-radius: 4px; padding: 0.3rem 0.1rem 0.3rem 0.35rem; width: 100%; max-width: 5rem; font-variant-numeric: tabular-nums; }
+input[type="number"][aria-invalid="true"] { border-color: var(--red); outline: 2px solid var(--red); }
+select { background: var(--cell); border: 1px solid var(--grey); border-radius: 5px; padding: 0.42rem 0.5rem; min-height: 2.5rem; max-width: 100%; }
+label.field { min-width: 0; max-width: 100%; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+
+/* ---- tables and grids of numbers ---- */
+table { border-collapse: separate; border-spacing: 2px; font-size: 0.95rem; }
+th { font-weight: 400; color: var(--muted); padding: 0.15rem 0.35rem; text-align: center; }
+th[scope="row"] { text-align: right; white-space: nowrap; }
+td { text-align: center; padding: 0.4rem 0.35rem; background: var(--cell); font-variant-numeric: tabular-nums; }
+.heat { background: color-mix(in srgb, var(--heat) calc(var(--w, 0) * 100%), var(--cell)); }
+.heat.strong { color: var(--heat-ink); }
+.out { background: color-mix(in srgb, var(--v) calc(var(--w, 0) * 45%), var(--cell)); }
+.scroll { overflow-x: auto; }
+.pick { background: none; border: 0; padding: 0.3rem 0.4rem; cursor: pointer; border-radius: 3px; color: var(--ink); min-height: 2rem; text-align: right; }
+.pick:hover { text-decoration: underline; }
+.pick[aria-pressed="true"] { color: var(--red-ink); font-weight: 600; }
+tr.chosen td, tr.chosen .cellbtn { box-shadow: inset 0 2px 0 var(--red), inset 0 -2px 0 var(--red); }
+.work { table-layout: fixed; width: 100%; font-size: 0.92rem; }
+.work td { padding: 0.35rem 0.25rem; overflow-wrap: break-word; }
+.work th[scope="row"] { white-space: normal; }
+.work .total { background: transparent; }
+
+/* figure 1 */
+.bench > .track { position: relative; margin: 1.25rem 1.1rem 0; padding: 2.9rem 0; touch-action: pan-y; }
+.track .slots { display: grid; grid-template-columns: repeat(16, 1fr); gap: 2px; }
+.track .slots span { background: var(--cell); text-align: center; font-size: 0.85rem; padding: 0.25rem 0; color: var(--muted); font-variant-numeric: tabular-nums; }
+.word { position: absolute; transform: translateX(-50%); padding: 0.3rem 0.75rem; border-radius: 5px; color: #fff; font-weight: 600; cursor: grab;
+  touch-action: none; user-select: none; -webkit-user-select: none; white-space: nowrap; transition: left 0.2s; }
+.word:active { cursor: grabbing; }
+.word.q { background: var(--q-ink); top: 0; } .word.k { background: var(--k-ink); bottom: 0; }
+:root[data-theme="dark"] .word, :root[data-theme="dark"] .handle text { color: #0f1924; }
+@media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) .word { color: #0f1924; } }
+.lines p { margin: 0 0 0.35rem; font-size: 0.98rem; max-width: none; }
+.score { font-size: 1.25rem; }
+#pos-plot svg, #head-plot svg { max-width: 27rem; }
+.halo { paint-order: stroke; stroke: var(--bench); stroke-width: 4px; stroke-linejoin: round; }
+/* figure 2 */
+.three { display: flex; flex-wrap: wrap; gap: 1.25rem 2.75rem; }
+.matrices { width: 100%; max-width: 30rem; }
+.matrices td { padding: 0.35rem 0.2rem; }
+.matrices td.edit { background: transparent; padding: 0.1rem 0.15rem; }
+.matrices input.changed { border-color: var(--red); box-shadow: 0 0 0 1px var(--red); font-weight: 600; }
+.matrices .gap td, .matrices .gap th { background: transparent; padding: 0.35rem 0 0; text-align: left; }
+.handle { cursor: grab; }
+.handle:active { cursor: grabbing; }
+.handle:focus-visible { outline: none; }
+.handle:focus-visible circle.ring { stroke: var(--focus); stroke-width: 3; }
+/* lines that change while you work keep their height, so nothing jumps */
+.status { max-width: none; min-height: 1.6em; }
+/* figures 4 and 5: grids of buttons */
+.cellbtn { border: 0; padding: 0; cursor: pointer; font-variant-numeric: tabular-nums; }
+.grid5 { border-spacing: 2px; }
+.grid5 td { padding: 0; width: 3.7rem; height: 2.7rem; }
+.grid5 .cellbtn { background: var(--cell); width: 100%; height: 100%; min-height: 2.7rem; }
+.grid5 .cellbtn.blocked { background: repeating-linear-gradient(135deg, var(--cell) 0 5px, var(--line) 5px 7px); color: var(--ink); }
+.grid5 .cellbtn.blocked b { background: var(--cell); padding: 0 0.25rem; border-radius: 2px; font-weight: 400; }
+.grid5 tr.thrown td, .grid5 tr.thrown .cellbtn { opacity: 0.45; }
+.map { display: grid; grid-template-columns: 1.6rem repeat(12, minmax(0, 1fr)); gap: 2px; max-width: 27rem; font-size: 0.82rem; }
+.map .cellbtn { aspect-ratio: 1; }
+.map .cellbtn:hover { outline: 2px solid var(--ink); }
+.map .cellbtn[aria-selected="true"] { outline: 3px solid var(--red); outline-offset: 1px; z-index: 1; }
+.map .cellbtn:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; z-index: 2; }
+.map .lab { display: grid; place-items: center; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ramp { height: 0.7rem; width: 9rem; border-radius: 2px; background: linear-gradient(90deg, var(--cell), var(--heat)); border: 1px solid var(--line); }
+.listen { display: grid; grid-template-columns: max-content minmax(2.5rem, 7rem) minmax(0, 1fr); }
+.listen .tok, .listen .bar { height: 2rem; display: flex; align-items: center; }
+.listen .tok { justify-content: flex-end; }
+.listen .tok button { background: none; border: 0; border-radius: 3px; padding: 0 0.5rem; height: 1.8rem; cursor: pointer; white-space: pre; }
+.listen .tok button[aria-pressed="true"] { background: var(--q-ink); color: var(--page); font-weight: 600; }
+.listen .bar { gap: 0.4rem; white-space: pre; padding-left: 0.4rem; }
+.listen .bar .name { width: 5.6rem; flex: none; }
+.listen .bar .fill { background: var(--q); height: 0.95rem; border-radius: 0 3px 3px 0; min-width: 1px; }
+.listen .bar .track-line { flex: 1; display: flex; align-items: center; gap: 0.35rem; min-width: 0; }
+.listen .bar.hidden { color: var(--muted); }
+.space { color: var(--grey); }
+.tour { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.tour .btn { text-align: left; }
+/* figure 6 */
+.count { font-size: 2.1rem; line-height: 1.1; font-variant-numeric: proportional-nums; }
+.lane { min-width: 0; }
+.big { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 0.8rem; align-items: center; }
+.big .bar { display: flex; align-items: center; gap: 0.5rem; }
+.big .fill { height: 1.2rem; border-radius: 0 3px 3px 0; min-width: 2px; flex: none; }
+.fields { display: flex; flex-wrap: wrap; gap: 0.6rem 1.4rem; }
+.fields input { width: 6.5rem; max-width: 6.5rem; }
+
+.failure { background: #d90012; color: #fff; padding: 1rem 1.25rem; font-weight: 600; grid-column: 1 / -1; }
+
+@media (max-width: 62rem) {
+  body { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "nav" "main"; grid-template-rows: auto; }
+  .top { padding: 1.5rem 1rem 0; } main { padding: 0 1rem 3rem; }
+  nav { position: static; height: auto; border: 0; padding: 1rem 1rem 1.5rem; gap: 0.8rem; }
+  nav .eq { display: none; }
+  nav ol { columns: 2 17rem; column-gap: 1rem; } nav li { break-inside: avoid; } nav li a { margin-left: 0; }
+  .bench { margin-inline: -0.5rem; padding: 1rem 0.75rem; }
+  .status { min-height: 3.2em; }
+}
+@media (max-width: 34rem) {
+  body { font-size: 1rem; }
+  .lead { font-size: 1.15rem; }
+  .grid5 td { width: auto; } .grid5 { width: 100%; table-layout: fixed; font-size: 0.88rem; }
+  .grid5 th { padding: 0.1rem; } .grid5 thead th, .work thead th { font-size: 0.74rem; padding-inline: 0; } .grid5 .corner { width: 4.3rem; }
+  .pick { padding-inline: 0.15rem; }
+  .status { min-height: 4.8em; } #kv-status { min-height: 6.4em; } #head-status { min-height: 3.2em; }
+  .work { font-size: 0.82rem; } .work th[scope="row"] { padding-left: 0; }
+  .listen { grid-template-columns: max-content minmax(1.4rem, 3rem) minmax(0, 1fr); }
+  .listen .tok button { padding-inline: 0.3rem; } .listen .bar .name { width: 4.7rem; }
+  .bench > .track { margin-inline: 0.4rem; } .track .slots span { font-size: 0.72rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <h1>Transformer playground</h1>
+  <div id="hero-eq"></div>
+  <p class="lead">Six figures you can change, for lectures LLM-3 to LLM-6. Make a guess, move something, then open the answer. Each coloured piece of the line above leads to its figure.</p>
+</header>
+
+<nav aria-label="Figures">
+  <div id="nav-eq" aria-hidden="true"></div>
+  <ol id="toc"></ol>
+  <div class="nav-tools">
+    <button class="btn" type="button" id="fold-all">Fold all</button>
+    <button class="btn" type="button" id="theme">Dark</button>
+  </div>
+</nav>
+
+<main>
+
+<!-- ============================================================ 1 -->
+<details class="figure" id="position" open data-toc="Position: turn, do not add" data-lec="LLM-3" data-lit="q k">
+  <summary><h2>1. Position: turn, do not add</h2><span class="lec">LLM-3, Embeddings and position (RoPE)</span></summary>
+  <div class="ask"><p><b>Predict first.</b> "sat" is in slot 5 and looks back at "cat" in slot 2. Move both words three slots to the right. What changes: the two arrows, the angle between them, the score?</p></div>
+  <div class="bench">
+    <div class="row">
+      <div class="choice" role="group" aria-label="How position gets in">
+        <button class="btn" type="button" id="pos-turn">Turn the arrows (RoPE)</button>
+        <button class="btn" type="button" id="pos-add">Add positions instead</button>
+      </div>
+      <div class="choice" role="group" aria-label="Move the words">
+        <button class="btn" type="button" id="pos-left">Both 3 left</button>
+        <button class="btn main" type="button" id="pos-right">Both 3 right</button>
+        <button class="btn" type="button" id="pos-slide">Try every place</button>
+      </div>
+    </div>
+    <div class="track" id="pos-track"></div>
+    <div class="cols">
+      <div><h3 id="pos-plot-title"></h3><div id="pos-plot"></div></div>
+      <div>
+        <div class="lines num" id="pos-lines" aria-live="polite"></div>
+        <h3 id="pos-chart-title" style="margin-top:1.1rem"></h3>
+        <div id="pos-chart"></div>
+      </div>
+    </div>
+    <p class="small">Drag the words, or focus one and use the arrow keys. The slides' toy: query (2, 1), key (1, 1), 30&deg; per slot. "Add" uses the 2017 waves with the same speed, position <span class="math"><i>m</i> = (sin <i>m</i>&middot;30&deg;, cos <i>m</i>&middot;30&deg;)</span>, and leaves out the learned matrices.</p>
+  </div>
+  <details class="tell"><summary>Show the answer</summary>
+    <p>Both arrows turn by another 3 &times; 30&deg; = 90&deg;. The angle between them stays 71.6&deg; and the lengths never change, so the score stays 1.00. The score sees the gap of 3 slots and nothing else.</p>
+    <p>Now press "Add positions instead" and make the same move: the score goes from 4.87 to 1.77. Each position vector also gets multiplied with the other word's vector, so the place in the text leaks into the score.</p>
+    <p>One more: put the words 12 slots apart. 12 &times; 30&deg; = 360&deg; is a full turn, and the score is 3.00, as if the gap were 0. One speed cannot tell the two apart. That is why RoPE gives every pair of numbers its own speed ("four numbers, two speeds" on the slides). <button class="btn" type="button" id="pos-twelve">Put them 12 apart</button></p>
+  </details>
+</details>
+
+<!-- ============================================================ 2 -->
+<details class="figure" id="one-head" open data-toc="One head by hand" data-lec="LLM-4" data-lit="softmax q k v">
+  <summary><h2>2. One head by hand</h2><span class="lec">LLM-4, Attention</span></summary>
+  <div class="ask"><p><b>Predict first.</b> With the lecture's matrices, creature gives fluffy and blue 0.48 each. Which single number would you change so that creature ignores blue and still listens to fluffy?</p></div>
+  <div class="bench">
+    <div class="row">
+      <div class="choice" role="group" aria-label="Start from">
+        <button class="btn" type="button" id="head-lecture">Lecture's matrices</button>
+        <button class="btn" type="button" id="head-none">No matrices</button>
+      </div>
+    </div>
+    <div class="cols">
+      <div id="head-matrices"></div>
+      <div><h3 id="head-plot-title"></h3><div id="head-plot"></div><p class="small" id="head-plot-note" style="margin-top:.6rem"></p></div>
+    </div>
+    <p class="small status" id="head-status" aria-live="polite"></p>
+    <div>
+      <h3>Scores, weights, output</h3>
+      <p class="small">Each row is one word asking. Pick a word to see its arithmetic below.</p>
+      <div class="three" id="head-grids"></div>
+    </div>
+    <div>
+      <h3 id="head-work-title"></h3>
+      <div id="head-work"></div>
+    </div>
+  </div>
+  <details class="tell"><summary>Show the answer</summary>
+    <p>The <b>blue</b> number in the first row of <span class="math c-k"><i>W<sub>K</sub></i></span>: change it from 0 to &minus;3. Only the word blue has a number in the blue slot, so only blue's key moves, to (&minus;2, 0.5). Its score with creature's query (2, 1) drops from 2.5 to &minus;3.5, its weight from 0.48 to 0.01, and fluffy goes up to 0.91. <button class="btn" type="button" id="head-answer">Set it to &minus;3</button></p>
+    <p>The blue number in row 2 works too, but you need twice the change: creature's query is (2, 1), so row 1 counts double. The adjective column does not work, because it moves fluffy's key as well. And nothing in <span class="math c-q"><i>W<sub>Q</sub></i></span> can do it: fluffy and blue have the same key, so every question scores them the same.</p>
+    <p>"No matrices" shows what all this is for: every word's best match is itself, and creature keeps 0.79 of its attention.</p>
+  </details>
+</details>
+
+<!-- ============================================================ 3 -->
+<details class="figure" id="sqrt-dk" open data-toc="Why divide by a square root" data-lec="LLM-4" data-lit="root softmax">
+  <summary><h2>3. Why divide by <span class="math"><span class="root"><b class="rad">&radic;</b><span><i>d<sub>k</sub></i></span></span></span></h2><span class="lec">LLM-4, Attention</span></summary>
+  <div class="ask"><p><b>Predict first.</b> Five random keys, none of them special. When the vectors get longer, does softmax <em>without</em> the division share its weight more evenly, or less evenly?</p></div>
+  <div class="bench">
+    <div class="row" style="align-items:flex-end">
+      <label for="dk-slider" style="flex:1 1 18rem">Numbers per query and key: <b class="math"><i>d<sub>k</sub></i> = <span id="dk-value"></span></b>
+        <input type="range" id="dk-slider" min="0" max="10" step="1">
+      </label>
+      <button class="btn" type="button" id="dk-draw">Another random draw</button>
+    </div>
+    <div class="cols" id="dk-bars"></div>
+    <div>
+      <h3>How much can training still move a weight?</h3>
+      <p class="small">Slope <span class="math"><i>w</i>(1 &minus; <i>w</i>)</span> of a weight against its own score, average of 5 keys and 4,000 random draws. Near 0 means flat: no gradient.</p>
+      <div id="dk-slope"></div>
+    </div>
+    <p class="small">Random toy data with a fixed seed, not a trained model. The first draw at <span class="math"><i>d<sub>k</sub></i> = 64</span> is the one on the slide "The fix".</p>
+  </div>
+  <details class="tell"><summary>Show the answer</summary>
+    <p>Less evenly. A dot product over <span class="math"><i>d<sub>k</sub></i></span> random numbers is a sum of <span class="math"><i>d<sub>k</sub></i></span> random products, so the scores spread out like <span class="math"><span class="root"><b class="rad">&radic;</b><span><i>d<sub>k</sub></i></span></span></span>: about 8 for 64 numbers, 32 for 1,024. Softmax only sees the differences, and big differences mean one key takes everything, although no key deserves it.</p>
+    <p>A weight stuck at 0 or 1 has a slope near 0, so training gets no signal. Dividing by <span class="math"><span class="root"><b class="rad">&radic;</b><span><i>d<sub>k</sub></i></span></span></span> brings the spread back to 1 for every length: the blue line stays flat.</p>
+  </details>
+</details>
+
+<!-- ============================================================ 4 -->
+<details class="figure" id="mask" open data-toc="The causal mask" data-lec="LLM-4" data-lit="mask softmax">
+  <summary><h2>4. The causal mask</h2><span class="lec">LLM-4, Attention (Masking: who may look at whom)</span></summary>
+  <div class="ask"><p><b>Predict first.</b> Under the causal mask, what does the row of the first word, "a", look like? Would other scores change it?</p></div>
+  <div class="bench">
+    <div class="row">
+      <div class="choice" role="group" aria-label="Mask">
+        <button class="btn" type="button" data-mask="none">No mask</button>
+        <button class="btn" type="button" data-mask="causal">Causal mask</button>
+        <button class="btn" type="button" data-mask="padding">Padding mask</button>
+      </div>
+      <div class="choice" role="group" aria-label="Scores">
+        <button class="btn" type="button" id="mask-random">New random scores</button>
+        <button class="btn" type="button" id="mask-lecture">Lecture's scores</button>
+      </div>
+    </div>
+    <p class="small status" id="mask-status" aria-live="polite"></p>
+    <div class="cols">
+      <div><h3>Scores plus mask</h3><p class="small">Click a cell to block it or to open it again.</p><div id="mask-scores"></div></div>
+      <div><h3>Weights: softmax of every row</h3><p class="small">Pick a word on the left to see its row worked out.</p><div id="mask-weights"></div></div>
+    </div>
+    <div><h3 id="mask-work-title"></h3><div id="mask-work"></div></div>
+  </div>
+  <details class="tell"><summary>Show the answer</summary>
+    <p>(1, 0, 0, 0, 0), always. The first word may look only at itself, so softmax gets a single score <span class="math"><i>s</i></span> and returns <span class="math"><i>e<sup>s</sup></i> / <i>e<sup>s</sup></i> = 1</span>, whatever <span class="math"><i>s</i></span> is. Press "New random scores" a few times to test it.</p>
+    <p>Look at "fluffy" too. Without the mask, 82% of its weight goes to words that come later. With the mask, the weights of "a" and "fluffy" grow from 0.06 and 0.12 to 0.33 and 0.67: still 1 to 2, now adding up to 1.</p>
+    <p>Then block a whole row. Softmax has to divide by a sum of 0, and the row breaks. Every word needs at least one word it may look at.</p>
+  </details>
+</details>
+
+<!-- ============================================================ 5 -->
+<details class="figure" id="gpt2-heads" open data-toc="144 real heads" data-lec="LLM-5" data-lit="softmax q k root mask v">
+  <summary><h2>5. 144 real heads</h2><span class="lec">LLM-5, The transformer block (Three real heads, one sentence; Attention sinks)</span></summary>
+  <div class="ask"><p><b>Predict first.</b> GPT-2 small has 12 layers with 12 heads each, and all 144 read the creature sentence. What do most of them look at: the word before, the adjectives, or something else?</p></div>
+  <div class="bench">
+    <div class="fields">
+      <label class="field" for="gpt-sentence">Sentence <select id="gpt-sentence"></select></label>
+      <label class="field" for="gpt-stat">Colour the map by <select id="gpt-stat"></select></label>
+    </div>
+    <div class="cols">
+      <div>
+        <h3>Pick a head</h3>
+        <div id="gpt-map"></div>
+        <p class="small num" id="gpt-hover" style="margin-top:0.6rem"></p>
+        <h3 style="margin-top:1rem">Good places to look</h3>
+        <p class="small" id="gpt-tour-note"></p>
+        <div class="tour" id="gpt-tour"></div>
+      </div>
+      <div>
+        <h3 id="gpt-title"></h3>
+        <p class="small">Point at a word on the left, or tap it: the bars show whom it listens to.</p>
+        <div class="listen" id="gpt-listen"></div>
+      </div>
+    </div>
+    <p class="small">Real attention weights of GPT-2 small, stored in steps of 1/255. Layers count from 1 and heads from 0, as on the slides. <span class="space">&blank;</span> is the space at the start of a token (LLM-1).</p>
+  </div>
+  <details class="tell"><summary>Show the answer</summary>
+    <p>The first token. Colour the map by "weight on the first token": 39 of the 144 heads put more than 90% of their weight on "a", and the share grows with depth. The usual explanation: softmax has to hand out a total of 1, so a head with nothing to look for parks its weight there: an attention sink. <button class="btn" type="button" id="gpt-answer">Show it on the map</button></p>
+    <p>A few heads do have a job you can read. Layer 5, head 11 always looks one token back, and in layer 6, head 2 creature gives fluffy 0.62: the toy of figure 2, in a real model.</p>
+    <p>Careful with names. On "The cat did not eat because it was tired", layer 5, head 3 sends "it" to "cat" with 0.87. It also sends "eat" to "cat" with 0.92, so "the pronoun head" would be the wrong name. And a weight shows where a head looked, not why the model answered.</p>
+  </details>
+</details>
+
+<!-- ============================================================ 6 -->
+<details class="figure" id="kv-cache" open data-toc="The KV cache" data-lec="LLM-6" data-lit="k v">
+  <summary><h2>6. The KV cache</h2><span class="lec">LLM-6, Transformers in the world (Writing without starting over)</span></summary>
+  <div class="ask"><p><b>Predict first.</b> The model has read the 5 tokens "The cat sat on the" and written "<span id="kv-first"></span>". To write the token after it, how many of the 6 tokens really have to go through the model?</p></div>
+  <div class="bench">
+    <div class="row">
+      <button class="btn main" type="button" id="kv-next">Write the next token</button>
+      <button class="btn" type="button" id="kv-reset">Start again</button>
+      <label class="switch"><input type="checkbox" id="kv-extra"> Add one sentence at the top of the prompt</label>
+    </div>
+    <p id="kv-status" aria-live="polite" class="num status"></p>
+    <div class="cols">
+      <div class="lane"><h3>Without a cache</h3><div id="kv-plain"></div><p class="num" id="kv-plain-sum"></p></div>
+      <div class="lane"><h3>With a cache</h3><div id="kv-cached"></div><p class="num" id="kv-cached-sum"></p></div>
+    </div>
+    <div class="legend" id="kv-legend"></div>
+    <p class="small">One row is one pass and writes one token. One cell is one token's K and V, in all 12 layers. The counters add up the filled cells: the token vectors pushed through the model (the slides call them "tokens read"). For a prompt of <i>n</i> tokens and <i>m</i> new ones that is <span class="math"><i>n</i> + (<i>n</i> + 1) + ... + (<i>n</i> + <i>m</i> &minus; 1)</span> without a cache and <span class="math"><i>n</i> + <i>m</i> &minus; 1</span> with one. The words are GPT-2's own continuation of the plain prompt; with the sentence on top the page keeps them, because only the counting matters here.</p>
+    <div>
+      <h3>The same two counters for your own numbers</h3>
+      <div class="fields">
+        <label class="field" for="kv-n">Prompt tokens <i>n</i> <input type="number" id="kv-n" min="1" max="1000000" step="1" value="3310"></label>
+        <label class="field" for="kv-m">New tokens <i>m</i> <input type="number" id="kv-m" min="1" max="100000" step="1" value="60"></label>
+      </div>
+      <div class="big num" id="kv-big" style="margin-top:0.8rem"></div>
+    </div>
+  </div>
+  <details class="tell"><summary>Show the answer</summary>
+    <p>One: the token it has just written. The causal mask means that the first five tokens never see the sixth, so nothing about them can change, in any layer. Their K and V are still correct, and the model keeps them. The new token's query is compared with the kept keys and collects the kept values.</p>
+    <p>Now switch on the sentence at the top. Every token after it sees new words before it and sits in a new slot, so all of the old K and V are wrong and the whole text goes through again. That is what we saw in video 03: the second request with the same long beginning read 3,200 tokens from the cache, and the one with a sentence added at the top read 0. So put what stays the same first, and what changes last.</p>
+  </details>
+</details>
+
+<details class="figure" id="checked">
+  <summary><h2 style="font-size:1.25rem">Numbers compared with the slides</h2></summary>
+  <p class="small" style="margin-top:0.8rem">The page works these out again every time it opens and stops with a red bar if one of them is off.</p>
+  <div class="scroll" id="check-table"></div>
+</details>
+</main>
+
+<script type="application/json" id="data">{{DATA}}</script>
+<script>
+"use strict";
+/* ==================================================================================== helpers */
+const DATA = JSON.parse(document.getElementById("data").textContent);
+const $ = (selector, root = document) => root.querySelector(selector);
+const byId = (id) => document.getElementById(id);
+const SVG_NS = "http://www.w3.org/2000/svg";
+const MINUS = "\u2212";
+const range = (n) => Array.from({ length: n }, (_, i) => i);
+const sum = (list) => list.reduce((a, b) => a + b, 0);
+const dot = (a, b) => sum(a.map((x, i) => x * b[i]));
+const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Fills an element: attributes, on... handlers, children (strings or nodes). */
+function fill(node, attrs, kids) {
+  for (const [key, value] of Object.entries(attrs)) {
+    if (value === false || value === null || value === undefined) continue;
+    if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
+    else if (key === "vars") for (const [name, v] of Object.entries(value)) node.style.setProperty(name, v);
+    else node.setAttribute(key, value === true ? "" : value);
+  }
+  node.append(...kids.flat().filter((kid) => kid !== null && kid !== undefined));
+  return node;
+}
+const h = (tag, attrs = {}, ...kids) => fill(document.createElement(tag), attrs, kids);
+const s = (tag, attrs = {}, ...kids) => fill(document.createElementNS(SVG_NS, tag), attrs, kids);
+const math = (html, cls = "") => { const node = h("span", { class: `math ${cls}` }); node.innerHTML = html; return node; };
+
+/** A number with a fixed count of decimals, a real minus sign and no "-0.00". */
+function num(x, digits = 2) {
+  if (Number.isNaN(x)) return "NaN";
+  if (!Number.isFinite(x)) return (x < 0 ? MINUS : "") + "\u221e";
+  const text = Math.abs(x).toFixed(digits);
+  return (x < 0 && Number(text) !== 0 ? MINUS : "") + text;
+}
+/** The same, without zeros at the end: 2, 0.5, -1. */
+const short = (x, digits = 2) => num(x, digits).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
+const vec = (v, format = short) => `(${v.map((x) => format(x)).join(", ")})`;
+const whole = (x) => x.toLocaleString("en-US");
+
+/** Softmax of one row. A blocked entry is -Infinity and gets exactly 0; a fully blocked row gives NaN. */
+function softmax(row) {
+  const top = Math.max(...row);
+  if (top === -Infinity) return row.map(() => NaN);
+  const e = row.map((x) => Math.exp(x - top));
+  const total = sum(e);
+  return e.map((x) => x / total);
+}
+
+/** A table cell coloured by a weight between 0 and 1. */
+function paint(cell, weight) {
+  const w = Number.isFinite(weight) ? clamp(weight, 0, 1) : 0;
+  cell.style.setProperty("--w", w.toFixed(3));
+  cell.classList.toggle("strong", w > 0.72);
+}
+
+/** Random numbers with a fixed seed (mulberry32), and normal ones made from them. */
+function seeded(seed) {
+  let a = seed >>> 0;
+  const uniform = () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  return () => Math.sqrt(-2 * Math.log(1 - uniform())) * Math.cos(2 * Math.PI * uniform());
+}
+
+function bytes(base64) {
+  const raw = atob(base64);
+  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+}
+
+/** Arrow keys move the focus inside a grid of buttons; only one of them is a tab stop. */
+function gridKeys(buttons, columns) {
+  buttons.forEach((b, i) => { b.tabIndex = i === 0 ? 0 : -1; });
+  const go = (i) => { buttons.forEach((b, j) => { b.tabIndex = j === i ? 0 : -1; }); buttons[i].focus(); };
+  buttons.forEach((b, i) => b.addEventListener("keydown", (e) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns }[e.key];
+    if (step === undefined) return;
+    e.preventDefault();
+    const sameRow = Math.floor((i + step) / columns) === Math.floor(i / columns);
+    if (i + step >= 0 && i + step < buttons.length && (Math.abs(step) > 1 || sameRow)) go(i + step);
+  }));
+}
+
+/** An arrow with a filled head, in the units of the svg it is put into. */
+function arrow(x1, y1, x2, y2, colour, width = 3, dashed = false) {
+  const len = Math.hypot(x2 - x1, y2 - y1);
+  if (len < 0.5) return s("circle", { cx: x1, cy: y1, r: width, fill: colour });
+  const [ux, uy] = [(x2 - x1) / len, (y2 - y1) / len];
+  const head = Math.min(width * 3.4, len);
+  const [bx, by] = [x2 - ux * head, y2 - uy * head];
+  const side = head * 0.42;
+  return s("g", {},
+    s("line", { x1, y1, x2: bx, y2: by, stroke: colour, "stroke-width": width, "stroke-dasharray": dashed ? "4 4" : null }),
+    s("path", { d: `M${x2} ${y2}L${bx - uy * side} ${by + ux * side}L${bx + uy * side} ${by - ux * side}Z`, fill: colour }));
+}
+
+/** Text next to an arrow's tip, pushed outwards. */
+function tipLabel(x, y, text, colour, away = 13, size = 13) {
+  const len = Math.hypot(x, y) || 1;
+  return s("text", { class: "halo", x: x + (x / len) * away, y: y + (y / len) * away + 4, "font-size": size, "font-weight": 600,
+    "text-anchor": Math.abs(x) < 0.25 * len ? "middle" : x > 0 ? "start" : "end", style: `fill:${colour}` }, text);
+}
+
+/** Labels next to points, each at the side with the fewest collisions (other tips, labels, the frame). */
+function placeLabels(labels, tips, half = { x: 186, y: 144 }) {
+  const boxes = tips.flatMap(([x, y]) => [[x - 15, y - 15, x + 15, y + 15], [x / 2 - 4, y / 2 - 4, x / 2 + 4, y / 2 + 4]]);
+  const overlap = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+  return labels.map(({ at: [x, y], text, colour }) => {
+    const w = text.length * 7.3, sides = [["start", 19, 5], ["end", -19, 5], ["middle", 0, -22], ["middle", 0, 31], ["start", 12, -18], ["start", 12, 27], ["end", -12, -18], ["end", -12, 27]];
+    const options = sides.map(([anchor, dx, dy]) => {
+      const left = x + dx - (anchor === "end" ? w : anchor === "middle" ? w / 2 : 0), base = y + dy;
+      const box = [left, base - 12, left + w, base + 4];
+      const outside = Math.max(0, -half.x - box[0]) + Math.max(0, box[2] - half.x) + Math.max(0, -half.y - box[1]) + Math.max(0, box[3] - half.y);
+      return { anchor, dx, dy, box, cost: outside * 40 + sum(boxes.map((b) => overlap(box, b))) };
+    });
+    const best = options.reduce((a, b) => (b.cost < a.cost - 1 ? b : a));
+    boxes.push(best.box);
+    return s("text", { class: "halo", x: x + best.dx, y: y + best.dy, "text-anchor": best.anchor, "font-size": 14, "font-weight": 600, style: `fill:${colour}` }, text);
+  });
+}
+
+/** The arithmetic of one row, one column per word looked at, read from top to bottom. */
+function workTable(corner, columns, rows, lastTitle) {
+  return h("table", { class: "work" },
+    h("thead", {}, h("tr", {}, h("th", { scope: "col" }, corner), columns.map((c) => h("th", { scope: "col" }, c)),
+      h("th", { scope: "col" }, lastTitle))),
+    h("tbody", {}, rows.map((r) => h("tr", {}, h("th", { scope: "row" }, r.name),
+      r.cells.map((cell, j) => {
+        const td = h("td", { class: r.weights ? "heat" : "" }, cell);
+        if (r.weights) paint(td, r.weights[j]);
+        return td;
+      }),
+      h("td", { class: "total" }, r.total ?? "")))));
+}
+
+/* ==================================================================================== the equation */
+/** softmax(QK^T / sqrt(d_k) + M) V. `lit` lists the coloured pieces; `links` makes them links. */
+function equation(lit, links) {
+  const part = (name, html, target) => {
+    const node = h(links && target ? "a" : "span", { "data-part": name, class: lit.includes(name) ? "on" : "",
+      href: links && target ? target[0] : null, title: links && target ? target[1] : null,
+      "aria-label": links && target ? target[1] : null });
+    node.innerHTML = html;
+    return node;
+  };
+  return h("div", { class: "eq" },
+    part("softmax", "softmax", ["#sqrt-dk", "softmax: figure 3"]), part("paren", "(", null),
+    h("span", { class: "frac" },
+      h("span", {}, part("q", "<i>Q</i>", ["#position", "Q, the queries: figure 1"]), part("k", "<i>K</i><sup style='font-size:.62em'>\u22a4</sup>", ["#one-head", "K, the keys: figure 2"])),
+      part("root", "<span class='root'><b class=\"rad\">\u221a</b><span><i>d</i><sub style='font-size:.65em'><i>k</i></sub></span></span>", ["#sqrt-dk", "the square root of d_k: figure 3"])),
+    part("plain", "+", null), part("mask", "<i>M</i>", ["#mask", "M, the mask: figure 4"]), part("paren", ")", null),
+    part("v", "<i>V</i>", ["#kv-cache", "V, the values: figure 6"]));
+}
+
+/* ==================================================================================== 1. position */
+const TOY_Q = [2, 1], TOY_K = [1, 1], DEGREES = 30, SLOTS = 16;
+const radians = (deg) => (deg * Math.PI) / 180;
+const turned = ([x, y], deg) => {
+  const [c, sn] = [Math.cos(radians(deg)), Math.sin(radians(deg))];
+  return [x * c - y * sn, x * sn + y * c];
+};
+const wave = (slot) => [Math.sin(radians(slot * DEGREES)), Math.cos(radians(slot * DEGREES))];
+const placed = (v, slot, mode) => (mode === "turn" ? turned(v, slot * DEGREES) : v.map((x, i) => x + wave(slot)[i]));
+const pairScore = (qSlot, kSlot, mode) => dot(placed(TOY_Q, qSlot, mode), placed(TOY_K, kSlot, mode));
+
+function figurePosition() {
+  const state = { q: 5, k: 2, mode: "turn" };
+  const shown = { q: 5, k: 2 };                       // the slots the arrows are drawn at while they turn
+  const tried = { turn: new Set(), add: new Set() };  // "query slot, key slot"
+  let frame = 0, timer = 0;
+
+  /* the track with the two words */
+  const slots = h("div", { class: "slots", "aria-hidden": "true" }, range(SLOTS).map((i) => h("span", {}, String(i))));
+  const chip = (role, word) => h("div", { class: `word ${role}`, role: "slider", tabindex: 0,
+    "aria-label": role === "q" ? `slot of ${word}, the word that asks` : `slot of ${word}, the word it looks at`,
+    "aria-valuemin": 0, "aria-valuemax": SLOTS - 1 }, word);
+  const chips = { q: chip("q", "sat"), k: chip("k", "cat") };
+  byId("pos-track").append(chips.q, slots, chips.k);
+
+  const other = { q: "k", k: "q" };
+  function place(role, slot) {                        // two words cannot share a slot
+    slot = clamp(slot, 0, SLOTS - 1);
+    if (slot === state[other[role]]) return;
+    stopSlide();
+    state[role] = slot;
+    update();
+  }
+  for (const role of ["q", "k"]) {
+    chips[role].addEventListener("pointerdown", (e) => { chips[role].setPointerCapture(e.pointerId); chips[role].focus({ preventScroll: true }); });
+    chips[role].addEventListener("pointermove", (e) => {
+      if (!chips[role].hasPointerCapture(e.pointerId)) return;
+      const box = slots.getBoundingClientRect();
+      place(role, Math.floor(((e.clientX - box.left) / box.width) * SLOTS));
+    });
+    chips[role].addEventListener("keydown", (e) => {
+      const step = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key];
+      if (step === undefined) return;
+      e.preventDefault();
+      const next = state[role] + step;
+      place(role, next === state[other[role]] ? next + step : next);
+    });
+  }
+  function moveBoth(step) {
+    const room = step > 0 ? SLOTS - 1 - Math.max(state.q, state.k) : Math.min(state.q, state.k);
+    const go = Math.sign(step) * Math.min(Math.abs(step), room);
+    state.q += go; state.k += go;
+    update();
+  }
+
+  /* "Try every place": the pair walks through the text with its gap kept */
+  function stopSlide() { clearInterval(timer); timer = 0; byId("pos-slide").textContent = "Try every place"; }
+  function slide() {
+    if (timer) { stopSlide(); return; }
+    const start = -Math.min(state.q, state.k);
+    const places = SLOTS - Math.abs(state.q - state.k);
+    const first = { q: state.q + start, k: state.k + start };
+    let i = 0;
+    const step = () => { state.q = first.q + i; state.k = first.k + i; i += 1; update(); if (i >= places) stopSlide(); };
+    if (calm()) { while (i < places) step(); return; }
+    byId("pos-slide").textContent = "Stop";
+    timer = setInterval(step, 260);
+    step();
+  }
+
+  /* the arrows */
+  const R = 30;                                       // svg units per 1
+  const plot = s("svg", { viewBox: "-165 -112 330 224", role: "img" });
+  byId("pos-plot").append(plot);
+  const colour = { q: "var(--q)", k: "var(--k)" }, inkOf = { q: "var(--q-ink)", k: "var(--k-ink)" };
+  function drawArrows() {
+    const now = { q: placed(TOY_Q, shown.q, state.mode), k: placed(TOY_K, shown.k, state.mode) };
+    const base = { q: TOY_Q, k: TOY_K }, words = { q: "query of sat", k: "key of cat" };
+    const parts = [s("line", { x1: -108, x2: 108, y1: 0, y2: 0, stroke: "var(--line)" }), s("line", { y1: -108, y2: 108, x1: 0, x2: 0, stroke: "var(--line)" })];
+    for (const r of ["q", "k"]) {
+      const [x, y] = base[r];
+      if (state.mode === "turn") {
+        parts.push(s("circle", { r: Math.hypot(x, y) * R, fill: "none", stroke: colour[r], "stroke-opacity": 0.35 }));
+      }
+      parts.push(arrow(0, 0, x * R, -y * R, `color-mix(in srgb, ${colour[r]} 45%, var(--bench))`, 1.6, true));
+      if (state.mode === "add") parts.push(arrow(x * R, -y * R, now[r][0] * R, -now[r][1] * R, "var(--root)", 1.8));
+    }
+    const a = Object.fromEntries(["q", "k"].map((r) => [r, Math.atan2(now[r][1], now[r][0])]));
+    let between = a.k - a.q;
+    between = Math.atan2(Math.sin(between), Math.cos(between));      // the short way round
+    const at = (angle, r) => `${Math.cos(angle) * r} ${-Math.sin(angle) * r}`;
+    parts.push(s("path", { d: `M0 0L${at(a.q, 24)}A24 24 0 0 ${between > 0 ? 0 : 1} ${at(a.k, 24)}Z`, fill: "#f2a800", "fill-opacity": 0.4 }));
+    for (const r of ["q", "k"]) {
+      const [x, y] = [now[r][0] * R, -now[r][1] * R];
+      parts.push(arrow(0, 0, x, y, colour[r], 3.4), tipLabel(x, y, words[r], inkOf[r]));
+    }
+    plot.replaceChildren(...parts);
+    return Math.abs(between) * 180 / Math.PI;
+  }
+  function turnTo() {                                 // let the arrows turn to their new slots
+    cancelAnimationFrame(frame);
+    const from = { ...shown }, t0 = performance.now(), ms = calm() ? 0 : 320;
+    const step = (t) => {
+      const p = ms ? clamp((t - t0) / ms, 0, 1) : 1;
+      const ease = 1 - (1 - p) ** 3;
+      for (const r of ["q", "k"]) shown[r] = from[r] + (state[r] - from[r]) * ease;
+      drawArrows();
+      if (p < 1) frame = requestAnimationFrame(step);
+    };
+    step(t0 + (ms ? 0 : 1));
+  }
+
+  /* the scores tried so far with this gap */
+  const chart = s("svg", { viewBox: "0 0 400 222", role: "img" });
+  byId("pos-chart").append(chart);
+  function drawChart(gap) {
+    const x = (slot) => 34 + slot * 23.4, y = (score) => 190 - (score + 4) * 13.4;
+    const parts = [];
+    for (const v of [-4, 0, 4, 8]) {
+      parts.push(s("line", { x1: 26, x2: 392, y1: y(v), y2: y(v), stroke: "var(--line)" }),
+        s("text", { x: 20, y: y(v) + 4, "text-anchor": "end", "font-size": 13, class: "quiet" }, short(v)));
+    }
+    for (const i of range(SLOTS)) parts.push(s("text", { x: x(i), y: 206, "text-anchor": "middle", "font-size": 12.5, class: "quiet" }, String(i)));
+    parts.push(s("text", { x: 209, y: 222, "text-anchor": "middle", "font-size": 13, class: "quiet" }, "slot of \"cat\""));
+    for (const mode of ["add", "turn"]) {
+      const list = [...tried[mode]].map((t) => t.split(",").map(Number)).filter(([q, k]) => q - k === gap).sort((a, b) => a[1] - b[1]);
+      const look = mode === "turn" ? { fill: "var(--red)", stroke: "var(--bench)" } : { fill: "var(--bench)", stroke: "var(--muted)" };
+      for (const [q, k] of list) {
+        const score = pairScore(q, k, mode), here = mode === state.mode && k === state.k;
+        parts.push(s("circle", { cx: x(k), cy: y(score), r: here ? 7 : 5, "stroke-width": 2, ...look },
+          s("title", {}, `cat in ${k}, sat in ${q}: score ${num(score)}`)));
+        if (here) parts.push(s("text", { x: x(k), y: y(score) - 12, "text-anchor": "middle", "font-size": 14, "font-weight": 600 }, num(score)));
+      }
+      if (list.length) {
+        parts.push(s("circle", { cx: mode === "turn" ? 40 : 128, cy: 8, r: 5, "stroke-width": 2, ...look }),
+          s("text", { x: mode === "turn" ? 50 : 138, y: 12.5, "font-size": 13 }, mode === "turn" ? "turned" : "added"));
+      }
+    }
+    chart.replaceChildren(...parts);
+    chart.setAttribute("aria-label", `Scores tried with a gap of ${gap} slots`);
+  }
+
+  function update() {
+    const gap = state.q - state.k, mode = state.mode;
+    const q = placed(TOY_Q, state.q, mode), k = placed(TOY_K, state.k, mode);
+    const score = dot(q, k);
+    tried[mode].add(`${state.q},${state.k}`);
+    for (const r of ["q", "k"]) {
+      chips[r].style.left = `${((state[r] + 0.5) / SLOTS) * 100}%`;
+      chips[r].setAttribute("aria-valuenow", state[r]);
+    }
+    for (const m of ["turn", "add"]) byId(`pos-${m}`).setAttribute("aria-pressed", mode === m);
+    const where = gap > 0 ? `${gap} slots after "cat"` : `${-gap} slots before "cat"`;
+    byId("pos-plot-title").textContent = mode === "turn" ? "Every slot turns an arrow by 30\u00b0" : "Every slot adds its own small vector";
+    const how = (v, slot) => (mode === "turn"
+      ? `${vec(v)} turned by ${slot} \u00d7 30\u00b0 = ${slot * DEGREES}\u00b0: ` : `${vec(v)} + position ${slot} ${vec(wave(slot), num)} = `);
+    const cos = clamp(score / (Math.hypot(...q) * Math.hypot(...k)), -1, 1);
+    byId("pos-lines").replaceChildren(
+      h("p", {}, "Gap: ", h("b", {}, String(gap)), ` ("sat" is ${where})`),
+      h("p", {}, "query ", how(TOY_Q, state.q), h("b", { class: "c-q" }, vec(q, num))),
+      h("p", {}, "key ", how(TOY_K, state.k), h("b", { class: "c-k" }, vec(k, num))),
+      h("p", {}, `angle between the arrows: ${num(Math.acos(cos) * 180 / Math.PI, 1)}\u00b0`),
+      h("p", { class: "score" }, "score = ", h("span", { class: "c-q" }, num(q[0])), " \u00d7 ", h("span", { class: "c-k" }, num(k[0])), " + ",
+        h("span", { class: "c-q" }, num(q[1])), " \u00d7 ", h("span", { class: "c-k" }, num(k[1])), " = ", h("b", {}, num(score))));
+    byId("pos-chart-title").textContent = `Scores you have tried with gap ${gap}`.replace("-", MINUS);
+    plot.setAttribute("aria-label", `Query arrow ${vec(q, num)}, key arrow ${vec(k, num)}, score ${num(score)}`);
+    drawChart(gap);
+    turnTo();
+  }
+  const setMode = (mode) => { stopSlide(); state.mode = mode; update(); };
+  byId("pos-turn").addEventListener("click", () => setMode("turn"));
+  byId("pos-add").addEventListener("click", () => setMode("add"));
+  byId("pos-left").addEventListener("click", () => { stopSlide(); moveBoth(-3); });
+  byId("pos-right").addEventListener("click", () => { stopSlide(); moveBoth(3); });
+  byId("pos-slide").addEventListener("click", slide);
+  byId("pos-twelve").addEventListener("click", () => { stopSlide(); Object.assign(state, { q: 12, k: 0, mode: "turn" }); update(); byId("pos-track").scrollIntoView({ block: "center" }); });
+  update();
+}
+
+/* ==================================================================================== 2. one head */
+const WORDS = ["fluffy", "blue", "creature"];
+const FEATURES = ["adjective", "fluffy", "blue", "noun"];
+const X = [[1, 1, 0, 0], [1, 0, 1, 0], [0, 0, 0, 2]];
+const LECTURE_WQ = [[0.5, 0, 0, 1], [0, 0.5, 0.5, 0.5]];
+const LECTURE_WK = [[1, 0, 0, 0], [0, 0.5, 0.5, -0.5]];
+const LECTURE_WV = [[0, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]];
+const apply = (W, e) => W.map((row) => dot(row, e));
+
+/** One attention head. Without matrices every vector is its own query, key and value. */
+function oneHead(WQ, WK, WV) {
+  const Q = X.map((e) => (WQ ? apply(WQ, e) : e)), K = X.map((e) => (WK ? apply(WK, e) : e)), V = X.map((e) => (WV ? apply(WV, e) : e));
+  const dk = Q[0].length;
+  const S = Q.map((q) => K.map((k) => dot(q, k)));
+  const scaled = S.map((row) => row.map((x) => x / Math.sqrt(dk)));
+  const A = scaled.map(softmax);
+  const O = A.map((row) => FEATURES.map((_, c) => sum(row.map((w, j) => w * V[j][c]))));
+  return { Q, K, V, S, scaled, A, O, dk };
+}
+
+function figureOneHead() {
+  const copy = (W) => W.map((row) => [...row]);
+  const state = { WQ: copy(LECTURE_WQ), WK: copy(LECTURE_WK), matrices: true, row: 2 };
+  const lecture = { WQ: LECTURE_WQ, WK: LECTURE_WK };
+  const OWN = [1, 2, 3];                              // the column only this word uses: fluffy, blue, noun
+
+  /* the three words and the two matrices, in the same four columns */
+  const inputs = { WQ: [], WK: [] };
+  const matrixRows = (name) => state[name].map((row, r) => h("tr", {},
+    h("th", { scope: "row" }, `row ${r + 1}`),
+    row.map((value, c) => {
+      const input = h("input", { type: "number", step: 0.5, min: -9, max: 9, value,
+        "aria-label": `${name === "WQ" ? "W Q" : "W K"}, row ${r + 1}, ${FEATURES[c]}` });
+      input.addEventListener("input", () => {
+        const x = input.valueAsNumber;
+        const ok = Number.isFinite(x) && Math.abs(x) <= 9;
+        input.setAttribute("aria-invalid", String(!ok));
+        if (ok) { state[name][r][c] = x; update(input); }
+      });
+      input.addEventListener("blur", () => { input.setAttribute("aria-invalid", "false"); update(); });
+      (inputs[name][r] ??= [])[c] = input;
+      return h("td", { class: "edit" }, input);
+    })));
+  const title = (html, cls, text) => h("tr", { class: "gap" }, h("th", { colspan: 5 }, math(html, cls), text));
+  const matrixPart = h("tbody", {}, title("<i>W<sub>Q</sub></i>", "c-q", " makes the query: what a word asks for"), matrixRows("WQ"),
+    title("<i>W<sub>K</sub></i>", "c-k", " makes the key: how a word is found"), matrixRows("WK"));
+  byId("head-matrices").append(
+    h("table", { class: "matrices" },
+      h("thead", {}, h("tr", {}, h("td", { class: "total", style: "background:none" }), FEATURES.map((f) => h("th", { scope: "col" }, f)))),
+      h("tbody", {}, X.map((e, i) => h("tr", {}, h("th", { scope: "row" }, WORDS[i]), e.map((x) => h("td", {}, String(x)))))),
+      matrixPart),
+    h("p", { class: "small", id: "head-note", style: "margin-top:0.7rem" }, math("<i>W<sub>V</sub></i>", "c-v"),
+      " makes the value, what a word hands over. It stays as in the lecture: it keeps fluffy, blue and noun and drops the adjective number."));
+
+  /* the plane with the chosen word's query and the three keys; dragging a tip changes one column */
+  const plot = s("svg", { viewBox: "-190 -150 380 300", role: "group", "aria-label": "Query and key arrows" });
+  byId("head-plot").append(plot);
+  const back = s("g"), front = s("g");
+  plot.append(back, front);
+  let unit = 38;
+  const handles = [{ kind: "k", word: 0 }, { kind: "k", word: 2 }, { kind: "k", word: 1 }, { kind: "q", word: null }].map((spec) => {
+    const node = s("g", { class: "handle", tabindex: 0, role: "button" },
+      s("circle", { class: "ring", r: spec.word === 0 ? 15 : 11, fill: "var(--bench)", "fill-opacity": 0.85, stroke: spec.kind === "q" ? "var(--q)" : "var(--k)", "stroke-width": 2.5 }),
+      s("circle", { r: 3.5, fill: spec.kind === "q" ? "var(--q)" : "var(--k)" }));
+    front.append(node);
+    const at = () => (spec.kind === "q" ? oneHead(state.WQ, state.WK, LECTURE_WV).Q[state.row] : oneHead(state.WQ, state.WK, LECTURE_WV).K[spec.word]);
+    const moveTo = (x, y) => {
+      const to = [x, y].map((v) => clamp(Math.round(v * 2) / 2, -4, 4));
+      const word = spec.kind === "q" ? state.row : spec.word, W = spec.kind === "q" ? state.WQ : state.WK, c = OWN[word];
+      W.forEach((row, r) => { row[c] = (to[r] - sum(X[word].map((e, j) => (j === c ? 0 : row[j] * e)))) / X[word][c]; });
+      update();
+    };
+    const pointer = (e) => {
+      const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(plot.getScreenCTM().inverse());
+      return [p.x / unit, -p.y / unit];
+    };
+    node.addEventListener("touchstart", (e) => e.preventDefault(), { passive: false });   // a finger drags the tip, not the page
+    let grip = [0, 0];                                // where inside the ring it was grabbed
+    node.addEventListener("pointerdown", (e) => {
+      node.setPointerCapture(e.pointerId);
+      node.focus({ preventScroll: true });
+      const p = pointer(e), tip = at();
+      grip = [p[0] - tip[0], p[1] - tip[1]];
+      e.preventDefault();
+    });
+    node.addEventListener("pointermove", (e) => {
+      if (!node.hasPointerCapture(e.pointerId)) return;
+      const p = pointer(e);
+      moveTo(p[0] - grip[0], p[1] - grip[1]);
+    });
+    node.addEventListener("keydown", (e) => {
+      const step = { ArrowLeft: [-0.5, 0], ArrowRight: [0.5, 0], ArrowUp: [0, 0.5], ArrowDown: [0, -0.5] }[e.key];
+      if (!step) return;
+      e.preventDefault();
+      const [x, y] = at();
+      moveTo(x + step[0], y + step[1]);
+    });
+    return { ...spec, node };
+  });
+
+  function drawPlane(H) {
+    const [q, keys] = [H.Q[state.row], H.K];
+    const reach = Math.max(3.4, ...[q, ...keys].flat().map(Math.abs));
+    unit = 132 / reach;
+    const P = ([x, y]) => [x * unit, -y * unit];
+    const parts = [];
+    const angle = (Math.atan2(-q[1], q[0]) * 180) / Math.PI;
+    if (Math.hypot(...q) > 0) {                        // the side where a key scores above 0
+      parts.push(s("clipPath", { id: "plane-clip" }, s("rect", { x: -186, y: -146, width: 372, height: 292 })),
+        s("g", { "clip-path": "url(#plane-clip)" }, s("rect", { x: 0, y: -400, width: 400, height: 800, transform: `rotate(${angle})`, fill: "var(--q)", "fill-opacity": 0.1 })));
+    }
+    for (const i of range(9).map((v) => v - 4)) {
+      if (Math.abs(i * unit) > 146) continue;
+      parts.push(s("line", { x1: -186, x2: 186, y1: -i * unit, y2: -i * unit, stroke: "var(--line)", "stroke-width": i ? 0.6 : 1.4 }),
+        s("line", { y1: -146, y2: 146, x1: i * unit, x2: i * unit, stroke: "var(--line)", "stroke-width": i ? 0.6 : 1.4 }));
+    }
+    parts.push(...keys.map((k) => arrow(0, 0, ...P(k), "var(--k)", 3)), arrow(0, 0, ...P(q), "var(--q)", 3.6));
+    /* one label per tip; keys at the same place share it */
+    const groups = {};
+    keys.forEach((k, j) => { (groups[k.map((x) => x.toFixed(3))] ??= { at: k, words: [] }).words.push(WORDS[j]); });
+    const labels = [{ at: P(q), text: `query: ${WORDS[state.row]}`, colour: "var(--q-ink)" },
+      ...Object.values(groups).map(({ at, words }) => ({ at: P(at), text: `${words.length > 1 ? "keys" : "key"}: ${words.join(", ")}`, colour: "var(--k-ink)" }))];
+    parts.push(...placeLabels(labels, [q, ...keys].map(P)));
+    back.replaceChildren(...parts);
+    for (const t of handles) {
+      const at = t.kind === "q" ? q : keys[t.word];
+      const [x, y] = P(at);
+      t.node.setAttribute("transform", `translate(${x} ${y})`);
+      t.node.setAttribute("aria-label", `${t.kind === "q" ? `query of ${WORDS[state.row]}` : `key of ${WORDS[t.word]}`} at ${vec(at)}, arrow keys move it`);
+    }
+  }
+
+  /* three grids: scores, weights, output */
+  const cells = { scaled: [], A: [], O: [] }, picks = [], trs = [];
+  const smallGrid = (key, caption, columns, withPick) => h("div", {}, h("table", {}, h("caption", { class: "small", style: "text-align:left;padding-bottom:.3rem" }, caption),
+    h("thead", {}, h("tr", {}, h("td", { style: "background:none" }), columns.map((c) => h("th", { scope: "col" }, c)))),
+    h("tbody", {}, WORDS.map((word, i) => {
+      cells[key][i] = columns.map(() => h("td", { class: key === "A" ? "heat" : key === "O" ? "out" : "" }));
+      const pick = h("button", { type: "button", class: "pick", onclick: () => { state.row = i; update(); } }, word);
+      picks.push([pick, i]);
+      const tr = h("tr", {}, h("th", { scope: "row" }, pick), cells[key][i]);
+      trs.push([tr, i]);
+      return tr;
+    }))));
+  const divided = h("span");
+  byId("head-grids").append(
+    smallGrid("scaled", divided, WORDS), smallGrid("A", h("span", {}, "weight: softmax of the row"), WORDS),
+    smallGrid("O", h("span", {}, "output: the values, weighted and added"), FEATURES));
+
+  function update(typing) {
+    const M = state.matrices;
+    const H = M ? oneHead(state.WQ, state.WK, LECTURE_WV) : oneHead(null, null, null);
+    const same = (name) => state[name].every((row, r) => row.every((x, c) => Math.abs(x - lecture[name][r][c]) < 1e-9));
+    const isLecture = M && same("WQ") && same("WK");
+    byId("head-lecture").setAttribute("aria-pressed", isLecture);
+    byId("head-none").setAttribute("aria-pressed", !M);
+    byId("head-status").textContent = isLecture ? "These are the lecture's numbers." : M ? "Your own numbers: red frames mark what differs from the lecture." : "";
+    for (const name of ["WQ", "WK"]) inputs[name].forEach((row, r) => row.forEach((input, c) => {
+      const value = state[name][r][c];
+      if (input !== typing) input.value = String(Math.round(value * 1000) / 1000);
+      input.classList.toggle("changed", Math.abs(value - lecture[name][r][c]) > 1e-9);
+      input.disabled = !M;
+    }));
+    matrixPart.style.display = byId("head-note").style.display = plot.style.display = M ? "" : "none";
+    byId("head-plot-title").textContent = M ? "Drag the arrow tips" : "Every word is its own query, key and value";
+    byId("head-plot-note").textContent = M
+      ? "In the tinted half, a key scores above 0 with this query. Dragging a tip changes the matrix column that only this word uses."
+      : "The first toy of LLM-4. The score only asks \"who is like me?\", so the diagonal wins: every word gives itself the most.";
+    if (M) drawPlane(H);
+
+    divided.replaceChildren("score: query \u00b7 key, divided by ", math(`<span class="root"><b class=\"rad\">\u221a</b><span>${H.dk}</span></span>`));
+    H.scaled.forEach((row, i) => row.forEach((x, j) => {
+      cells.scaled[i][j].textContent = num(x);
+      cells.A[i][j].textContent = num(H.A[i][j]);
+      paint(cells.A[i][j], H.A[i][j]);
+    }));
+    H.O.forEach((row, i) => row.forEach((x, c) => { cells.O[i][c].textContent = num(x); cells.O[i][c].style.setProperty("--w", clamp(Math.abs(x), 0, 1).toFixed(3)); }));
+    for (const [pick, i] of picks) pick.setAttribute("aria-pressed", i === state.row);
+    for (const [tr, i] of trs) tr.classList.toggle("chosen", i === state.row);
+
+    /* the arithmetic of the chosen row */
+    const i = state.row, q = H.Q[i];
+    byId("head-work-title").textContent = `${WORDS[i]} asks, step by step`;
+    const e = H.scaled[i].map(Math.exp), total = sum(e);
+    const product = (k) => q.flatMap((x, d) => [d ? " + " : "", h("span", { class: "c-q" }, short(x)), "\u00a0\u00d7\u00a0", h("span", { class: "c-k" }, short(k[d]))]);
+    byId("head-work").replaceChildren(workTable(`query ${vec(q)}`, WORDS, [
+      { name: "query \u00b7 key", cells: WORDS.map((_, j) => h("span", {}, product(H.K[j]), " = ", h("b", {}, short(H.S[i][j])))) },
+      { name: h("span", {}, "divided by ", math(`<span class="root"><b class=\"rad\">\u221a</b><span>${H.dk}</span></span>`)), cells: H.scaled[i].map((x) => num(x)) },
+      { name: math("<i>e</i><sup>score</sup>"), cells: e.map((x) => num(x)), total: num(total) },
+      { name: "divided by the sum: weight", cells: H.A[i].map((x) => num(x)), weights: H.A[i], total: "1" },
+      { name: "value", cells: H.V.map((v) => h("span", { class: "c-v" }, vec(v))) },
+      { name: "weight \u00d7 value", cells: H.V.map((v, j) => vec(v.map((x) => x * H.A[i][j]))), total: h("b", {}, vec(H.O[i])) },
+    ], "sum"));
+  }
+  const setAll = (WQ, WK, matrices) => { Object.assign(state, { WQ: copy(WQ), WK: copy(WK), matrices }); update(); };
+  byId("head-lecture").addEventListener("click", () => setAll(LECTURE_WQ, LECTURE_WK, true));
+  byId("head-none").addEventListener("click", () => setAll(LECTURE_WQ, LECTURE_WK, false));
+  byId("head-answer").addEventListener("click", () => {
+    const WK = copy(LECTURE_WK);
+    WK[0][2] = -3;
+    state.row = 2;
+    setAll(LECTURE_WQ, WK, true);
+    byId("head-matrices").scrollIntoView({ block: "center" });
+  });
+  update();
+}
+
+/* ==================================================================================== 3. sqrt(d_k) */
+const LONGEST = DATA.sqrtDk.stops.at(-1);
+/** Query and keys of a draw: draw 1 comes from the slides' own numbers, later draws from seeds 510, 511 ... */
+function randomVectors(draw) {
+  const rows = DATA.sqrtDk.keys + 1;
+  if (draw === 1) {
+    const all = new Float32Array(bytes(DATA.sqrtDk.vectors).buffer);
+    return range(rows).map((r) => all.subarray(r * LONGEST, (r + 1) * LONGEST));
+  }
+  const normal = seeded(508 + draw);
+  return range(rows).map(() => Float32Array.from({ length: LONGEST }, normal));
+}
+/** Raw scores of the five keys when a vector has dk numbers (its first dk ones). */
+function rawScores(vectors, dk) {
+  const [q, ...keys] = vectors;
+  return keys.map((k) => { let total = 0; for (let i = 0; i < dk; i += 1) total += q[i] * k[i]; return total; });
+}
+
+function figureSqrtDk() {
+  const { stops, slope } = DATA.sqrtDk;
+  const state = { stop: 6, draw: 1, vectors: randomVectors(1) };
+  const slider = byId("dk-slider");
+  slider.value = state.stop;
+
+  const panel = (colour) => {
+    const title = h("h3"), svg = s("svg", { viewBox: "0 0 400 215", role: "img" }), note = h("p", { class: "small num", style: "margin-top:.4rem" });
+    byId("dk-bars").append(h("div", {}, title, svg, note));
+    return { title, svg, note, colour };
+  };
+  const raw = panel("var(--red)"), scaled = panel("var(--q)");
+
+  function drawBars(p, scores, weights) {
+    const y = (w) => 170 - w * 145;
+    p.svg.replaceChildren(
+      s("line", { x1: 10, x2: 390, y1: 170, y2: 170, stroke: "var(--grey)" }),
+      ...weights.flatMap((w, j) => {
+        const x = 48 + j * 76, top = y(w), tall = 170 - top, r = Math.min(4, tall);
+        return [
+          s("path", { d: `M${x - 24} 170V${top + r}Q${x - 24} ${top} ${x - 24 + r} ${top}H${x + 24 - r}Q${x + 24} ${top} ${x + 24} ${top + r}V170Z`, fill: p.colour },
+            s("title", {}, `key ${j + 1}: score ${num(scores[j])}, weight ${num(w, 4)}`)),
+          s("text", { x, y: top - 7, "text-anchor": "middle", "font-size": 15, "font-weight": 600 }, num(w)),
+          s("text", { x, y: 189, "text-anchor": "middle", "font-size": 13 }, `key ${j + 1}`),
+          s("text", { x, y: 207, "text-anchor": "middle", "font-size": 13, class: "quiet" }, num(scores[j], 1)),
+        ];
+      }));
+    p.svg.setAttribute("aria-label", `Weights of the five keys: ${weights.map((w) => num(w)).join(", ")}`);
+  }
+
+  const slopeSvg = s("svg", { viewBox: "0 0 760 215", role: "img" });
+  byId("dk-slope").append(slopeSvg);
+  function drawSlope() {
+    const narrow = byId("dk-slope").clientWidth < 520;
+    const W = narrow ? 400 : 760, right = W - 14, left = 46;
+    slopeSvg.setAttribute("viewBox", `0 0 ${W} 215`);
+    const x = (i) => left + (i * (right - left)) / (stops.length - 1), y = (v) => 172 - v * 960;
+    const line = (values) => values.map((v, i) => `${i ? "L" : "M"}${x(i)} ${y(v)}`).join("");
+    const parts = [0, 0.05, 0.1, 0.15].flatMap((v) => [
+      s("line", { x1: left, x2: right, y1: y(v), y2: y(v), stroke: "var(--line)" }),
+      s("text", { x: left - 7, y: y(v) + 4, "text-anchor": "end", "font-size": 12, class: "quiet" }, short(v))]);
+    stops.forEach((d, i) => { if (!narrow || i % 2 === 0) parts.push(s("text", { x: x(i), y: 190, "text-anchor": "middle", "font-size": 12, class: "quiet" }, String(d))); });
+    parts.push(s("text", { x: (left + right) / 2, y: 209, "text-anchor": "middle", "font-size": 12, class: "quiet" }, "numbers per query and key"));
+    const i = state.stop;
+    parts.push(s("line", { x1: x(i), x2: x(i), y1: 14, y2: 172, stroke: "var(--ink)", "stroke-width": 1 }));
+    const label = (values, colour, text, height) => {
+      const end = i > stops.length - 3, side = end ? -1 : 1;
+      parts.push(s("path", { d: line(values), fill: "none", stroke: colour, "stroke-width": 2.5 }),
+        ...values.map((v, j) => s("circle", { cx: x(j), cy: y(v), r: j === i ? 6 : 3, fill: colour, stroke: "var(--bench)", "stroke-width": j === i ? 2 : 0 }, s("title", {}, `d_k = ${stops[j]}, ${text}: ${num(v, 3)}`))),
+        s("text", { class: "halo", x: x(i) + side * 11, y: height, "font-size": 14, "font-weight": 600, "text-anchor": end ? "end" : "start" }, `${text}: ${num(values[i], 3)}`));
+    };
+    label(slope.scaled, "var(--q)", "divided", y(slope.scaled[i]) - 9);
+    label(slope.raw, "var(--red)", "not divided", i <= 2 ? 160 : y(slope.raw[i]) - (narrow ? 30 : 15));   // on the left the line is steep: stay below it
+    slopeSvg.replaceChildren(...parts);
+    slopeSvg.setAttribute("aria-label", `Average slope at d_k = ${stops[i]}: ${slope.raw[i]} without the division, ${slope.scaled[i]} with it`);
+  }
+
+  function update() {
+    const dk = stops[state.stop], root = Math.sqrt(dk);
+    const rawS = rawScores(state.vectors, dk), scaledS = rawS.map((x) => x / root);
+    byId("dk-value").textContent = whole(dk);
+    slider.setAttribute("aria-valuetext", `d_k = ${dk}`);
+    raw.title.textContent = "Not divided: softmax(q \u00b7 k)";
+    scaled.title.replaceChildren(`Divided by `, math(`<span class="root"><b class=\"rad\">\u221a</b><span>${dk}</span></span> = ${short(root)}`));
+    drawBars(raw, rawS, softmax(rawS));
+    drawBars(scaled, scaledS, softmax(scaledS));
+    const biggest = (scores) => `Scores under the keys, biggest weight ${num(Math.max(...softmax(scores)))}.`;
+    raw.note.textContent = biggest(rawS);
+    scaled.note.textContent = biggest(scaledS);
+    byId("dk-draw").textContent = `Another random draw (now ${state.draw})`;
+    drawSlope();
+  }
+  slider.addEventListener("input", () => { state.stop = Number(slider.value); update(); });
+  byId("dk-draw").addEventListener("click", () => { state.draw += 1; state.vectors = randomVectors(state.draw); update(); });
+  window.addEventListener("resize", drawSlope);
+  update();
+}
+
+/* ==================================================================================== 4. masks */
+const MASK_WORDS = ["a", "fluffy", "blue", "creature", "roamed"];
+const PAD_WORDS = ["the", "cat", "sat", "[PAD]", "[PAD]"];
+const MASKS = { none: () => false, causal: (i, j) => j > i, padding: (i, j) => j > 2 };
+const makeMask = (name) => range(5).map((i) => range(5).map((j) => MASKS[name](i, j)));
+const maskedWeights = (scores, blocked) => scores.map((row, i) => softmax(row.map((x, j) => (blocked[i][j] ? -Infinity : x))));
+
+function figureMask() {
+  const state = { scores: DATA.maskScores, blocked: makeMask("none"), name: "none", row: 1, seed: 0 };
+  const words = () => (state.name === "padding" ? PAD_WORDS : MASK_WORDS);
+  const heads = [], picks = [], rows = [], scoreCells = [], weightCells = [];
+
+  const grid = (corner, cellOf) => h("table", { class: "grid5" },
+    h("thead", {}, h("tr", {}, h("td", { class: "corner", style: "background:none" }, h("span", { class: "visually-hidden" }, corner)),
+      range(5).map((j) => { const th = h("th", { scope: "col" }); heads.push([th, j]); return th; }))),
+    h("tbody", {}, range(5).map((i) => {
+      const pick = h("button", { type: "button", class: "pick", onclick: () => { state.row = i; update(); } });
+      picks.push([pick, i]);
+      const tr = h("tr", {}, h("th", { scope: "row" }, pick), range(5).map((j) => cellOf(i, j)));
+      rows.push([tr, i]);
+      return tr;
+    })));
+  byId("mask-scores").append(grid("who looks, at whom", (i, j) => {
+    const b = h("button", { type: "button", class: "cellbtn", onclick: () => {
+      state.blocked[i][j] = !state.blocked[i][j];
+      if (state.name !== "padding") state.name = Object.keys(MASKS).find((m) => m !== "padding" && String(makeMask(m)) === String(state.blocked)) ?? "own";
+      state.row = i;
+      update();
+    } });
+    scoreCells.push(b);
+    return h("td", {}, b);
+  }));
+  gridKeys(scoreCells, 5);
+  byId("mask-weights").append(grid("weights", (i, j) => { const td = h("td", { class: "heat" }); weightCells.push(td); return td; }));
+
+  function update() {
+    const names = words(), A = maskedWeights(state.scores, state.blocked), isPad = state.name === "padding";
+    heads.forEach(([th, j]) => { th.textContent = names[j]; });
+    picks.forEach(([b, i]) => { b.textContent = names[i]; b.setAttribute("aria-pressed", i === state.row); });
+    rows.forEach(([tr, i]) => { tr.classList.toggle("chosen", i === state.row); tr.classList.toggle("thrown", isPad && i > 2); });
+    scoreCells.forEach((b, n) => {
+      const [i, j] = [Math.floor(n / 5), n % 5], off = state.blocked[i][j];
+      b.classList.toggle("blocked", off);
+      b.replaceChildren(off ? h("b", {}, num(-Infinity)) : num(state.scores[i][j], 1));
+      b.setAttribute("aria-pressed", off);
+      b.setAttribute("aria-label", `${names[i]} looks at ${names[j]}: ${off ? "blocked" : `score ${num(state.scores[i][j], 1)}`}`);
+    });
+    weightCells.forEach((td, n) => {
+      const [i, j] = [Math.floor(n / 5), n % 5], w = A[i][j];
+      td.textContent = state.blocked[i][j] && !Number.isNaN(w) ? "0" : num(w);
+      td.classList.toggle("c-red", Number.isNaN(w));
+      paint(td, w);
+    });
+    document.querySelectorAll("[data-mask]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mask === state.name));
+    byId("mask-lecture").disabled = state.scores === DATA.maskScores;
+    const broken = A.map((row, i) => (Number.isNaN(row[0]) ? `"${names[i]}"` : null)).filter(Boolean);
+    byId("mask-status").textContent = broken.length
+      ? `Row ${broken.join(", ")} is fully blocked: softmax would divide 0 by 0, and the row is not a number (NaN).`
+      : { none: "Every word looks at every word, also at the ones after it.",
+          causal: `Every cell above the diagonal gets ${num(-Infinity)}: a word sees itself and the words before it.`,
+          padding: `A shorter sentence, filled up with [PAD]. Nobody may look at [PAD]; the pale rows are thrown away. The toy scores stay the same.`,
+          own: "Your own mask." }[state.name];
+
+    /* the chosen row, worked out */
+    const i = state.row, row = state.scores[i], off = state.blocked[i], open = softmax(row);
+    byId("mask-work-title").textContent = `The row of "${names[i]}", worked out`;
+    const e = row.map((x, j) => (off[j] ? 0 : Math.exp(x)));
+    byId("mask-work").replaceChildren(workTable("", names, [
+      { name: "score plus mask", cells: row.map((x, j) => (off[j] ? num(-Infinity) : num(x, 1))) },
+      { name: math("<i>e</i><sup>score</sup>"), cells: e.map((x) => (x ? num(x) : "0")), total: num(sum(e)) },
+      { name: "divided by the sum: weight", cells: A[i].map((w, j) => (off[j] && !Number.isNaN(w) ? "0" : num(w))), weights: A[i], total: Number.isNaN(A[i][0]) ? "NaN" : "1" },
+      { name: "without any mask", cells: open.map((w) => num(w)), weights: open, total: "1" },
+    ], "sum"));
+  }
+  document.querySelectorAll("[data-mask]").forEach((b) => b.addEventListener("click", () => {
+    state.name = b.dataset.mask;
+    state.blocked = makeMask(state.name);
+    update();
+  }));
+  byId("mask-random").addEventListener("click", () => {
+    state.seed += 1;
+    const normal = seeded(509 + state.seed);
+    state.scores = range(5).map(() => range(5).map(() => Math.round(normal() * 10) / 10 + 0));
+    update();
+  });
+  byId("mask-lecture").addEventListener("click", () => { state.scores = DATA.maskScores; update(); });
+  update();
+}
+
+/* ==================================================================================== 5. GPT-2's heads */
+/** One sentence with its weights: at(layer 1-12, head 0-11, query, key), and three numbers per head. */
+function loadSentence(raw) {
+  const w = bytes(raw.weights), n = raw.tokens.length;
+  if (w.length !== 144 * n * n) throw new Error(`${raw.id}: ${w.length} weights for ${n} tokens`);
+  const at = (layer, head, q, k) => w[(((layer - 1) * 12 + head) * n + q) * n + k] / 255;
+  const later = range(n).slice(1);                    // the first token has only itself to look at
+  const mean = (f) => sum(later.map(f)) / later.length;
+  const stats = range(144).map((i) => {
+    const [l, d] = [Math.floor(i / 12) + 1, i % 12];
+    return {
+      previous: mean((q) => at(l, d, q, q - 1)),
+      first: mean((q) => at(l, d, q, 0)),
+      entropy: mean((q) => -sum(range(n).map((k) => at(l, d, q, k)).filter((x) => x > 0).map((x) => x * Math.log(x)))),
+    };
+  });
+  return { ...raw, n, at, stats };
+}
+const SENTENCES = DATA.gpt2.map(loadSentence);
+const STATS = {
+  previous: { name: "weight on the previous token", top: () => 1, digits: 2 },
+  first: { name: "weight on the first token", top: () => 1, digits: 2 },
+  entropy: { name: "entropy: how spread out it looks", top: (n) => Math.log(n), digits: 1 },
+};
+/* per sentence: a note, and stops of [layer, head, asking token, token it listens to, what it shows] */
+const TOURS = {
+  creature: { note: "The three heads of the slide \"Three real heads, one sentence\".", stops: [
+    [6, 2, 3, 1, "creature finds fluffy"], [5, 11, 4, 3, "always the token before"], [6, 1, 3, 0, "always the first token"]] },
+  pronoun: { note: "The same head sends \"it\" and \"eat\" to \"cat\". Would you call it a pronoun head?", stops: [
+    [5, 3, 6, 1, "it finds cat"], [5, 3, 4, 1, "eat finds cat"], [5, 11, 6, 5, "always the token before"]] },
+  repeat: { note: "The two patterns of the slide \"Heads team up: the induction head\", in real heads.", stops: [
+    [6, 5, 6, 3, "plays finds what followed plays last time"], [9, 6, 6, 3, "the same, later in the model"], [5, 11, 6, 5, "always the token before"]] },
+  donkey: { note: "The LLM-4 sentence: 6 words, 9 tokens.", stops: [
+    [5, 3, 8, 6, "coming finds spring"], [4, 2, 4, 2, "die finds don"], [5, 11, 4, 3, "always the token before"]] },
+};
+
+function figureGpt2() {
+  const state = { text: SENTENCES[0], layer: 6, head: 2, word: 3, stat: "previous" };
+  const pickText = byId("gpt-sentence"), pickStat = byId("gpt-stat");
+  pickText.append(...SENTENCES.map((t) => h("option", { value: t.id }, t.text)));
+  pickStat.append(...Object.entries(STATS).map(([id, st]) => h("option", { value: id }, st.name)));
+  const token = (t) => (t.startsWith(" ") ? [h("span", { class: "space" }, "\u2423"), t.slice(1)] : [t]);
+  const plain = (t) => t.trim();
+
+  /* the 12 x 12 map */
+  const cells = range(144).map((i) => h("button", { type: "button", class: "cellbtn heat", role: "gridcell",
+    onclick: () => { state.layer = Math.floor(i / 12) + 1; state.head = i % 12; update(); },
+    onpointerenter: () => describe(i), onpointerleave: () => describe(selected()), onfocus: () => describe(i), onblur: () => describe(selected()) }));
+  gridKeys(cells, 12);
+  const selected = () => (state.layer - 1) * 12 + state.head;
+  const ramp = h("div", { class: "legend num", style: "margin-top:.6rem" });
+  byId("gpt-map").append(
+    h("div", { class: "small" }, "head (across), layer (down)"),
+    h("div", { class: "map", role: "grid", "aria-label": "All 144 heads: 12 layers down, 12 heads across" },
+      h("div", { role: "row", style: "display:contents" }, h("span", {}), range(12).map((d) => h("span", { class: "lab", role: "columnheader" }, String(d)))),
+      range(12).map((l) => h("div", { role: "row", style: "display:contents" }, h("span", { class: "lab", role: "rowheader" }, String(l + 1)), cells.slice(l * 12, l * 12 + 12)))),
+    ramp);
+  function describe(i) {
+    const st = state.text.stats[i];
+    byId("gpt-hover").textContent = `Layer ${Math.floor(i / 12) + 1}, head ${i % 12}: previous token ${num(st.previous)}, first token ${num(st.first)}, entropy ${num(st.entropy, 1)}`;
+  }
+
+  /* one head: the asking words, the lines, the bars */
+  const listen = byId("gpt-listen"), ROW = 32;
+  let askers = [], bars = [], lines = null;
+  function layoutWords() {
+    const { tokens, n } = state.text;
+    askers = tokens.map((t, q) => h("button", { type: "button", onclick: () => choose(q), onfocus: () => choose(q),
+      onpointerenter: (e) => { if (e.pointerType === "mouse") choose(q); } }, token(t)));
+    lines = s("svg", { viewBox: `0 0 100 ${n * ROW}`, preserveAspectRatio: "none", style: `height:${n * 2}rem`, "aria-hidden": "true" });
+    bars = tokens.map((t) => {
+      const fillBar = h("span", { class: "fill" }), value = h("span", { class: "num" });
+      return { row: h("div", { class: "bar" }, h("span", { class: "name" }, token(t)), h("span", { class: "track-line" }, fillBar, value)), fillBar, value };
+    });
+    listen.replaceChildren(h("div", {}, askers.map((b) => h("div", { class: "tok" }, b))), lines, h("div", {}, bars.map((b) => b.row)));
+  }
+  function choose(q) { if (q !== state.word) { state.word = q; drawHead(); } }
+  function drawHead() {
+    const { text, layer, head, word } = state, { n, tokens, at } = text;
+    const mid = (i) => (i + 0.5) * ROW;
+    const path = (q, k) => `M0 ${mid(q)}C50 ${mid(q)} 50 ${mid(k)} 100 ${mid(k)}`;
+    const strands = [];
+    for (const q of range(n)) for (const k of range(q + 1)) {
+      const a = at(layer, head, q, k);
+      if (q !== word && a > 0.04) strands.push(s("path", { d: path(q, k), fill: "none", stroke: "var(--grey)", "stroke-opacity": 0.12 + 0.3 * a, "stroke-width": 0.5 + 4 * a, "vector-effect": "non-scaling-stroke" }));
+    }
+    for (const k of range(word + 1)) {
+      const a = at(layer, head, word, k);
+      if (a > 0.005) strands.push(s("path", { d: path(word, k), fill: "none", stroke: "var(--q)", "stroke-opacity": 0.35 + 0.65 * a, "stroke-width": 0.8 + 8 * a, "vector-effect": "non-scaling-stroke" }));
+    }
+    lines.replaceChildren(...strands);
+    askers.forEach((b, q) => b.setAttribute("aria-pressed", q === word));
+    bars.forEach((bar, k) => {
+      const hidden = k > word, a = at(layer, head, word, k);
+      bar.row.classList.toggle("hidden", hidden);
+      bar.fillBar.style.display = hidden ? "none" : "";
+      bar.fillBar.style.width = `calc((100% - 3rem) * ${a.toFixed(3)})`;
+      bar.value.textContent = hidden ? "masked" : num(a);
+    });
+    byId("gpt-title").textContent = `Layer ${layer}, head ${head}: "${plain(tokens[word])}" listens to`;
+  }
+
+  function drawMap() {
+    const st = STATS[state.stat], top = st.top(state.text.n);
+    cells.forEach((c, i) => {
+      const value = state.text.stats[i][state.stat];
+      paint(c, value / top);
+      c.setAttribute("aria-label", `layer ${Math.floor(i / 12) + 1}, head ${i % 12}, ${num(value, st.digits)}`);
+      c.setAttribute("aria-selected", i === selected());
+      c.tabIndex = i === selected() ? 0 : -1;
+    });
+    ramp.replaceChildren(h("span", {}, "0", h("span", { class: "ramp" }), num(top, st.digits).replace("1.00", "1")), h("span", {}, st.name.split(":")[0]));
+    describe(selected());
+  }
+  function drawTour() {
+    const { note, stops } = TOURS[state.text.id];
+    byId("gpt-tour-note").textContent = note;
+    byId("gpt-tour").replaceChildren(...stops.map(([layer, head, q, k, what]) => h("button", { type: "button", class: "btn",
+      onclick: () => { Object.assign(state, { layer, head, word: q }); update(); } },
+      `${what} (layer ${layer}, head ${head}): ${num(state.text.at(layer, head, q, k))}`)));
+  }
+  function update() { drawMap(); drawHead(); }
+  pickText.addEventListener("change", () => {
+    state.text = SENTENCES.find((t) => t.id === pickText.value);
+    const [layer, head, q] = TOURS[state.text.id].stops[0];
+    Object.assign(state, { layer, head, word: q });
+    layoutWords(); drawTour(); update();
+  });
+  pickStat.addEventListener("change", () => { state.stat = pickStat.value; drawMap(); });
+  byId("gpt-answer").addEventListener("click", () => {
+    pickText.value = "creature"; pickText.dispatchEvent(new Event("change"));
+    pickStat.value = "first"; pickStat.dispatchEvent(new Event("change"));
+    byId("gpt-map").scrollIntoView({ block: "center" });
+  });
+  layoutWords(); drawTour(); update();
+}
+
+/* ==================================================================================== 6. the KV cache */
+/** Token vectors pushed through the model to write m tokens after a prompt of n. */
+const vectorsPlain = (n, m) => m * n + (m * (m - 1)) / 2;
+const vectorsCached = (n, m) => n + m - 1;
+
+/** The writing loop. Each pass reads the whole text so far and writes one token; `kept` K and V come from the cache. */
+function writingLoop() {
+  const { prompt, extra } = DATA.cache;
+  const loop = { passes: [], extra: false, usable: 0 };
+  const reuse = () => {                               // the cache holds the last pass; it only fits the same beginning
+    const last = loop.passes.at(-1);
+    return last && last.extra === loop.extra ? last.read : 0;
+  };
+  loop.usableNow = reuse;
+  loop.textLength = () => (loop.extra ? extra.length : 0) + prompt.length + loop.passes.length;
+  loop.step = () => {
+    const read = loop.textLength(), kept = reuse();
+    loop.passes.push({ extra: loop.extra, read, kept, pushed: read - kept });
+  };
+  loop.plain = () => sum(loop.passes.map((p) => p.read));
+  loop.cached = () => sum(loop.passes.map((p) => p.pushed));
+  return loop;
+}
+
+function figureCache() {
+  const { prompt, new: written, extra } = DATA.cache;
+  const MAX = 7;
+  let loop = writingLoop();
+  byId("kv-first").textContent = written[0].trim();
+  const swatch = (attrs) => h("span", { class: "swatch", ...attrs });
+  const LOOK = {
+    fresh: { fill: "var(--q)", stroke: "var(--q)" },
+    again: { stroke: "var(--red)" },                  // hatched, see drawLane
+    kept: { fill: "color-mix(in srgb, var(--v) 16%, var(--cell))", stroke: "var(--v)" },
+  };
+  byId("kv-legend").append(
+    h("span", {}, swatch({ style: "background:var(--q)" }), "computed for the first time"),
+    h("span", {}, swatch({ style: "background:repeating-linear-gradient(135deg,var(--red) 0 3px,color-mix(in srgb,var(--red) 45%,var(--cell)) 3px 5px);border:1px solid var(--red)" }), "computed again"),
+    h("span", {}, swatch({ style: "background:color-mix(in srgb,var(--v) 16%,var(--cell));border:1.5px solid var(--v)" }), "kept in the cache, not computed"));
+
+  /** One lane: rows are passes, columns are tokens. */
+  function drawLane(target, cached) {
+    const shift = loop.extra || loop.passes.some((p) => p.extra) ? extra.length : 0;
+    const tokens = [...(shift ? extra : []), ...prompt, ...written.slice(0, loop.passes.length)];
+    const cols = shift + prompt.length + Math.max(loop.passes.length, 3) - 1;
+    const W = clamp(target.clientWidth, 300, 470), left = 46, right = 28, top = 72, ROW = 25;
+    const cw = Math.min(40, (W - left - right) / cols), hatch = cached ? "hatch-cached" : "hatch-plain";
+    const parts = [s("defs", {}, s("pattern", { id: hatch, width: 6, height: 6, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" },
+      s("rect", { width: 6, height: 6, fill: "color-mix(in srgb, var(--red) 45%, var(--cell))" }), s("rect", { width: 3.4, height: 6, fill: "var(--red)" })))];
+    tokens.slice(0, cols).forEach((t, j) => {
+      const isExtra = j < shift, isNew = j >= shift + prompt.length;
+      parts.push(s("text", { transform: `translate(${left + (j + 0.5) * cw + 3} ${top - 8}) rotate(-55)`, "font-size": 13, "font-weight": isNew || isExtra ? 600 : 400,
+        style: `fill:${isExtra ? "var(--red-ink)" : isNew ? "var(--q-ink)" : "var(--ink)"}` }, t.trim()));
+    });
+    const seen = new Set();                           // columns whose token went through the model before
+    loop.passes.forEach((p, i) => {
+      const y = top + i * ROW, from = p.extra ? 0 : shift;
+      parts.push(s("text", { x: 0, y: y + 16, "font-size": 12.5, class: "quiet" }, `pass ${i + 1}`));
+      for (const c of range(p.read)) {
+        const kind = cached && c < p.kept ? "kept" : seen.has(from + c) ? "again" : "fresh";
+        parts.push(s("rect", { x: left + (from + c) * cw + 1, y: y + 1, width: cw - 2, height: ROW - 3, rx: 2, "stroke-width": 1.2,
+          stroke: LOOK[kind].stroke, fill: kind === "again" ? `url(#${hatch})` : LOOK[kind].fill }));
+        seen.add(from + c);
+      }
+      parts.push(s("text", { x: left + (from + p.read) * cw + 6, y: y + 17, "font-size": 14, "font-weight": 600 }, String(cached ? p.pushed : p.read)));
+    });
+    const pushed = loop.passes.map((p) => (cached ? p.pushed : p.read));
+    target.replaceChildren(s("svg", { viewBox: `0 0 ${W} ${top + Math.max(loop.passes.length, 4) * ROW + 4}`, role: "img", "aria-label": `Token vectors per pass: ${pushed.join(", ")}` }, parts));
+    return pushed;
+  }
+
+  const name = (i) => written[i - 1].trim();          // the token that pass i wrote
+  function update() {
+    const g = loop.passes.length, last = loop.passes.at(-1);
+    for (const [cached, id] of [[false, "kv-plain"], [true, "kv-cached"]]) {
+      const pushed = drawLane(byId(id), cached);
+      byId(`${id}-sum`).replaceChildren(h("span", { class: "count" }, String(sum(pushed))), ` token vectors${pushed.length > 1 ? ` = ${pushed.join(" + ")}` : ""}`);
+    }
+    byId("kv-next").disabled = g >= MAX;
+    byId("kv-extra").checked = loop.extra;
+    const usable = loop.usableNow(), length = loop.textLength();
+    const status = byId("kv-status");
+    status.classList.toggle("c-red", usable === 0);
+    if (g >= MAX) status.textContent = `${g} passes, ${g} tokens written. Compare the two counters.`;
+    else if (usable === 0) {
+      status.textContent = `The cache holds K and V of ${last.read} tokens, and none of them fits any more: the text now starts differently. The next pass computes all ${length}.`;
+    } else {
+      const how = g === 1 ? `Pass 1 read the ${last.read} prompt tokens and wrote "${name(g)}".`
+        : `Pass ${g} read ${last.read} tokens and wrote "${name(g)}". Without a cache all ${last.read} went through the model, with a cache ${last.kept ? `only "${name(g - 1)}"` : "too: nothing in it fitted the new beginning"}.`;
+      status.textContent = `${how} The text is now ${length} tokens long.`;
+    }
+  }
+  function reset() { loop = writingLoop(); loop.step(); update(); }
+  byId("kv-next").addEventListener("click", () => { loop.step(); update(); });
+  byId("kv-reset").addEventListener("click", reset);
+  byId("kv-extra").addEventListener("change", (e) => { loop.extra = e.target.checked; update(); });
+
+  /* your own n and m */
+  const inputs = [byId("kv-n"), byId("kv-m")];
+  function big() {
+    const values = inputs.map((x) => x.valueAsNumber);
+    const fine = inputs.map((x, i) => Number.isInteger(values[i]) && values[i] >= 1 && values[i] <= Number(x.max));
+    inputs.forEach((x, i) => x.setAttribute("aria-invalid", !fine[i]));
+    if (!fine.every(Boolean)) { byId("kv-big").replaceChildren(h("span", { class: "c-red" }, "Give two whole numbers, 1 or more.")); return; }
+    const [n, m] = values, plain = vectorsPlain(n, m), cached = vectorsCached(n, m);
+    const bar = (value, colour) => h("div", { class: "bar" }, h("span", { class: "fill", style: `width:calc((100% - ${whole(plain).length + 2}ch) * ${value / plain});background:${colour}` }), h("b", {}, whole(value)));
+    byId("kv-big").replaceChildren(h("span", {}, "no cache"), bar(plain, "var(--red)"), h("span", {}, "cache"), bar(cached, "var(--q)"),
+      h("span", {}), h("span", { class: "small" }, m === 1 ? "The same: with one new token there is nothing to reuse." : `${short(plain / cached, plain / cached < 10 ? 1 : 0)} times as many without a cache.${n === 3310 ? " 3,310 tokens is the prompt on the prompt caching slide (video 03)." : ""}`));
+  }
+  inputs.forEach((x) => x.addEventListener("input", big));
+  window.addEventListener("resize", update);
+  big();
+  reset();
+}
+
+/* ==================================================================================== self-check */
+/** Works out the slides' numbers again. Any difference stops the page with a red bar. */
+function selfCheck() {
+  const done = [];
+  const check = (where, what, got, want, digits = 2) => {
+    const [g, w] = [got, want].map((x) => (Array.isArray(x) ? x : [x]));
+    const ok = g.length === w.length && g.every((x, i) => Math.abs(x - w[i]) <= 0.5 * 10 ** -digits + 1e-9);
+    done.push({ where, what, slide: vec(w, (x) => short(x, 3)), page: vec(g, (x) => short(x, digits)), ok });
+  };
+  const rope = "LLM-3, By hand: same gap, same score";
+  check(rope, "query turned by 150\u00b0", placed(TOY_Q, 5, "turn"), [-2.23, 0.13]);
+  check(rope, "key turned by 60\u00b0", placed(TOY_K, 2, "turn"), [-0.37, 1.37]);
+  check(rope, "scores for slots 5/2, 10/7, 10/2, 2/5", [[5, 2], [10, 7], [10, 2], [2, 5]].map(([q, k]) => pairScore(q, k, "turn")), [1, 1, -2.37, -1]);
+  check("this page, figure 1", "added: slots 5/2 and 8/5; turned: 12/0", [pairScore(5, 2, "add"), pairScore(8, 5, "add"), pairScore(12, 0, "turn")], [4.87, 1.77, 3]);
+
+  const H = oneHead(LECTURE_WQ, LECTURE_WK, LECTURE_WV), raw = oneHead(null, null, null), two = "LLM-4, By hand: scores from 2-number queries and keys";
+  check("LLM-4, By hand: a real W_Q is a matrix", "query of creature, keys of fluffy and creature", [...H.Q[2], ...H.K[0], ...H.K[2]], [2, 1, 1, 0.5, 0, -1]);
+  check(two, "creature's scores", H.scaled[2], [1.77, 1.77, -0.71]);
+  check(two, "creature's weights", H.A[2], [0.48, 0.48, 0.04]);
+  check(two, "fluffy's weights", H.A[0], [0.41, 0.41, 0.17]);
+  check("LLM-4, Run the 10 lines on the toy", "outputs of fluffy and creature", [...H.O[0], ...H.O[2]], [0, 0.41, 0.41, 0.34, 0, 0.48, 0.48, 0.08]);
+  check("LLM-4, Itself", "no matrices: creature's weights", raw.A[2], [0.107, 0.107, 0.787], 3);
+  check("LLM-4, Itself", "no matrices: creature's output", raw.O[2], [0.21, 0.11, 0.11, 1.57]);
+  const WK = LECTURE_WK.map((row) => [...row]);
+  WK[0][2] = -3;
+  check("this page, figure 2", "blue in row 1 of W_K set to -3: creature's weights", oneHead(LECTURE_WQ, WK, LECTURE_WV).A[2], [0.91, 0.01, 0.08]);
+
+  const at64 = rawScores(randomVectors(1), 64), slide = DATA.sqrtDk.slide;
+  check("LLM-4, The fix: divide by sqrt(d_k)", "five raw scores at d_k = 64", at64, slide.raw_scores);
+  check("LLM-4, The fix: divide by sqrt(d_k)", "their weights after dividing by 8", softmax(at64.map((x) => x / 8)), slide.w_scaled);
+
+  const open = maskedWeights(DATA.maskScores, makeMask("none")), causal = maskedWeights(DATA.maskScores, makeMask("causal"));
+  check("LLM-4, Why minus infinity before the softmax", "fluffy without the mask: a, fluffy, all later words", [open[1][0], open[1][1], sum(open[1].slice(2))], [0.06, 0.12, 0.82]);
+  check("LLM-4, Why minus infinity before the softmax", "fluffy with the causal mask", causal[1], [0.33, 0.67, 0, 0, 0]);
+  check("LLM-4, The mask in three steps", "the first word's row", causal[0], [1, 0, 0, 0, 0], 9);
+
+  const creature = SENTENCES[0], of = (l, d) => creature.stats[(l - 1) * 12 + d];
+  const layerShare = (l) => sum(range(12).map((d) => of(l, d).first)) / 12;
+  check("LLM-5, Three real heads, one sentence", "layer 5, head 11: weight on the previous token", of(5, 11).previous, 1);
+  check("LLM-5, Three real heads, one sentence", "layer 6, head 2: creature to fluffy", creature.at(6, 2, 3, 1), 0.62);
+  check("LLM-5, Attention sinks", "heads with over 90% on the first token", creature.stats.filter((x) => x.first > 0.9).length, 39, 0);
+  check("LLM-5, Attention sinks", "share on the first token, layers 1 and 10", [layerShare(1), layerShare(10)], [0.22, 0.88]);
+
+  const pronoun = SENTENCES.find((x) => x.id === "pronoun");
+  check("this page, figure 5", "layer 5, head 3: it to cat, eat to cat", [pronoun.at(5, 3, 6, 1), pronoun.at(5, 3, 4, 1)], [0.87, 0.92]);
+
+  const loop = writingLoop();
+  range(4).forEach(() => loop.step());
+  check("LLM-6, The writing loop, done naively (figure)", "5 prompt tokens, 4 new ones: without and with a cache", [loop.plain(), loop.cached()], [26, 8], 0);
+  check("LLM-6, The writing loop, done naively", "500 prompt tokens, 500 new ones", [vectorsPlain(500, 500), vectorsCached(500, 500)], [374750, 999], 0);
+  check("LLM-6, Measured: GPT-2 on a laptop", "200 prompt tokens, 40 new ones", [vectorsPlain(200, 40), vectorsCached(200, 40)], [8780, 239], 0);
+  loop.extra = true;
+  check("this page, figure 6", "cached tokens that still fit after a sentence at the top", loop.usableNow(), 0, 0);
+
+  byId("check-table").append(h("table", {}, h("thead", {}, h("tr", {}, ["Where", "What", "Printed there", "Worked out here"].map((t) => h("th", { scope: "col", style: "text-align:left" }, t)))),
+    h("tbody", {}, done.map((d) => h("tr", {}, [d.where, d.what, d.slide, d.page].map((t) => h("td", { style: "text-align:left", class: d.ok ? "" : "c-red" }, t)))))));
+  const wrong = done.filter((d) => !d.ok);
+  if (wrong.length) throw new Error(`Self-check failed, do not use this page: ${wrong.map((d) => `${d.where}, ${d.what}: printed ${d.slide}, worked out ${d.page}`).join("; ")}`);
+  return done.length;
+}
+
+/* ==================================================================================== the page itself */
+function buildFrame() {
+  const figures = [...document.querySelectorAll(".figure[data-toc]")];
+  byId("hero-eq").append(equation(["softmax", "q", "k", "root", "mask", "v"], true));
+  const links = figures.map((f, i) => h("a", { href: `#${f.id}` }, h("span", { class: "num" }, String(i + 1)), h("span", {}, f.dataset.toc), h("span", { class: "lec" }, f.dataset.lec)));
+  byId("toc").append(...links.map((a) => h("li", {}, a)));
+
+  let current = null;
+  function mark() {                                   // the section being read: the last one that starts above a third of the window
+    const line = window.innerHeight * 0.35;
+    const now = figures.filter((f) => f.getBoundingClientRect().top < line).at(-1) ?? null;
+    if (now === current && byId("nav-eq").childElementCount) return;
+    current = now;
+    links.forEach((a, i) => { if (figures[i] === now) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); });
+    byId("nav-eq").replaceChildren(equation((now ? now.dataset.lit : "softmax q k root mask v").split(" "), false));
+  }
+  window.addEventListener("scroll", mark, { passive: true });
+  window.addEventListener("resize", mark);
+
+  function openTarget() {                             // a link to a folded figure opens it
+    const target = location.hash ? byId(location.hash.slice(1)) : null;
+    if (target instanceof HTMLDetailsElement) { target.open = true; target.scrollIntoView(); }
+  }
+  window.addEventListener("hashchange", openTarget);
+  links.forEach((a, i) => a.addEventListener("click", () => { figures[i].open = true; }));
+
+  const fold = byId("fold-all");
+  const anyOpen = () => figures.some((f) => f.open);
+  const nameFold = () => { fold.textContent = anyOpen() ? "Fold all" : "Open all"; mark(); };
+  fold.addEventListener("click", () => { const open = !anyOpen(); figures.forEach((f) => { f.open = open; }); nameFold(); });
+  figures.forEach((f) => f.addEventListener("toggle", () => { nameFold(); window.dispatchEvent(new Event("resize")); }));
+
+  const theme = byId("theme"), root = document.documentElement;
+  const isDark = () => (root.dataset.theme ?? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark";
+  const nameTheme = () => { theme.textContent = isDark() ? "Light" : "Dark"; };
+  theme.addEventListener("click", () => { root.dataset.theme = isDark() ? "light" : "dark"; nameTheme(); });
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", nameTheme);
+  nameTheme();
+  mark();
+  openTarget();
+}
+
+window.addEventListener("error", (e) => {             // nothing fails quietly
+  document.body.prepend(h("div", { class: "failure", role: "alert" }, e.message));
+});
+figurePosition();
+figureOneHead();
+figureSqrtDk();
+figureMask();
+figureGpt2();
+figureCache();
+buildFrame();
+selfCheck();
+</script>
+</body>
+</html>
