@@ -32,6 +32,7 @@ ANSI = re.compile(r"\x1b\[[0-9;]*m")
 NO_CAPTION = re.compile(r"(?i)\s*(image|alt text|img|[\w-]+\.(png|jpe?g|gif))?\s*")     # a file name says nothing
 RESOURCE_ICONS = {"🎞": "slides", "📝": "notes", "💻": "code", "📓": "code", "🛠": "practice", "🗂": "practice", "📚": "book", "🎙": "video"}
 CALLOUT_NAMES = {"note": "Note", "tip": "Tip", "warning": "Warning", "important": "Important", "caution": "Caution"}
+OWN_BOXES = {"links": "Հղումներ / Links", "misc": "Misc", "math": "Math"}     # `custom-callout` in _quarto.yml: folded at first
 
 
 class Stash:
@@ -350,16 +351,17 @@ class Lesson:
         for div in reversed(nodes):
             names = (div.get("class") or "").split()
             kind = next((n.removeprefix("callout-") for n in names if n.startswith("callout-")), names[0])
-            kind = {"math": "note", "links": "note", "misc": "note", "caution": "warning"}.get(kind, kind)
+            own = OWN_BOXES.get(kind)
+            kind = "note" if own else {"caution": "warning"}.get(kind, kind)
             title = html.escape(div.get("title") or "")
             first = div[0] if len(div) and not (div.text or "").strip() else None
             anchor = div.get("id") or ""                  # pandoc moves the id of a leading heading up to the box
             if not title and first is not None and first.tag in HEADINGS:
                 title, anchor = inner_html(first), first.get("id") or anchor
                 drop(first)
-            collapse = div.get("data-collapse") or div.get("collapse")
+            collapse = div.get("data-collapse") or div.get("collapse") or ("true" if own else None)
             solution = re.match(r"(?i)solution|լուծում", title.strip()) is not None
-            title = title or CALLOUT_NAMES[kind]
+            title = title or own or CALLOUT_NAMES[kind]
             css = f"callout {'solution' if solution else kind}"
             ident = f' id="{html.escape(anchor)}"' if anchor else ""
             if collapse is not None:
