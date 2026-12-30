@@ -43,6 +43,7 @@ explained where it appears; no robotics background is assumed.
 | `03_data_and_training.md` | Where robot data comes from, why scarcity is *the* constraint, sim-to-real, cross-embodiment transfer and when it backfires |
 | `04_evaluation_and_failure_modes.md` | Benchmarks, why real-robot evaluation is close to non-reproducible, linguistic fragility, embodied red-teaming (RedVLA and relatives) |
 | `05_open_problems.md` | What is genuinely unsolved, where the field disagrees with itself, and the safety dimension |
+| `06_update_2026-12.md` | What changed by 30 December 2026, and which August claims were wrong or too strong. **Read it before 02 to 05**, which still hold the old claims |
 | `sources.md` | Every URL used, grouped by topic, with what it was good for and what could not be verified |
 
 ## Reading order

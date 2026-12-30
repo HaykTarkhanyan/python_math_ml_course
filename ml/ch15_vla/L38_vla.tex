@@ -1,995 +1,1861 @@
 \documentclass[aspectratio=169]{beamer}
 \input{../preamble}
 
-\graphicspath{{fig/}}
+\graphicspath{{fig/}{fig/borrowed/}{../ch16_jepa/fig/borrowed/welchlabs/}}
 
-\title{Lecture 38: Vision-Language-Action Models}
-\subtitle{Robots that read}
+\newcommand{\keybox}[1]{%
+  \begin{tcolorbox}[colback=armblue!8, colframe=armblue, boxrule=0.6pt, arc=2pt, top=2pt, bottom=2pt]
+  \small #1
+  \end{tcolorbox}}
+\newcommand{\trapbox}[1]{%
+  \begin{tcolorbox}[colback=armred!8, colframe=armred, boxrule=0.6pt, arc=2pt, top=2pt, bottom=2pt]
+  \small #1
+  \end{tcolorbox}}
+\newcommand{\takebox}[1]{%
+  \begin{tcolorbox}[colback=paramgreen!8, colframe=paramgreen, boxrule=0.6pt, arc=2pt, top=2pt, bottom=2pt]
+  \small #1
+  \end{tcolorbox}}
+\newcommand{\watchbox}[1]{%
+  \begin{tcolorbox}[colback=armorange!12, colframe=armorange, boxrule=0.6pt, arc=2pt, top=2pt, bottom=2pt]
+  \small #1
+  \end{tcolorbox}}
+
+\newcommand{\sectiontransition}[2]{%
+  \begin{frame}[plain]
+    \vfill
+    \begin{center}
+      {\Huge\bfseries\color{popblue} #1\par}\vskip 1.1em
+      {\large #2}
+    \end{center}
+    \vfill
+  \end{frame}}
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\src}[1]{\par{\scriptsize\color{gray} #1\par}}
+% one colour per role, the same in every picture and table of the block:
+% blue = real / observed, red = predicted by a model, orange = action, green = goal
+\definecolor{actionc}{RGB}{138, 96, 0}
+\newcommand{\act}[1]{\textcolor{actionc}{\textbf{#1}}}
+\newcommand{\obs}[1]{\textcolor{armblue}{\textbf{#1}}}
+\newcommand{\pred}[1]{\textcolor{armred}{\textbf{#1}}}
+\newcommand{\goal}[1]{\textcolor{paramgreen}{\textbf{#1}}}
+\newcommand{\pif}{$\pi_{0.5}$}
+\newcommand{\pis}{$\pi_{0.7}$}
+\newcommand{\piz}{$\pi_{0}$}
+
+\title{Lecture 38: Vision-Language-Action models}
+\subtitle{One network from a camera and a sentence to a motion}
+\author{}
 \date{}
 
 \begin{document}
 
-\begin{frame}
+\begin{frame}[plain]
   \titlepage
-  \vskip -8pt
-  \begin{center}
-    \footnotesize\color{armred}\textbf{Every number in this deck was checked on 8 August 2026.}
-    This field turns over every few months, so a model list older than that is already wrong.
+  \begin{center}\scriptsize\color{gray}
+    Physical AI, lecture 2. Numbers checked on 30 December 2026, in the papers and on the companies' own pages.\\
+    The few second-hand ones say so. ``Toy'' marks numbers made up to show how something works.
   \end{center}
 \end{frame}
 
-% ================================================================
-% COLD OPEN
-\begin{frame}{You taught it to see. Now make it do something.}
+% ============================================================ COLD OPEN
+\begin{frame}{``Pick up the ketchup and place it in the basket''}
+  \begin{center}\includegraphics[width=0.86\linewidth]{swap_top.jpg}\end{center}
+  \vskip -5pt
   \small
-  In L33 a model looked at a kitchen photo and described it. In L34 it drew one. Both
-  outputs were the same kind of thing: \textbf{tokens a human reads}.
-  \vskip 6pt
-  Point the same camera at the same kitchen and say \emph{"put the bowl in the sink"}. Now
-  the output has to be a number that a motor can execute, right now, and if it is wrong the
-  bowl breaks.
-  \vskip 8pt
-  \begin{columns}[T]
-    \column{0.5\textwidth}
-    \fcolorbox{armblue}{armblue!8}{\parbox{0.95\linewidth}{\small
-      A \textbf{Vision-Language-Action model} (\textbf{VLA}) is a vision-language model
-      fine-tuned so that its output is not text but \textbf{robot actions}.}}
-    \column{0.5\textwidth}
-    \fcolorbox{armred}{armred!8}{\parbox{0.95\linewidth}{\small
-      That one change breaks almost everything you have relied on: no ground truth to
-      condition on, no internet-scale corpus, and no way to run the test set twice.}}
-  \end{columns}
-  \vskip 8pt
+  One network: two camera pictures and a sentence go in, motions come out. This one, \pif{} (Physical Intelligence, 2025), is among the
+  strongest open robot models. On the field's usual test, \textbf{LIBERO} (2023, 40 small household tasks for a simulated arm), it gets 94 to 100\%
+  of its runs right.
+  \vskip 3pt
+  \trapbox{\textbf{Predict first.} Now the ketchup and the milk trade places. The sentence stays the same. What does the robot take?}
+  \src{Pictures and numbers: Elseiagy and Li, 19 December 2026.}
+\end{frame}
+
+\begin{frame}{It takes the milk}
+  \begin{center}\includegraphics[height=0.60\textheight]{swap_both.jpg}\end{center}
+  \vskip -5pt
+  \small In \textbf{10 of 10} runs it grabs the milk, and in 8 of them the milk ends up in the basket.
+  \vskip 2pt
+  \keybox{Same network, same sentence, a nearly perfect score on the test. At the end of this lecture you can say \textbf{why} this happens,
+  and what has to change in the training to stop it.}
+  \src{Elseiagy and Li (December 2026), Figure 1. Simulation.}
+\end{frame}
+
+\begin{frame}{From a model that talks to a model that moves}
+  \small
+  \keybox{A \textbf{vision-language-action model (VLA)} is a model that already understands pictures and text, trained further so that what comes
+  out is not text but \act{robot motions}.}
+  \vskip 2pt
+  \begin{center}
   \footnotesize
-  \centering
-  This lecture is deliberately two-sided. The first half is why this is exciting. The
-  second half is what the measurements actually say.
+  \begin{tabular}{L{0.20\textwidth}L{0.32\textwidth}L{0.36\textwidth}}
+    \toprule
+    & \textbf{a model that writes} & \textbf{a model that moves} \\
+    \midrule
+    one wrong output & a strange word & the glass is already on the floor \\
+    \midrule
+    training data & people wrote it anyway & somebody has to move a robot, hour by hour \\
+    \midrule
+    the test set & a file, run it again & a room, and a person puts the objects back \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 4pt
+  The first half shows how it works and why people are excited. The second half shows what the measurements say. Both are true at the same time.
 \end{frame}
 
 \begin{frame}{Outline}
   \tableofcontents
 \end{frame}
 
-% ================================================================
-\section{What a VLA actually is}
+% ============================================================ 1
+\section{One network from camera to motor}
+\sectiontransition{One network from camera to motor}{What it replaces, and what it already knows on day one.}
 
-\begin{frame}[plain]
-  \vfill
+\begin{frame}{Five words from robotics}
   \begin{center}
-    {\Large\color{popblue}\textbf{What a VLA actually is}}\\[0.9em]
-    \begin{minipage}{0.82\textwidth}\centering\small
-      One network replaces an entire hand-built robotics stack. That is the whole claim.
-    \end{minipage}
+  \footnotesize
+  \begin{tabular}{L{0.20\textwidth}L{0.70\textwidth}}
+    \toprule
+    \textbf{End effector} & What the arm ends in: a gripper, a suction cup, a hand. A model usually says where the end effector should go, not what
+      each joint should do. \\
+    \midrule
+    \textbf{Degrees of freedom} & How many numbers you control. An arm with a gripper has \textbf{7}: three for position, three for rotation, one for
+      open or closed. A good five-fingered hand has 22 of its own. \\
+    \midrule
+    \textbf{Proprioception} & The robot's sense of its own body: joint angles, how wide the gripper is open. Cheap and exact. \\
+    \midrule
+    \textbf{Teleoperation} & A person drives the robot live, and every picture and motion is recorded. \\
+    \midrule
+    \textbf{Embodiment} & One particular robot body. ``Cross-embodiment'' means one model for several bodies. \\
+    \bottomrule
+  \end{tabular}
   \end{center}
-  \vfill
+  \src{22 degrees of freedom: the Sharpa hand that GR00T 2 and Gemini Robotics 2 use (both 2026).}
 \end{frame}
 
-\begin{frame}{Five robotics words, then we can talk normally}
+\begin{frame}{What a VLA replaces}
+  \begin{center}\includegraphics[width=\linewidth]{old_vs_new.pdf}\end{center}
+  \vskip -5pt
   \small
-  You have no robotics background and you do not need one. You need these five.
+  \begin{itemize}\setlength{\itemsep}{1pt}
+    \item The old way can be checked program by program. But who writes the rule for a towel?
+    \item A VLA learns from examples: pictures, a sentence, and what the arm did next.
+  \end{itemize}
+  \vskip -1pt
+  \keybox{Everything in this lecture, good and bad, follows from that one decision.}
+\end{frame}
+
+\begin{frame}{What is a vision-language model?}
+  \begin{center}\includegraphics[width=\linewidth]{vlm_tokens.pdf}\end{center}
+  \vskip -5pt
+  \small
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item Video 13: every patch becomes a vector, so a picture is a sequence of tokens.
+    \item Put them in front of the words and train on pictures with text from the web.
+    \item So before it meets a robot, it knows what ``bowl'' and ``sink'' look like.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{By hand: how much goes in?}
+  \small
+  Three cameras of $224 \times 224$ pixels, patches of $14 \times 14$, and a sentence of about 10 tokens:
   \vskip 6pt
   \begin{center}
-    \footnotesize
-    \begin{tabular}{p{3.0cm}p{8.6cm}}
-      \toprule
-      \textbf{End effector} & The business end of the arm: a gripper, a suction cup, a hand.
-        Policies usually output where the \emph{end effector} should go, not each joint
-        angle, because that transfers between arms of different shape. \\
-      \textbf{Degrees of freedom} & How many numbers you independently control. Arm plus
-        gripper is \textbf{7}: three positions, three rotations, one open/close. A humanoid
-        with two five-fingered hands is 40+. \\
-      \textbf{Proprioception} & The robot's sense of its own body: current joint angles,
-        gripper width. Cheap, exact, fed in alongside the images. \\
-      \textbf{Teleoperation} & A human driving the robot live, through a controller or a
-        small leader arm the real arm mirrors. This is how essentially all training data is
-        made. \\
-      \textbf{Embodiment} & A specific robot body. Different cameras, different action
-        dimensions, different reach. "Cross-embodiment" means one model driving several. \\
-      \bottomrule
-    \end{tabular}
+  \begin{tabular}{lr}
+    \toprule
+    patches along one side & $224 / 14 = 16$ \\
+    \midrule
+    tokens for one picture & $16 \times 16 = 256$ \\
+    \midrule
+    three pictures & $3 \times 256 = 768$ \\
+    \midrule
+    together with the sentence & $768 + 10 = \mathbf{778}$ \\
+    \bottomrule
+  \end{tabular}
   \end{center}
+  \vskip 8pt
+  \keybox{For a language model that is a short prompt, and the whole prompt goes through in one pass (LLM-14: prefill). Reading is not the
+  problem. \textbf{Writing the motion} is, as we will see.}
+  \src{Picture and patch sizes as in OpenVLA (2024). The sentence length is a toy number.}
 \end{frame}
 
-\begin{frame}{The definition, and what it deletes}
+\begin{frame}{What the web already taught it}
   \small
-  A VLA is built on \textbf{backbones pretrained on large-scale vision-language data}, then
-  fine-tuned to emit control commands. The pretraining is load-bearing: a transformer
-  trained from scratch on robot demonstrations is a visuomotor policy, not a VLA.
-  \vskip 8pt
-  \begin{columns}[T]
-    \column{0.5\textwidth}
-    \footnotesize
-    \textbf{The classical stack}, four modules, hand-designed interfaces:
-    \vskip 4pt
-    perception $\rightarrow$ object poses \\
-    symbolic planner $\rightarrow$ subgoals \\
-    motion planner $\rightarrow$ trajectory \\
-    controller $\rightarrow$ torques
-    \vskip 6pt
-    Every stage has its own representation and its own failure mode.
-    \column{0.5\textwidth}
-    \fcolorbox{armblue}{armblue!8}{\parbox{0.95\linewidth}{\footnotesize
-      \textbf{A VLA deletes all four.} One network trained end to end on (observation,
-      instruction, action) triples.
-      \vskip 4pt
-      Everything else in this lecture, good and bad, is a consequence of that one
-      decision.}}
-  \end{columns}
-  \vskip 8pt
-  \footnotesize
-  \centering
-  The bet: internet-scale visual and linguistic knowledge is what robots were always
-  missing, and once a model has it, \emph{one} set of weights can drive many robots at many
-  tasks.
+  RT-2 (Google DeepMind, 2023) was the first model called a VLA. In one test the scene held a rock, a cable and some paper:
+  \vskip 4pt
+  \begin{center}
+  \begin{tabular}{rl}
+    \textbf{instruction} & ``I need to hammer a nail, what object from the scene might be useful?'' \\[3pt]
+    \textbf{the model writes} & ``Rocks.'' and then a row of motion tokens towards the rock
+  \end{tabular}
+  \end{center}
+  \vskip 4pt
+  \begin{itemize}\setlength{\itemsep}{4pt}
+    \item No robot in the training data ever used a rock as a hammer. That idea came from the web.
+    \item On such instructions it did 2 to 3 times better than RT-1 (2022), trained on the same robot data without the web.
+  \end{itemize}
+  \vskip 3pt
+  \watchbox{The authors' own limit: with web data ``the robot does not acquire any ability to perform \textbf{new motions}''. The web gives
+  meaning, not skill.}
+  \src{Brohan et al. (2023), Section 4.2, Figure 7, Section 5 and Table 5. Measured on real robots, about 6,000 runs in total.}
 \end{frame}
 
 \begin{frame}{The loop, once around}
-  \small
-  \vskip -2pt
-  \begin{center}
-    \includegraphics[width=0.96\textwidth]{vla_loop.pdf}
-  \end{center}
+  \begin{center}\includegraphics[width=\linewidth]{vla_loop.pdf}\end{center}
   \vskip -4pt
-  \footnotesize
-  Two things a language modeller would not expect. The actions are usually \textbf{deltas}
-  ("move 2 cm left"), not absolute positions, so the same action means the same thing
-  anywhere in the workspace. And the VLA never closes the torque loop: a conventional
-  controller underneath still does that at hundreds of Hz.
+  \small
+  \begin{itemize}\setlength{\itemsep}{2pt}
+    \item The \textbf{action head} is the last part of the network. It turns the result into numbers.
+    \item These \act{motions} are mostly \textbf{small steps} (``7 mm to the left''). A controller drives the motors.
+  \end{itemize}
 \end{frame}
 
-\begin{frame}{There is no teacher forcing on a robot}
-  \small
-  In language modelling, a mistake at step $t$ does not corrupt step $t+1$ during training:
-  you feed the true token. On a robot, an error at step $t$ \textbf{moves the arm} somewhere
-  the demonstration never visited, and step $t+1$ is now out of distribution.
-  \vskip 2pt
-  \begin{center}
-    \includegraphics[width=0.86\textwidth]{compounding_error.pdf}
-  \end{center}
-  \vskip -4pt
-  \fcolorbox{armred}{armred!8}{\parbox{0.97\linewidth}{\footnotesize
-    \textbf{Compounding error.} Deviation grows with the \emph{number of decisions}, so asking
-    fewer times drifts less. This has no analogue in ordinary supervised learning, where a
-    wrong prediction on row 7 does not change row 8.}}
-\end{frame}
+% ============================================================ 2
+\section{How does a language model write a motion?}
+\sectiontransition{How does a language model write a motion?}{It can only write tokens. So make the motion a word.}
 
-\begin{frame}{Action chunking}
+\begin{frame}{One motion is seven numbers}
   \small
-  \textbf{Action chunking} is the fix, from ACT (Zhao et al., 2023): predict the next $H$
-  actions in one shot and execute them open-loop before asking again. Typical $H$ is 8 to 50;
-  pi-0 uses $H = 50$.
+  Every 20 milliseconds the arm needs a new row like this one:
   \vskip 6pt
-  \begin{columns}[T]
-    \column{0.5\textwidth}
-    \fcolorbox{paramgreen}{paramgreen!8}{\parbox{0.95\linewidth}{\footnotesize
-      Error now accumulates over $T/H$ decisions instead of $T$. It also lets the model
-      commit to one intent instead of averaging over a hesitating human's several.}}
-    \column{0.5\textwidth}
-    \fcolorbox{armorange}{armorange!12}{\parbox{0.95\linewidth}{\footnotesize
-      \textbf{The cost is reactivity.} During a chunk the robot is blind. And there is a
-      visible jerk every time a new chunk starts.}}
-  \end{columns}
+  \begin{center}
+  \begin{tabular}{ccc|ccc|c}
+    \toprule
+    left/right & forward & up/down & \multicolumn{3}{c|}{three rotations} & gripper \\
+    \midrule
+    \act{$+7.3$ mm} & \act{$-2.0$ mm} & \act{$-5.0$ mm} & \act{$0.0^\circ$} & \act{$0.0^\circ$} & \act{$+1.5^\circ$} & \act{open} \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 8pt
+  \begin{itemize}\setlength{\itemsep}{5pt}
+    \item 50 rows are \textbf{one second} of motion. The model writes many rows at once; such a block is called a \act{chunk}.
+    \item A language model gives a probability to every token of a fixed vocabulary (LLM-1, video 03). $+7.3$ is not in it.
+  \end{itemize}
+  \vskip 4pt
+  \trapbox{How do you say $+7.3$ mm with a fixed list of tokens?}
+  \src{Toy numbers. 50 motions a second: \piz{} (2024) on most of its robots.}
 \end{frame}
 
-\begin{frame}{Why the third option has to exist}
+\begin{frame}{Cut the range into 256 bins}
+  \begin{center}\includegraphics[width=\linewidth]{action_bins.pdf}\end{center}
+  \vskip -4pt
   \small
-  Before comparing the options: here is the thing a simple regression head \emph{cannot} do.
-  Two people demonstrate the same task and route around the obstacle differently. Both are
-  right.
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item Every number falls into one bin, and the bin number is the token. To read it back, take the middle of the bin.
+    \item You know this from LLM-12: it is rounding to 8 bits, because $2^8 = 256$.
+  \end{itemize}
+  \src{Used by RT-2 (2023) and OpenVLA (2024). They take the range from the training data; OpenVLA cuts off the most extreme 1\% on each side.}
+\end{frame}
+
+\begin{frame}{By hand: there and back}
+  \small
+  A step can be anything from $-20$ to $+20$ mm. The motion is \act{$+7.30$ mm}.
+  \vskip 6pt
+  \begin{center}
+  \begin{tabular}{lr}
+    \toprule
+    width of a bin & $40 / 256 = 0.156$ mm \\
+    \midrule
+    which bin & $(7.30 + 20) / 0.15625 = 174.7$, so bin \textbf{174} \\
+    \midrule
+    read it back: the middle of bin 174 & $-20 + 174.5 \times 0.15625 = \pred{7.27}$ mm \\
+    \midrule
+    error & $0.03$ mm \\
+    \midrule
+    the worst possible error & half a bin, $0.08$ mm \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 8pt
+  \keybox{Less than the thickness of a sheet of paper. For small steps the rounding is harmless.}
+\end{frame}
+
+\begin{frame}{The same bins for a whole table}
+  \small
+  Now the token should say \textbf{where on the table} the hand goes: anything from $-500$ to $+500$ mm.
+  \vskip 6pt
+  \begin{center}
+  \begin{tabular}{lcc}
+    \toprule
+    & \textbf{a small step} & \textbf{a place on the table} \\
+    & 40 mm of range & 1,000 mm of range \\
+    \midrule
+    width of a bin & 0.16 mm & 3.9 mm \\
+    \midrule
+    $7.30$ mm comes back as & \pred{7.27} & \pred{5.86} \\
+    \midrule
+    error & 0.03 mm & \textbf{1.44 mm} \\
+    \midrule
+    worst possible & 0.08 mm & \textbf{1.95 mm} \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 6pt
+  \keybox{Two millimetres off, and the key does not go into the lock. That is one reason to say ``7 mm to the left'' and not ``to position 412''.
+  Another: a small step means the same on every robot.}
+  \src{Second reason: NVIDIA's notes on GR00T N1.7 (2026), ``deltas from the current pose (rather than absolute targets)''.}
+\end{frame}
+
+\begin{frame}{Now a motion is a sentence}
+  \small
+  This is what RT-2 (2023) really wrote after ``Rocks.'': one number for ``stop or go on'', then the seven bins.
+  \vskip 4pt
+  \begin{center}{\Large\act{\texttt{1 \ 129 138 122 \ 132 135 106 \ 127}}}\end{center}
+  \vskip 4pt
+  \begin{itemize}\setlength{\itemsep}{6pt}
+    \item \textbf{Nothing changes inside the network.} Same transformer, same softmax, same loss: guess the next token.
+    \item OpenVLA (2024) has too few free tokens for the 256 bins, so it takes the \textbf{256 least used} tokens of Llama 2's vocabulary and gives them
+      a new meaning. In LLM-1 the rare tokens were the glitch tokens. Here they are useful.
+    \item Training is fine-tuning on a new ``language'' with a vocabulary of 256 words.
+  \end{itemize}
+  \vskip 4pt
+  \keybox{Predicting a motion became predicting the next word.}
+  \src{Brohan et al. (2023), Section 3.2 and Figure 7; Kim et al. (2024), Section 3.2.}
+\end{frame}
+
+\begin{frame}{Predict first: how long does one second take?}
+  \small
+  One second of motion, one arm:
+  \[ 50 \text{ rows} \times 7 \text{ numbers} = 350 \text{ tokens} \]
+  \begin{itemize}\setlength{\itemsep}{6pt}
+    \item OpenVLA (2024) gives about 6 rows a second on an RTX 4090, and a row is 7 tokens: $6 \times 7 = 42$ tokens a second.
+    \item From LLM-14: every token needs its own pass, and every pass reads all 7 billion weights.
+  \end{itemize}
+  \vskip 6pt
+  \trapbox{The arm needs one second for the motion. How long does the model need to \textbf{write} it? And with two arms?}
+  \src{6 Hz: measured, Kim et al. (2024), without a compiled model or speculative decoding.}
+\end{frame}
+
+\begin{frame}{Eight seconds of writing for one second of motion}
+  \begin{center}\includegraphics[width=0.98\linewidth]{token_seconds.pdf}\end{center}
+  \vskip -2pt
+  \small
+  \begin{itemize}\setlength{\itemsep}{5pt}
+    \item One arm: $350 / 42 = 8.3$ s. Two arms have 14 numbers per row: $700 / 42 = 16.7$ s.
+    \item The robot would move for a second, stand still for eight, and move again.
+  \end{itemize}
+  \vskip 4pt
+  \keybox{Two ways out. \textbf{Say the same motion with fewer tokens}, or \textbf{stop writing tokens}. First the first.}
+  \src{Computed from OpenVLA's measured speed. The bar with 30 tokens comes in a moment.}
+\end{frame}
+
+\sectiontransition{The same motion in fewer tokens}{An arm moves smoothly. So most of those numbers repeat what the one before said.}
+
+\begin{frame}{A smooth curve is a few waves}
+  \begin{center}\includegraphics[width=\linewidth]{cosine_parts.pdf}\end{center}
+  \vskip -5pt
+  \small
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item JPEG does this to pictures: do not store the points, store \textbf{how much of each wave} is in them.
+    \item Any four numbers are a level, a slope, a bend and a wiggle, added up. It is exact, and it is still four numbers.
+    \item But this motion is smooth. Its wiggle is $0.07$: almost nothing. We can drop it.
+  \end{itemize}
+  \src{The waves are cosines; the recipe is the discrete cosine transform (DCT). Toy motion: 2, 5, 8, 9 mm.}
+\end{frame}
+
+\begin{frame}{By hand: four motions, four waves}
+  \small
+  The motions are \act{$x = (2,\ 5,\ 8,\ 9)$} mm. For four numbers the transform is short enough for paper:
   \vskip 2pt
   \begin{center}
-    \includegraphics[width=0.88\textwidth]{action_multimodality.pdf}
+  \begin{tabular}{lll}
+    \toprule
+    level & $(x_1 + x_2 + x_3 + x_4)/2$ & $= 24/2 = \mathbf{12.0}$ \\
+    \midrule
+    slope & $0.653\,(x_1 - x_4) + 0.271\,(x_2 - x_3)$ & $= 0.653 \cdot (-7) + 0.271 \cdot (-3) = \mathbf{-5.4}$ \\
+    \midrule
+    bend & $(x_1 - x_2 - x_3 + x_4)/2$ & $= -2/2 = \mathbf{-1.0}$ \\
+    \midrule
+    wiggle & $0.271\,(x_1 - x_4) - 0.653\,(x_2 - x_3)$ & $= 0.271 \cdot (-7) - 0.653 \cdot (-3) = \mathbf{0.07}$ \\
+    \bottomrule
+  \end{tabular}
   \end{center}
-  \vskip -4pt
-  \fcolorbox{armred}{armred!8}{\parbox{0.97\linewidth}{\footnotesize
-    Train a head to minimise squared error against both and it learns their \textbf{average} -
-    the one trajectory that hits the obstacle. Demonstrations are genuinely
-    \textbf{multimodal}, and a model that can only output one number per dimension has no way
-    to say "either of these, but not the middle".}}
+  \vskip 5pt
+  Now round to whole numbers:
+  \[ (12.0,\ -5.4,\ -1.0,\ 0.07) \;\rightarrow\; (\mathbf{12},\ \mathbf{-5},\ \mathbf{-1},\ \mathbf{0}) \]
+  \keybox{Whole numbers are easy to turn into tokens, and the small waves became \textbf{zeros}.}
+  \src{$0.653 = \sqrt{1/2}\,\cos(\pi/8)$ and $0.271 = \sqrt{1/2}\,\cos(3\pi/8)$.}
 \end{frame}
 
-\begin{frame}{Three ways to make a language model emit a number}
+\begin{frame}{By hand: and back again}
   \small
-  Discretize, or model the continuous distribution directly? The same question as ch10.
-  \vskip 2pt
+  Every wave has its own shape: a weight for each of the four motions. Multiply, then add up the columns.
+  \vskip 3pt
   \begin{center}
-    \includegraphics[width=0.95\textwidth]{three_action_heads.pdf}
+  \footnotesize\setlength{\tabcolsep}{4.5pt}
+  \begin{tabular}{llcccc}
+    \toprule
+    \textbf{kept} & \textbf{shape of the wave} & motion 1 & motion 2 & motion 3 & motion 4 \\
+    \midrule
+    level $12$ & $+\frac12,\ +\frac12,\ +\frac12,\ +\frac12$ & $6$ & $6$ & $6$ & $6$ \\
+    \midrule
+    slope $-5$ & $+0.653,\ +0.271,\ -0.271,\ -0.653$ & $-3.27$ & $-1.35$ & $+1.35$ & $+3.27$ \\
+    \midrule
+    bend $-1$ & $+\frac12,\ -\frac12,\ -\frac12,\ +\frac12$ & $-0.5$ & $+0.5$ & $+0.5$ & $-0.5$ \\
+    \midrule
+    \textbf{sum} (mm) & & \pred{2.23} & \pred{5.15} & \pred{7.85} & \pred{8.77} \\
+    \midrule
+    the real motion & & \act{2} & \act{5} & \act{8} & \act{9} \\
+    \bottomrule
+  \end{tabular}
   \end{center}
-  \vskip -4pt
-  \footnotesize
-  \centering
-  Options 1 and 2 keep the language head and pay in tokens. Option 3 gives up the shared head
-  and buys back the ability to represent both routes.
+  \vskip 3pt
+  \takebox{Four numbers became three, and no motion is off by more than \textbf{0.23 mm}. If that is too much, multiply the waves by 10 before
+  rounding: smaller errors, fewer zeros.}
+  \src{Toy numbers. FAST (Pertsch et al., 2025) uses exactly this knob; its default scale is 10, on motions brought to the range $-1$ to $1$.}
 \end{frame}
 
-\begin{frame}{The same three, with the details}
+\begin{frame}{With 50 motions it really pays}
+  \begin{center}\includegraphics[width=\linewidth]{cosine_chunk.pdf}\end{center}
+  \vskip -4pt
   \small
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item One second of reaching: 50 motions, \textbf{11 waves} that are not zero, and the red curve covers the orange one.
+    \item The largest error is 0.03 on a range of 2. The arm would not notice.
+  \end{itemize}
+  \src{Toy motion, real transform: scale 10 as in FAST, then rounded. Worst error 0.034.}
+\end{frame}
+
+\begin{frame}{Then BPE, which you know}
+  \small
+  The 50 rounded numbers end in 38 zeros. Byte-pair encoding (LLM-1) merges the most frequent pair, again and again:
   \vskip 4pt
   \begin{center}
-    \footnotesize
-    \begin{tabular}{p{2.9cm}p{4.4cm}p{4.4cm}}
-      \toprule
-      & \textbf{How} & \textbf{Why it wins or loses} \\
-      \midrule
-      \textbf{Discrete bins} \newline RT-2, OpenVLA
-        & Cut each action dimension into 256 bins, treat each bin as a token, autoregress.
-          OpenVLA overwrites the 256 least-used Llama-2 tokens.
-        & Zero architectural change: the action head \emph{is} the language head. But 7
-          dimensions $\times$ 50 steps is 350 tokens, far too slow. \\
-      \addlinespace
-      \textbf{Compressed tokens} \newline FAST
-        & Discrete cosine transform along the chunk, drop the small high-frequency terms,
-          then byte-pair encode.
-        & Robot trajectories are smooth signals, so treat them like audio. Roughly 10x
-          compression, 5x faster training. \\
-      \addlinespace
-      \textbf{Continuous head} \newline Octo, pi-0, GR00T N1
-        & A separate head trained as conditional diffusion or flow matching, conditioned on
-          the backbone's features.
-        & Demonstrations are genuinely multimodal: two humans reach around a mug two ways,
-          and averaging goes \emph{through} the mug. \\
-      \bottomrule
-    \end{tabular}
+  \begin{tabular}{ll}
+    \toprule
+    merge 1 & \texttt{0 0} $\rightarrow$ one token for 2 zeros \\
+    \midrule
+    merges 2 to 5 & tokens for 4, 8, 16 and 32 zeros \\
+    \midrule
+    the tail of 38 zeros & $32 + 4 + 2$: \textbf{three tokens} \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 4pt
+  With the 12 numbers before the tail: at most $12 + 3 = 15$ tokens instead of 50. That was \textbf{one} of the seven numbers of the row. On real
+  data \textbf{all seven together need only about 30}, because BPE also merges patterns that run across the numbers.
+  \vskip 3pt
+  \keybox{\textbf{FAST} (Frequency-space Action Sequence Tokenization; Pertsch et al., 2025): cosines, rounding, BPE. A trick from JPEG and a trick
+  from language models.}
+  \src{15: our toy motion, zeros merged only. 30: measured by the authors, next frame.}
+\end{frame}
+
+\begin{frame}{Measured on real robot data}
+  \begin{center}\includegraphics[width=0.98\linewidth]{fast_tokens.pdf}\end{center}
+  \vskip -4pt
+  \small
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item About \textbf{30 tokens per arm} for one second, however often the robot moves in that second.
+    \item At our 42 tokens a second: $30 / 42 = 0.7$ s instead of 8.3 s. Their own model needs 0.75 s on an RTX 4090.
+  \end{itemize}
+  \src{Pertsch et al. (2025), Table I and Section VI. One-second chunks from four datasets.}
+\end{frame}
+
+% ============================================================ 3
+\section{Two right answers, one wrong average}
+\sectiontransition{Two right answers, one wrong average}{Why not let the network simply output seven numbers?}
+
+\begin{frame}{Predict first: two people, one obstacle}
+  \small
+  A bottle of radius 20 mm stands in the way. Two people show the robot how to get past it:
+  \vskip 4pt
+  \begin{itemize}\setlength{\itemsep}{4pt}
+    \item one goes \obs{30 mm to the left}, the other \obs{30 mm to the right};
+    \item both are right, and the pictures before the motion are the same.
+  \end{itemize}
+  \vskip 6pt
+  Now train a network that outputs \textbf{one number}, how far to the side, with the squared error you know from regression:
+  \[ L(a) = \tfrac{1}{2}\left[(a - 30)^2 + (a + 30)^2\right] \]
+  \vskip 2pt
+  \trapbox{Which $a$ gives the smallest error?}
+\end{frame}
+
+\begin{frame}{The middle, which is the obstacle}
+  \begin{center}\includegraphics[width=\linewidth]{action_multimodality.pdf}\end{center}
+  \vskip -4pt
+  \small
+  \begin{center}
+  \begin{tabular}{lcccc}
+    \toprule
+    answer $a$ & $+30$ (left) & $+15$ & \pred{0 (middle)} & $-30$ (right) \\
+    \midrule
+    $L(a)$ & $\frac{0 + 3600}{2} = 1800$ & $\frac{225 + 2025}{2} = 1125$ & $\frac{900 + 900}{2} = \mathbf{900}$ & 1800 \\
+    \bottomrule
+  \end{tabular}
   \end{center}
   \vskip 2pt
-  \footnotesize
-  \centering
-  FAST is Frequency-space Action Sequence Tokenization (Pertsch et al., 2025). The trick is
-  borrowed straight from JPEG.
+  \trapbox{The best answer to the squared error is the \textbf{average}, and the average of two right answers is a wrong one. The loss is happy.
+  The bottle is not.}
 \end{frame}
 
-\begin{frame}{Too slow to touch anything}
+\begin{frame}{More data does not repair it}
   \small
-  \vskip -4pt
-  \begin{center}
-    \includegraphics[width=0.80\textwidth]{control_rates.pdf}
-  \end{center}
-  \vskip -6pt
-  \footnotesize
-  \begin{columns}[T]
-    \column{0.5\textwidth}
-    \fcolorbox{armblue}{armblue!8}{\parbox{0.95\linewidth}{\scriptsize
-      \textbf{Dual-system designs.} A slow semantic model and a fast reactive one. Figure's
-      Helix runs a 7B model at 7-9 Hz that compresses the scene into a \emph{single latent
-      vector}, driving an 80M policy at 200 Hz. GR00T N1 has the same shape.}}
-    \column{0.5\textwidth}
-    \fcolorbox{paramgreen}{paramgreen!8}{\parbox{0.95\linewidth}{\scriptsize
-      \textbf{Real-time chunking} (Black et al., 2025). Compute the next chunk while
-      executing the current one, freeze the actions already committed, and \emph{inpaint}
-      the rest. Yes, that is ch10's inpainting, applied to a trajectory.}}
-  \end{columns}
-\end{frame}
-
-% ================================================================
-\section{The shape of the field}
-
-\begin{frame}[plain]
-  \vfill
-  \begin{center}
-    {\Large\color{popblue}\textbf{The shape of the field}}\\[0.9em]
-    \begin{minipage}{0.82\textwidth}\centering\small
-      Five years of models, and a size chart that looks nothing like the language one.
-    \end{minipage}
-  \end{center}
-  \vfill
-\end{frame}
-
-\begin{frame}{The chart that does not look like the language one}
-  \small
-  \vskip -4pt
-  \begin{center}
-    \includegraphics[width=0.79\textwidth]{model_timeline.pdf}
-  \end{center}
-  \vskip -6pt
-  \footnotesize
-  \begin{columns}[T]
-    \column{0.52\textwidth}
-    \fcolorbox{armblue}{armblue!8}{\parbox{0.95\linewidth}{\scriptsize
-      \textbf{Two hard caps.} The model has to run \emph{on the robot} at control rate,
-      which bounds it at a few billion parameters. And with about a million trajectories in
-      the world, a 7B model already overfits comfortably.}}
-    \column{0.48\textwidth}
-    \fcolorbox{armorange}{armorange!12}{\parbox{0.95\linewidth}{\scriptsize
-      RT-2 (2023) was 55B and ran at 3 Hz, so it was never deployable. OpenVLA (Kim et al.,
-      2024) beat it by \textbf{16.5 points absolute across 29 tasks} at 7B, and became the
-      field's default baseline.}}
-  \end{columns}
-\end{frame}
-
-\begin{frame}{Demo, company-reported, or measured benchmark?}
-  \small
-  \vskip -6pt
-  \begin{center}
-    \includegraphics[width=0.90\textwidth]{gemini2_measured.pdf}
-  \end{center}
-  \vskip -2pt
-  \footnotesize
-  \fcolorbox{armorange}{armorange!12}{\parbox{0.97\linewidth}{\scriptsize
-    Robotics publishes an unusual amount of marketing, so separate three things every time.
-    A \textbf{demo} is a video with no number (a robot folding laundry for eighteen hours
-    tells you the system does not fall over, not its success rate). A
-    \textbf{company-reported} number is real but unreproducible: self-chosen tasks,
-    unpublished protocol. A \textbf{measured benchmark} is something a second lab can run.
-    The chart above is the middle kind, and it is more honest than most: screwing a bulb
-    \emph{in} is 36\%.}}
-\end{frame}
-
-\begin{frame}{"Generalist policy" is three claims, not one}
-  \small
-  They travel under one label and they are not equally supported. Keep them apart.
+  \begin{itemize}\setlength{\itemsep}{7pt}
+    \item Three people go left, one goes right: the average is $\frac{30 + 30 + 30 - 30}{4} = 15$ mm. The bottle has a radius of 20 mm: still a hit.
+    \item A thousand people, half and half: the average is 0 again, now with great certainty.
+    \item People also stop for different times, grip in different places, take the cup by the rim or by the handle. Almost every step has
+      \textbf{several right answers}.
+  \end{itemize}
   \vskip 8pt
+  \keybox{Keep this picture. In L39 it returns with a bouncing ball: the average of two futures is a blurry one.}
+\end{frame}
+
+\begin{frame}{Tokens do not have this problem}
+  \small
+  \begin{itemize}\setlength{\itemsep}{7pt}
+    \item With bins, the network gives a \textbf{probability to every bin}: 50\% for ``30 mm left'', 50\% for ``30 mm right'', close to 0 for the
+      middle.
+    \item Then we \textbf{sample} (video 03). One draw, one side. Never the average.
+    \item Once ``left'' is written, the next tokens see it and stay on the left.
+  \end{itemize}
+  \vskip 8pt
+  \begin{center}
+  \begin{tabular}{lcc}
+    \toprule
+    & can choose a side? & fast? \\
+    \midrule
+    one number, squared error & \pred{no} & \goal{yes} \\
+    \midrule
+    tokens, one after another & \goal{yes} & \pred{no} \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 6pt
+  \trapbox{We want both: all numbers at once, \textbf{and} a choice.}
+\end{frame}
+
+\sectiontransition{Start from noise}{Let chance choose the side, and let the network do the rest.}
+
+\begin{frame}{The idea: clean up a random number}
+  \small
+  \textbf{Training.} Take a real \act{motion}, take a random number (\textbf{noise}), and mix them. $t$ says how much of the motion is in the mix:
+  \[ x_t = (1 - t)\cdot \text{noise} + t \cdot \text{motion}, \qquad 0 \le t \le 1 \]
+  The network sees $x_t$ and $t$ and learns \textbf{which way to go} from here to the motion.
+  \vskip 8pt
+  \textbf{Use.} Start with pure noise at $t = 0$. Ask for the direction, take a small step, ask again. After a few steps you stand on a motion.
+  \vskip 8pt
+  \keybox{Different noise at the start, different motion at the end. The network does not decide between left and right. \textbf{The noise does.}}
+  \src{This recipe is called flow matching (Lipman et al., 2022). Diffusion models, which make pictures from noise, work the same way.}
+\end{frame}
+
+\begin{frame}{One training example, in numbers}
+  \small
+  One unit is 30 mm: left is $+1$, right is $-1$. Somebody went \act{left}, and we draw the noise 0.40 and $t = 0.5$.
+  \vskip 4pt
+  \begin{center}
+  \begin{tabular}{lll}
+    \toprule
+    the network gets & the mix, and $t = 0.5$ & $0.5 \cdot 0.40 + 0.5 \cdot 1 = \mathbf{0.70}$ \\
+    \midrule
+    it should answer & the direction: motion $-$ noise & $1 - 0.40 = \mathbf{0.60}$ \\
+    \midrule
+    say it answers & & $0.20$ \\
+    \midrule
+    its loss & the squared error of the \textbf{direction} & $(0.20 - 0.60)^2 = 0.16$ \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 6pt
+  Why is that the right direction? At $t = 0.5$ half of the way is left: $0.70 + 0.5 \cdot 0.60 = 1.00$. You land on the motion.
+  \vskip 6pt
+  \keybox{Repeat this with millions of motions, noises and values of $t$. The network never has to name the final motion, only the \textbf{next
+  direction from where it stands}.}
+  \src{Toy numbers. The pictures and the sentence go in as well; they are the same for both people here.}
+\end{frame}
+
+\begin{frame}{What the squared error averages now}
+  \small
+  The network stands at 0.70 with $t = 0.5$. \textbf{Two} training examples can have brought it there:
+  \vskip 4pt
+  \begin{center}
+  \begin{tabular}{lcccc}
+    \toprule
+    & noise & motion & direction & how likely \\
+    \midrule
+    somebody went left & 0.40 & $+1$ & $+0.60$ & 94\% \\
+    \midrule
+    somebody went right & 2.40 & $-1$ & $-3.40$ & 6\% \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 4pt
+  The squared error wants the average, as always: $0.943 \cdot 0.60 - 0.057 \cdot 3.40 = \mathbf{0.37}$. But it is the average of two \textbf{directions
+  at this point}, not of two final motions, and here ``left'' has nearly all the weight.
+  \vskip 5pt
+  The same in one step: \textbf{guess} which motion is hidden here, and walk there in the time that is left:
+  \[ \text{direction} = \frac{\text{guess} - x}{1 - t} = \frac{0.885 - 0.70}{0.5} = 0.37 \]
+  \src{Noise has standard deviation 1, so 2.40 is rare. The guess is the weighted average of the motions: $0.943 \cdot 1 - 0.057 \cdot 1 = 0.885$.}
+\end{frame}
+
+\begin{frame}{By hand: four steps from noise to ``left''}
   \begin{columns}[T]
-    \column{0.32\textwidth}
-    \fcolorbox{paramgreen}{paramgreen!8}{\parbox{0.95\linewidth}{\footnotesize
-      \textbf{1. Multi-task.} \\ One set of weights, many tasks in one environment, selected
-      by the instruction.
-      \vskip 4pt
-      \textbf{Solved} since RT-1 in 2022: 700+ instructions, one model.}}
-    \column{0.32\textwidth}
-    \fcolorbox{armorange}{armorange!12}{\parbox{0.95\linewidth}{\footnotesize
-      \textbf{2. Cross-embodiment.} \\ One set of weights drives \emph{different robots}.
-      \vskip 4pt
-      \textbf{Mostly works.} Open X-Embodiment pooled 60 datasets and got positive
-      transfer. Conditions apply - see later.}}
-    \column{0.32\textwidth}
-    \fcolorbox{armred}{armred!8}{\parbox{0.95\linewidth}{\footnotesize
-      \textbf{3. Open-world.} \\ New objects, new scenes, new instructions, zero-shot.
-      \vskip 4pt
-      \textbf{The research frontier}, and where the marketing lives. This is the claim that
-      justifies the whole enterprise.}}
-  \end{columns}
-  \vskip 10pt
-  \footnotesize
-  \centering
-  The 2026 review of 164 VLA submissions to one conference is blunt: open models match the
-  frontier \emph{in simulation} and "dramatically lag" it in zero-shot open-world behaviour.
-\end{frame}
-
-% ================================================================
-\section{There is no internet of robot data}
-
-\begin{frame}[plain]
-  \vfill
-  \begin{center}
-    {\Large\color{popblue}\textbf{There is no internet of robot data}}\\[0.9em]
-    \begin{minipage}{0.82\textwidth}\centering\small
-      In vision and language, architecture was the bottleneck and data was free. Here it is
-      exactly reversed.
-    \end{minipage}
-  \end{center}
-  \vfill
-\end{frame}
-
-\begin{frame}{The gap}
-  \small
-  \vskip -4pt
-  \begin{center}
-    \includegraphics[width=0.80\textwidth]{data_gap.pdf}
-  \end{center}
-  \vskip -4pt
-  \footnotesize
-  \fcolorbox{armred}{armred!8}{\parbox{0.97\linewidth}{\scriptsize
-    \textbf{And it cannot be closed by scraping, because the data does not exist to be
-    scraped.} It has to be generated by a human moving a robot in real time: roughly one
-    human-hour per robot-hour. That is a structural fact, not an engineering backlog. Every
-    strange decision in this field is a response to it.}}
-\end{frame}
-
-\begin{frame}{Four ways to manufacture what you cannot scrape}
-  \small
-  \begin{center}
+    \column{0.60\textwidth}
     \footnotesize
-    \begin{tabular}{p{2.6cm}p{9.0cm}}
+    Now use it: start at the noise \pred{0.40}, four steps. Left is $+1$.
+    \vskip 5pt
+    \begin{center}
+    \begin{tabular}{ccccc}
       \toprule
-      \textbf{Teleoperation} & The gold standard and the expensive one. An ALOHA bimanual
-        rig is around \$20k; GELLO does the same job with a 3D-printed exoskeleton for about
-        \$300. DROID took 50 collectors at 13 institutions 12 months to reach 350 hours. \\
-      \addlinespace
-      \textbf{Human video} & The largest available signal, with no action labels and a hand
-        that is not a gripper. The 2026 answer is retargeting wrist and hand poses into
-        pseudo-actions. EgoScale pretrained on 20,854 hours of egocentric video and reports
-        a \emph{log-linear scaling law} between human-action loss and data scale. One paper,
-        one lab, but it is the first credible route to a corpus that scales. \\
-      \addlinespace
-      \textbf{Simulation} & Nearly free per sample, with resets and ground truth. Rendering
-        is close to solved; friction, deformation and contact are not, and contact is the
-        hard part. \\
-      \addlinespace
-      \textbf{Data engines} & Systems that \emph{manufacture} demonstrations. MimicGen turns
-        200 human demonstrations into 50,000 by replaying them onto new object poses. Huge
-        multiplier, but the diversity is combinatorial, not semantic: same skill, new
-        places, no new skills. \\
+      $t$ & now at $x$ & guess & direction & next $x$ \\
+      \midrule
+      0 & 0.40 & 0.00 & $-0.40$ & 0.30 \\
+      \midrule
+      0.25 & 0.30 & 0.13 & $-0.22$ & 0.24 \\
+      \midrule
+      0.5 & 0.24 & 0.45 & $+0.42$ & 0.35 \\
+      \midrule
+      0.75 & 0.35 & \textbf{1.00} & $+2.60$ & \pred{1.00} \\
       \bottomrule
     \end{tabular}
-  \end{center}
-\end{frame}
-
-\begin{frame}{Sim-to-real: what actually transfers}
-  \small
-  Folklore until recently. Jin et al.\ (2026) ran \textbf{over 10,000 real-world trials} to
-  ablate it, which is roughly 400 times more than a typical paper affords.
-  \vskip 8pt
-  \begin{columns}[T]
-    \column{0.53\textwidth}
-    \footnotesize
-    \begin{itemize}\itemsep 3pt
-      \item \textbf{Spatial randomization beats appearance randomization.} Randomizing
-        camera pose and table height helped more than randomizing backgrounds and lighting.
-      \item Randomizing \textbf{per frame} beats per episode.
-      \item Rendering fidelity helps, then plateaus.
-      \item \textbf{Reinforcement learning (ch11) is the big lever}: 5.6\% $\rightarrow$
-        33.4\% real-world success, and 42.8\% combined with randomization.
+    \end{center}
+    \vskip 3pt
+    \begin{itemize}\setlength{\itemsep}{2pt}
+      \item \textbf{guess}: the average of $+1$ and $-1$, the likelier one counts more.
+      \item \textbf{direction} $= (\text{guess} - x)/(1 - t)$, \ \textbf{next} $= x + 0.25 \cdot$ direction.
     \end{itemize}
-    \column{0.47\textwidth}
-    \fcolorbox{armorange}{armorange!12}{\parbox{0.95\linewidth}{\footnotesize
-      Counter-intuitive, and useful: everyone reaches for \emph{visual} domain
-      randomization first because it is easy, and it is the less valuable axis.}}
-    \vskip 6pt
-    \fcolorbox{armred}{armred!8}{\parbox{0.95\linewidth}{\footnotesize
-      \textbf{Read 42.8\% again.} That is the \emph{good} number, after the best recipe in
-      the largest study of its kind. Sim-to-real for manipulation remains bad in absolute
-      terms.}}
+    \column{0.40\textwidth}
+    \includegraphics[width=\linewidth]{flow_steps.pdf}
   \end{columns}
+  \vskip 3pt
+  \src{Toy, with the exact guess in place of a network: $\tanh(x\,t/(1-t)^2)$ for noise with standard deviation 1. All rows checked by the script.}
 \end{frame}
 
-\begin{frame}{Cross-embodiment transfer is conditional, not general}
+\begin{frame}{Why the middle does not win here}
   \small
-  Pooling robots usually helps. Open X-Embodiment (2023) merged 60 datasets from 34 labs
-  into 1M+ trajectories across 22 embodiments, and the models trained on it beat their own
-  single-robot baselines. Gemini Robotics 1.5's Motion Transfer is a whole mechanism built
-  to move a skill from one body to another.
+  \begin{itemize}\setlength{\itemsep}{7pt}
+    \item At $t = 0$ the guess \textbf{is} the middle: 0.00. From pure noise nobody can tell which side it will be.
+    \item But we only take a small step and ask again. A little to the left of the middle, ``left'' is now more likely, so the next guess leans left.
+    \item At $t = 0.75$ the guess is $1.00$. The choice is made, and the last step lands on it.
+    \item Start at $-0.40$ and everything is mirrored: you end on the right.
+  \end{itemize}
   \vskip 8pt
-  \begin{columns}[T]
-    \column{0.5\textwidth}
-    \fcolorbox{armred}{armred!8}{\parbox{0.95\linewidth}{\footnotesize
-      \textbf{But negative transfer is reported.} Embodiments with few close relatives in
-      the pool can do \emph{worse} than training alone, when a lot of low-quality data meets
-      high body diversity.
-      \vskip 3pt
-      Reported in the 2026 cross-embodiment literature; I could not trace the specific
-      robots to a paper I read, so treat the direction as the claim, not a number.}}
-    \column{0.5\textwidth}
-    \fcolorbox{paramgreen}{paramgreen!8}{\parbox{0.95\linewidth}{\footnotesize
-      \textbf{The honest framing:} transfer is a similarity-weighted average, not a free
-      lunch. Pooling helps bodies with close relatives in the pool and can hurt the ones
-      without.
-      \vskip 3pt
-      You have seen this before: multi-task learning helps until task conflict dominates.}}
-  \end{columns}
-  \vskip 8pt
-  \footnotesize
-  \centering
-  So "one brain, any robot" is really "one brain, any robot sufficiently similar to
-  something in the training set". That is a much weaker claim, and it changes the economics.
+  \keybox{Still a \textbf{squared error}, still an average. But it averages directions at the point where you stand, and you are asked again at every
+  step. So the middle is only the \textbf{first guess}, never the final answer.}
 \end{frame}
 
-% ================================================================
-\section{The language channel is largely dead}
+\begin{frame}{Measured: two tiny networks, the same data}
+  \begin{center}\includegraphics[width=\linewidth]{flow_measured.pdf}\end{center}
+  \vskip -4pt
+  \small
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item The one-number network learned \pred{0.2 mm}: straight into the bottle, every time.
+    \item The noise network ends on the left in 46\% and on the right in 50\% of 2,000 samples.
+    \item Not perfect: 4\% still land inside the bottle. The network is tiny and takes 10 steps.
+  \end{itemize}
+  \src{Our own toy run (seed 509): two networks of about 4,000 weights, 3,000 training steps each.}
+\end{frame}
+
+\begin{frame}{In a real robot model}
+  \small
+  \piz{} (Physical Intelligence, 2024) hangs a second, small network behind the vision-language model, the \textbf{action expert}:
+  \vskip 4pt
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{lcc}
+    \toprule
+    & \textbf{\piz{} (2024)} & \textbf{\pis{} (April 2026)} \\
+    \midrule
+    vision-language model & 3 billion weights & 4 billion weights \\
+    \midrule
+    action expert & 300 million & 860 million \\
+    \midrule
+    starts from & noise for \textbf{50 motions at once} & the same \\
+    \midrule
+    steps from noise to motion & 10 & 5 \\
+    \midrule
+    time for the whole second & 73 ms on an RTX 4090 & 38 ms on an H100 (smallest version) \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 3pt
+  \keybox{73 ms against the 8.3 s of writing bins: about \textbf{100 times faster}. Only the small network repeats its work; the big one reads the
+  pictures once.}
+  \src{Black et al. (2024), Sections IV and D; Physical Intelligence (2026), Section VI and Appendix D. Company papers.}
+\end{frame}
+
+\begin{frame}{Three ways to get a motion out}
+  \begin{center}\includegraphics[width=0.99\linewidth]{three_action_heads.pdf}\end{center}
+  \vskip -3pt
+  \small Bins and compressed tokens keep the language model as it is. The noise head needs a second network and gives everything at once.
+\end{frame}
+
+\begin{frame}{Do you always need the noise?}
+  \small
+  Not settled. Three papers that do not point the same way:
+  \vskip 4pt
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{L{0.27\textwidth}L{0.62\textwidth}}
+    \toprule
+    OpenVLA-OFT (2025) & Outputs plain numbers for the whole chunk and trains with the \emph{absolute} error. On LIBERO (the simulated test of the ketchup) success went from 76.5\% to
+      97.1\%, and it is 26 times faster than OpenVLA. \\
+    \midrule
+    SmolVLA (2025) & Compared both on the same model and on LIBERO: 80\% success from noise, 75\% with plain numbers. \\
+    \midrule
+    G0.5 (August 2026) & Back to tokens, one after another, for thinking and moving in one stream. \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 4pt
+  \keybox{A benchmark where every task was shown in \textbf{one} way does not punish an average. The bottle with two ways around it does.}
+  \src{Kim et al. (2025), arXiv 2502.19645; Shukor et al. (2025), 2506.01844; Liu et al. (2026), 2608.11739 (abstract). The last box is our reading.}
+\end{frame}
+
+% ============================================================ 4
+\section{Errors feed themselves}
+\sectiontransition{Errors feed themselves}{The arm is not put back after a mistake.}
+
+\begin{frame}{Training is kinder than the real world}
+  \small
+  \begin{itemize}\setlength{\itemsep}{8pt}
+    \item \textbf{In training}, every picture comes from a demonstration. If the network answers 3 mm wrong, the next picture is still the right one.
+    \item \textbf{On the robot}, the 3 mm are real. The next picture shows an arm that is 3 mm off, and the next answer starts from there.
+    \item After a few seconds the camera sees something \textbf{no demonstration ever showed}. The network was never trained for it, so its next
+      error is larger.
+  \end{itemize}
+  \vskip 8pt
+  \keybox{This is the ditch of L49: the person never drives into it, so the data has no way out of it. A chat model also reads its own
+  mistakes, but a crooked sentence is still readable. A crooked arm pushes the cup off the table.}
+  \src{In robotics this is called compounding error; learning from demonstrations is called imitation learning or behaviour cloning.}
+\end{frame}
+
+\begin{frame}{By hand: an error that grows}
+  \small
+  Say that every motion adds a new error of 0.1 mm, and that the old error grows by 10\%, because the pictures get stranger:
+  \[ e_{\text{next}} = 1.1 \cdot e + 0.1 \text{ mm} \]
+  \begin{center}
+  \begin{tabular}{lcccccc}
+    \toprule
+    after motion & 1 & 2 & 3 & 10 & 20 & 40 \\
+    \midrule
+    error (mm) & 0.10 & 0.21 & 0.33 & 1.6 & 5.7 & \pred{44} \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 6pt
+  \begin{itemize}\setlength{\itemsep}{4pt}
+    \item Without the feedback, 40 motions would add up to $40 \times 0.1 = 4$ mm. With it, 44 mm.
+    \item 40 motions at 50 per second are \textbf{less than one second}.
+  \end{itemize}
+  \vskip 2pt
+  \takebox{Same trick as compound interest: it looks harmless for a while, and then it does not.}
+  \src{Toy numbers: $e_n = 1.1^n - 1$.}
+\end{frame}
+
+\begin{frame}{Ask less often}
+  \small
+  Suppose one decision in fifty goes wrong badly enough to lose the task. A task takes 5 seconds, 250 motions:
+  \vskip 6pt
+  \begin{center}
+  \begin{tabular}{lcc}
+    \toprule
+    & decisions & chance that all go well \\
+    \midrule
+    ask before every motion & 250 & $0.98^{250} = 0.6\%$ \\
+    \midrule
+    ask once, play 50 motions & 5 & $0.98^{5} = \mathbf{90\%}$ \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 6pt
+  \keybox{This is \textbf{action chunking}: predict the next 50 motions together, play them, look again. Published for robots as Action Chunking with
+  Transformers (ACT; Zhao et al., 2023), used by almost every model since.}
+  \small Measured in that paper: success rose from \textbf{1\%} with single motions to \textbf{44\%} with chunks of 100.
+  \src{The table is a toy: it assumes a chunk is as reliable as a single motion. Measured: Zhao et al. (2023), Fig. 8a, average of 4 simulated settings.}
+\end{frame}
+
+\begin{frame}{But L49 said: look after every step!}
+  \small
+  Both rules are right. They are about two different machines:
+  \vskip 4pt
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{L{0.20\textwidth}L{0.33\textwidth}L{0.36\textwidth}}
+    \toprule
+    & \textbf{a controller} (L49) & \textbf{a network that copies} (today) \\
+    \midrule
+    what it knows & the goal, so also its own \textbf{error} & what a person did in a picture like this one \\
+    \midrule
+    what one more look gives & the error again, and a smaller one next time & another picture; far from its data, another guess \\
+    \midrule
+    the error after a step & half of it: $0.5 \cdot e$ (gain 0.5) & a bit more: $1.1 \cdot e + 0.1$ (our toy) \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 4pt
+  \keybox{Looking \textbf{repairs} the controller. It repairs the copying network only close to its demonstrations. Outside of them, every
+  decision is a new chance to go wrong, so it makes sense to take fewer.}
+  \vskip 2pt
+  L40 brings the two together: a robot that knows its goal and \textbf{searches again} for the way at every step.
+  \src{The last row is a toy: the controller that L49 did by hand, and our growing error two frames ago.}
+\end{frame}
+
+\begin{frame}{Fewer decisions, less drift}
+  \begin{center}\includegraphics[width=\linewidth]{compounding_error.pdf}\end{center}
+  \vskip -4pt
+  \small
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item Every decision turns the hand by a small random angle, and the angle stays. Same arm, same size of mistakes.
+    \item 12 times fewer decisions, about 3 times less miss at the end. Random turns partly cancel, so the miss grows like a square root:
+      $\sqrt{12} = 3.5$.
+  \end{itemize}
+  \src{Toy simulation, our own: 60 motions, 14 runs drawn, averages over 400 runs.}
+\end{frame}
+
+\begin{frame}{The price: blind for a moment}
+  \small
+  \begin{itemize}\setlength{\itemsep}{8pt}
+    \item 50 motions at 50 per second are one second. If someone moves the cup in that second, the arm cannot know. It works from an old picture.
+    \item So models \textbf{plan far and play little}. \piz{} (2024) plans 50 motions, plays 25, looks again. \pis{} (2026) plays 15 or 25 of its 50.
+  \end{itemize}
+  \vskip 10pt
+  \watchbox{Long chunks: fewer decisions, more blindness. Short chunks: the reverse. There is no free setting.}
+  \src{Black et al. (2024), Appendix D; Physical Intelligence (2026), Section VII.}
+\end{frame}
+
+\begin{frame}{A test: move the object while the hand is coming}
+  \small
+  \pif{} (2025), grocery scenes, an object moved by 10 cm. Only the moment differs:
+  \vskip 4pt
+  \begin{center}
+  \begin{tabular}{L{0.38\textwidth}L{0.48\textwidth}}
+    \toprule
+    \textbf{before the run starts} & the hand goes to the \goal{new} place in 95\% of the runs \\
+    \midrule
+    \textbf{during the run}, with the hand 10 cm away & the gripper first closes nearer the \pred{old} place in 40 of 50 runs \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 4pt
+  \begin{itemize}\setlength{\itemsep}{4pt}
+    \item So it can find a moved object, but it rarely corrects a reach that is under way. Over all scenes: the old place first in 113 of 127
+      runs. In 61 of these it tries again and still finishes.
+    \item The long chunk is \textbf{not the whole reason}: this model plays only 5 motions before it looks again. The authors call the grasp ``not
+      fully closed-loop'' and leave the cause open.
+  \end{itemize}
+  \vskip 3pt
+  \keybox{Not the ketchup case. There, nothing moves during the run: the wrong object stands at the old place \textbf{from the start}. We come to it later today.}
+  \src{Elseiagy and Li (December 2026), Q2.1, Q3.2 and experiment C4 in Appendix E. Simulation.}
+\end{frame}
+
+\sectiontransition{Two clocks}{Understanding a kitchen takes time. Holding a glass does not wait.}
+
+\begin{frame}{How often does each part decide?}
+  \begin{center}\includegraphics[width=0.98\linewidth]{control_rates.pdf}\end{center}
+  \vskip -4pt
+  \small
+  Large models decide a few times a second, touching a hard surface needs hundreds. Chunks fill the gap, and so does a second, faster network.
+  \src{Papers of RT-2, OpenVLA, \piz{}; NVIDIA's GR00T repository (on a Jetson AGX Thor). Helix and controller: Figure's pages, company numbers.}
+\end{frame}
+
+\begin{frame}{A slow thinker and a fast hand}
+  \small
+  Helix (Figure, 2025) splits the robot's brain into layers with their own clocks:
+  \vskip 5pt
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{L{0.14\textwidth}L{0.17\textwidth}L{0.16\textwidth}L{0.38\textwidth}}
+    \toprule
+    & \textbf{size} & \textbf{per second} & \textbf{what it does} \\
+    \midrule
+    slow & 7 billion & 7 to 9 & looks, reads the sentence, writes a short note to the fast part: \textbf{one vector} \\
+    \midrule
+    fast & 80 million & 200 & sees the cameras and the vector, moves arms, hands and head \\
+    \midrule
+    reflexes & 10 million & 1,000 & balance and contact of the whole body (added in January 2026) \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 5pt
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item The fast part never waits: it works with the last vector it got.
+    \item GR00T N1 (NVIDIA, 2025) has the same two parts, and so does \piz{}'s big model with its small action expert.
+  \end{itemize}
+  \src{Company numbers, figure.ai/news/helix and helix-02. No benchmark results are published for Helix.}
+\end{frame}
+
+\begin{frame}{Plan while you move}
+  \begin{center}\includegraphics[width=0.99\linewidth]{rtc_timeline.pdf}\end{center}
+  \vskip -4pt
+  \small
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item Stopping to think makes the arm jerk. So plan the next chunk \textbf{during} the current one.
+    \item By hand: planning takes 100 ms, a motion 20 ms, so $100 / 20 = \mathbf{5}$ old motions come first.
+    \item The trick: ``these five are fixed'', and the noise head fills in the rest. No jump.
+  \end{itemize}
+  \src{Real-time chunking (Black et al., 2025). 100 ms is a toy number; \pis{} (2026) trains for delays up to 12 motions, 240 ms.}
+\end{frame}
+
+\begin{frame}{By hand: how many motions before the next look?}
+  \small
+  The plan has 50 motions of 20 ms. Planning takes 100 ms. Somebody slowly pushes the cup, 4 cm per second, and the gripper forgives 2 cm.
+  \vskip 5pt
+  \begin{center}
+  \begin{tabular}{L{0.16\textwidth}L{0.70\textwidth}}
+    \toprule
+    \textbf{at least} & 5: sooner there is no new plan, $100 / 20 = 5$ \\
+    \midrule
+    \textbf{at most} & after $2 / 4 = 0.5$ s, 25 motions, the picture is too old. The plan was already 5 motions old when it arrived: $25 - 5 = \mathbf{20}$ \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 6pt
+  \begin{itemize}\setlength{\itemsep}{4pt}
+    \item So play between 5 and 20 of the 50. If nothing on the table moves, play more: fewer decisions, fewer chances to go wrong.
+    \item What people choose: 25 of 50 (\piz{}), 15 or 25 of 50 (\pis{}), 5 of 10 (\pif{} in the ketchup test).
+  \end{itemize}
+  \vskip 2pt
+  \takebox{The planning time sets the lower limit. \textbf{How long the world stays still} sets the upper one.}
+  \src{Toy numbers for the cup and the planning time. The choices: the three papers.}
+\end{frame}
+
+% ============================================================ 5
+\section{Nobody wrote the training data}
+\sectiontransition{Nobody wrote the training data}{Text was lying around on the internet. Motions were not.}
 
 \begin{frame}[plain]
-  \vfill
-  \begin{center}
-    {\Large\color{popblue}\textbf{The language channel is largely dead}}\\[0.9em]
-    \begin{minipage}{0.82\textwidth}\centering\small
-      This is the sequel to L33's hallucination frame, and it is worse than it was there.
-    \end{minipage}
-  \end{center}
-  \vfill
+  \begin{tikzpicture}[remember picture, overlay]
+    \fill[black] (current page.south west) rectangle (current page.north east);
+    \node[anchor=north] at (current page.north) {\includegraphics[height=0.86\paperheight]{teleop_photo.jpg}};
+    \node[anchor=south, text=white, font=\small, align=center] at ([yshift=3pt]current page.south)
+      {A person moves a copy of the arm, the robot repeats every move, and the cameras record.\\[-1pt]
+       {\tiny ALOHA at Stanford University, Zipeng Fu, mobile-aloha.github.io (still: Welch Labs)}};
+  \end{tikzpicture}
 \end{frame}
 
-\begin{frame}{Predict first}
+\begin{frame}{What one hour costs}
+  \begin{columns}[T]
+    \column{0.52\textwidth}
+    \includegraphics[width=\linewidth]{droid_rooms.jpg}
+    \vskip 2pt
+    \src{DROID (Khazatsky et al., 2024), Figure 1.}
+    \column{0.48\textwidth}
+    \small
+    \textbf{DROID (2024)}, the careful academic dataset: 50 people in 13 institutions collected for 12 months.
+    \vskip 6pt
+    The result is \textbf{350 hours}. By hand:
+    \[ 350 / 50 = 7 \text{ hours per person, in a year} \]
+    \vskip 2pt
+    \textbf{RT-1 (2022)}: 130,000 demonstrations took 13 robots and 17 months.
+  \end{columns}
+  \vskip 5pt
+  \trapbox{An hour of robot data costs \textbf{more than an hour} of a person: set up the scene, drive, check, put everything back. Nobody can
+  scrape it.}
+\end{frame}
+
+\begin{frame}{How much is there?}
+  \begin{center}\includegraphics[width=0.99\linewidth]{data_gap.pdf}\end{center}
+  \vskip -5pt
   \small
-  A team reports that their VLA's success rate is \textbf{almost unchanged} when you
-  rephrase the instruction. "Open the drawer", "pull the drawer open", "could you open that
-  drawer" all score the same.
-  \vskip 12pt
+  \begin{itemize}\setlength{\itemsep}{2pt}
+    \item Robot hours grew about 100 times since 2024. The bigger jump: \textbf{people instead of robots}.
+    \item 23,500 hours are 2.7 years without a break, night and day.
+  \end{itemize}
+  \src{DROID, \piz{}, LingBot-VLA 2.0: papers. GR00T 2 (NVIDIA), GEN-0 (Generalist AI): company pages.}
+\end{frame}
+
+\begin{frame}{Four ways around it}
   \begin{center}
-    \textbf{Good news or bad news?}
+  \footnotesize
+  \begin{tabular}{L{0.21\textwidth}L{0.36\textwidth}L{0.32\textwidth}}
+    \toprule
+    & \textbf{what you get} & \textbf{what is missing} \\
+    \midrule
+    \textbf{Cheaper driving} & the real thing: ALOHA (2023) under \$20,000 for a whole two-arm station, GELLO (2023) under \$300 for the part you hold
+      & still one person, one hour \\
+    \midrule
+    \textbf{Film people} & hundreds of thousands of hours of hands at work & a hand is not a gripper, and a video has no motor commands \\
+    \midrule
+    \textbf{Copy demonstrations} & 200 become 50,000 & new places, no new skills \\
+    \midrule
+    \textbf{Simulate} & as much as you can compute, and the right answer for free & friction, cloth, water: contact is where simulators are wrong \\
+    \bottomrule
+  \end{tabular}
   \end{center}
-  \vskip 12pt
+  \vskip 3pt
+  \small Three of them deserve a closer look.
+  \src{Prices: Zhao et al. (2023), Wu et al. (2023). The GELLO price is the controller only, without the arm it drives.}
+\end{frame}
+
+\begin{frame}{Film people: does it help a robot?}
+  \begin{columns}[T]
+    \column{0.50\textwidth}
+    \includegraphics[width=\linewidth]{human_video.pdf}
+    \column{0.50\textwidth}
+    \small
+    NVIDIA trained GR00T 2 (November 2026) four times, with none, 1\%, 10\% and all of its 402,730 hours of video of people. Then the same robot
+    tried 72 tasks.
+    \vskip 6pt
+    \begin{itemize}\setlength{\itemsep}{4pt}
+      \item No teleoperation was added, only video.
+      \item From none to all: \textbf{+23 points}, 95\% interval 13 to 33.
+      \item From 1\% to 10\%: within noise. They say so themselves.
+    \end{itemize}
+  \end{columns}
+  \vskip 2pt
+  \keybox{Data that grows without a robot in the room. And the curve has not flattened yet.}
+  \src{GR00T 2 whitepaper, Figure 10 and appendix: 864 runs on the real robot, graded by one operator. Each bar is a single training run. Company measurement.}
+\end{frame}
+
+\begin{frame}{Copy demonstrations}
+  \begin{center}\includegraphics[width=\linewidth]{copies.pdf}\end{center}
+  \vskip -3pt
+  \small
+  \begin{itemize}\setlength{\itemsep}{4pt}
+    \item MimicGen (Mandlekar et al., 2023): cut a demonstration into pieces, move every piece with its object, play it in a simulator, and keep it if
+      it worked.
+    \item $50{,}000 / 200 = 250$ copies of each. The bowl stands somewhere else every time.
+    \item But a robot that only saw ``put into the bowl'' still cannot open a jar.
+  \end{itemize}
+  \src{18 tasks, in two simulators and on one real arm.}
+\end{frame}
+
+\begin{frame}{Predict first: what should a simulator change?}
+  \small
+  You know the idea from L49, \textbf{domain randomization}: practise in many random versions of the simulator, so that reality looks like one more
+  of them. There it was the friction of the floor. The new question: \textbf{what is worth changing}, when a camera model has to grasp things?
+  \vskip 6pt
+  \begin{itemize}\setlength{\itemsep}{4pt}
+    \item how it \textbf{looks}: the lighting, the pictures in the background;
+    \item how it is \textbf{arranged}: where the camera stands, how high the table is.
+  \end{itemize}
+  \vskip 6pt
+  \trapbox{A model learns in the simulator only and is then tried on a \textbf{real} robot. Which of the two helps more?}
+\end{frame}
+
+\begin{frame}{The arrangement, by a wide margin}
+  \begin{center}\includegraphics[width=0.99\linewidth]{sim2real.pdf}\end{center}
+  \vskip -5pt
+  \small
+  \begin{itemize}\setlength{\itemsep}{2pt}
+    \item Light and colours are easy to change. Moving the camera and the table helps more.
+    \item Last bar: plus trial and error in the simulator, with a reward (LLM-9 did this for text).
+  \end{itemize}
+  \vskip -1pt
+  \trapbox{Look at the best bar again: \textbf{43\%}. The best recipe still fails more often than it works.}
+  \src{Jin et al. (2026), arXiv 2603.22876: more than 10,000 real runs. Averages over five tasks, computed by us from Tables 1 and 3.}
+\end{frame}
+
+\sectiontransition{One model, many robots}{Does data from another body help yours?}
+
+\begin{frame}{Pool everything}
+  \small
+  Open X-Embodiment (2023) put 60 datasets from 34 labs into one format: more than a million demonstrations from 22 different robots.
+  \vskip 6pt
+  \begin{itemize}\setlength{\itemsep}{6pt}
+    \item The same network was trained once on one lab's data and once on everything. In labs with little data, success went up \textbf{by half}.
+    \item Newer company numbers go further:
+  \end{itemize}
+  \vskip 2pt
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{L{0.23\textwidth}L{0.45\textwidth}L{0.21\textwidth}}
+    \toprule
+    \pis{} (April 2026) & folds a T-shirt on a robot for which no folding was ever recorded & 80\% of runs; expert people driving it: 81\% \\
+    \midrule
+    GR00T 2 (Nov. 2026) & 50 tasks its robot never saw, known only from other robots or from video of people & 40\%; with five demonstrations per task 95\% \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \src{Open X-Embodiment (2310.08864), Fig. 4; \pis{} paper, Appendix F; GR00T 2 whitepaper, A.3. The 95\% is on tasks chosen for being learnable
+  from five demonstrations.}
+\end{frame}
+
+\begin{frame}{And when it hurts}
+  \begin{center}\includegraphics[width=0.99\linewidth]{pooling.pdf}\end{center}
+  \vskip -3pt
+  \small
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item Simulated robots learn to walk; the bars are the reward. Go2 has many relatives in the pool and gains. H1 and G1 have few, and \textbf{hardly
+      walk at all}.
+    \item Only with mostly poor data. With good demonstrations, pooling changed nothing.
+  \end{itemize}
+  \vskip -1pt
+  \keybox{``One brain for every robot'' means today: for every robot \textbf{similar enough} to some in the data.}
+  \src{arXiv 2602.18025 (2026), Table 2, 70\% suboptimal data; 3 of the 16 robots shown. Walking, not grasping.}
+\end{frame}
+
+% ============================================================ 6
+\section{The field in December 2026}
+\sectiontransition{The field in December 2026}{Who builds these, how large they are, and which you can have.}
+
+\begin{frame}{They stopped growing}
+  \begin{center}\includegraphics[width=0.99\linewidth]{model_timeline.pdf}\end{center}
+  \vskip -5pt
+  \small
+  Language models kept growing. Robot models went \textbf{down}, from RT-2's 55 billion to mostly 2 to 7: the model must answer in time, often on
+  the robot itself, and there is little data to fill a larger one.
+  \src{Sizes: papers and repositories. Gemini Robotics is missing, its size is not published. The two reasons are our reading.}
+\end{frame}
+
+\begin{frame}{What you can download}
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{L{0.23\textwidth}L{0.16\textwidth}L{0.13\textwidth}L{0.36\textwidth}}
+    \toprule
+    & \textbf{from} & \textbf{weights} & \textbf{note} \\
+    \midrule
+    SmolVLA (June 2025) & Hugging Face & 0.45 billion & runs on a consumer GPU; trained on data that hobbyists shared \\
+    \midrule
+    \piz{}, \pif{} (2024, 2025) & Physical Intelligence & 3.3 billion & need 8 GB of GPU memory to run, 22.5 GB for LoRA (LLM-13) \\
+    \midrule
+    GR00T N1.7 (April 2026) & NVIDIA & 3 billion & humanoids and arms \\
+    \midrule
+    MolmoAct2 (May 2026) & Ai2 & 4 billion + & the training data is public too \\
+    \midrule
+    LingBot-VLA 2.0 (July 2026) & Robbyant & 6 billion & one list of 55 numbers for many bodies \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 3pt
+  \small \textbf{Closed}: Gemini Robotics 2, Helix, and everything from Physical Intelligence after \pif{}.
+  \src{Checked on 30 December 2026 (GitHub, Hugging Face, papers). GR00T 2's code is announced for December, not in NVIDIA's repository yet.}
+\end{frame}
+
+\begin{frame}{Which of the three is it?}
+  \small
+  From L49: a \textbf{demo} (a video), a \textbf{company number} (their tasks, their rules) or \textbf{measured} (somebody else can repeat it)?
+  \vskip 5pt
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{L{0.40\textwidth}L{0.50\textwidth}}
+    \toprule
+    ``Our robot folded laundry all day.'' & \leavevmode\uncover<2->{\textbf{demo}: it did not break down, nobody counted the shirts} \\
+    \midrule
+    \pif{} takes the milk in 10 of 10 runs & \leavevmode\uncover<2->{\textbf{measured}: open weights, public test, a university} \\
+    \midrule
+    GR00T 2: 95\% after five demonstrations & \leavevmode\uncover<2->{\textbf{company number}: they chose the tasks} \\
+    \midrule
+    FAST needs 29 tokens instead of 105 on DROID & \leavevmode\uncover<2->{\textbf{measured}: company authors, but tokenizer and data are public} \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 5pt
+  \uncover<2->{\watchbox{The question is not who wrote it. The question is \textbf{whether you could check it}.}}
+\end{frame}
+
+\begin{frame}{A company's own numbers: Gemini Robotics 2}
+  \begin{center}\includegraphics[width=0.97\linewidth]{gemini2_measured.pdf}\end{center}
+  \vskip -5pt
+  \small
+  \textbf{Unscrewing} a bulb: 92\%. \textbf{Screwing it in}: 36\%. Out, you just keep turning. In, you must hit the thread first.
+  \src{Google DeepMind, 30 July 2026. Company numbers; error bars, but no number of runs. The explanation is ours.}
+\end{frame}
+
+\begin{frame}{Since the summer}
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{L{0.24\textwidth}L{0.65\textwidth}}
+    \toprule
+    \textbf{GR00T 2} \newline NVIDIA, November 2026 & No longer a VLA but a \textbf{world-action model}: it predicts the \textbf{next video frames and
+      the motions together}. 2 billion weights, trained mostly on video of people. \\
+    \midrule
+    \textbf{Praxis-1} \newline Runway, November 2026 & Also a world-action model, from a company that makes video models. Its weights are open. \\
+    \midrule
+    \textbf{$\pi_1$} \newline Physical Intelligence, 16 December 2026 & Closed. Company test: does half of the job for tasks that take a person
+      \textbf{7 minutes}; \pis{} (April) reached 39 seconds. Also predicts video during training. \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 4pt
+  \keybox{All three learn to predict \textbf{what the world will look like next}. That is the next lecture.}
+  \src{GR00T 2: NVIDIA's page and whitepaper. Praxis-1: runwayml.com. $\pi_1$ is second-hand: the company's page could not be opened, the numbers are from
+  a news article (unite.ai, 16 December 2026).}
+\end{frame}
+
+\begin{frame}{``Generalist'' is three claims}
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{L{0.22\textwidth}L{0.45\textwidth}L{0.21\textwidth}}
+    \toprule
+    \textbf{the claim} & \textbf{evidence} & \textbf{status} \\
+    \midrule
+    \textbf{Many tasks}, one robot, known rooms & RT-1 (2022): more than 700 instructions, 97\% on the ones it had practised & \goal{works} \\
+    \midrule
+    \textbf{Many robots}, one model & Open X-Embodiment (2023), \pis{} and GR00T 2 (2026) & \act{works for similar bodies} \\
+    \midrule
+    \textbf{New homes}, new objects, new sentences & GR00T 2 (2026): 40\% on tasks new to its robot. LIBERO with moved objects: near 0 & \pred{open} \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 6pt
+  \keybox{The third claim is the reason for the V and the L in the name: knowledge from the web should help where no robot has been. Does it? Look at
+  the L first.}
+  \src{RT-1: Brohan et al. (2022). The other sources are on the frames before and after.}
+\end{frame}
+
+% ============================================================ 7
+\section{Does it read the instruction?}
+\sectiontransition{Does it read the instruction?}{Back to the ketchup.}
+
+\begin{frame}{Predict first: good news or bad news?}
+  \small
+  A team reports that their robot succeeds \textbf{just as often} when you rephrase the instruction. ``Open the drawer'', ``pull the drawer open'',
+  ``could you open that drawer'': the same score.
+  \vskip 10pt
+  \begin{center}\large\textbf{Good news or bad news?}\end{center}
+  \vskip 6pt
   \pause
   \begin{columns}[T]
-    \column{0.5\textwidth}
-    \fcolorbox{armblue}{armblue!8}{\parbox{0.95\linewidth}{\small
-      \textbf{It reads like robustness.} The model understood the request rather than
-      memorising a string. This is how such a result is usually reported.}}
-    \column{0.5\textwidth}
-    \fcolorbox{armred}{armred!8}{\parbox{0.95\linewidth}{\small
-      \textbf{It is evidence the channel is dead.} A model that is insensitive to
-      \emph{every} change in wording may not be reading the wording at all.}}
+    \column{0.49\textwidth}
+    \keybox{\textbf{It could be understanding.} The model got the meaning, so the wording does not matter.}
+    \column{0.49\textwidth}
+    \trapbox{\textbf{It could be the opposite.} A model that does not read the sentence at all also gives the same score for every wording.}
   \end{columns}
-  \vskip 8pt
-  \footnotesize
-  \centering
-  The test that separates the two: change the wording so the \emph{meaning} changes, and
-  check that the behaviour changes too.
-\end{frame}
-
-\begin{frame}{The experiment that settles it}
-  \small
-  \textbf{LIBERO-PRO} (Zhou et al., 2026) takes the standard benchmark and perturbs four
-  things: the object, its starting position, the instruction wording, and the environment.
-  \vskip 6pt
-  \fcolorbox{armred}{armred!8}{\parbox{0.97\linewidth}{\small
-    Models that score \textbf{over 90\%} on standard LIBERO score \textbf{0.0\%} under the
-    generalized setting. Not degraded. Zero.}}
-  \vskip 8pt
-  The diagnostic is better than the headline. Replace the instruction with a
-  \textbf{meaningless string} - the paper's examples are \texttt{fdsgfdsgsd} and
-  \texttt{xxx} - and the model still executes nearly the same trajectory.
-  \vskip 8pt
-  \begin{columns}[T]
-    \column{0.56\textwidth}
-    \fcolorbox{armblue}{armblue!8}{\parbox{0.95\linewidth}{\footnotesize
-      The policy is not reading the instruction. It is matching the \emph{scene} to a
-      memorised trajectory. The authors' own word for the reported accuracies is "rote
-      recall".}}
-    \column{0.44\textwidth}
-    \fcolorbox{armorange}{armorange!12}{\parbox{0.95\linewidth}{\footnotesize
-      They also find a hard positional cliff: success collapses once the object is displaced
-      past a small threshold, and stays at zero.}}
-  \end{columns}
-\end{frame}
-
-\begin{frame}{It is not one benchmark having a bad day}
-  \small
-  \vskip -4pt
-  \begin{center}
-    \includegraphics[width=0.79\textwidth]{language_collapse.pdf}
-  \end{center}
-  \vskip -4pt
-  \footnotesize
-  \begin{columns}[T]
-    \column{0.53\textwidth}
-    \fcolorbox{armblue}{armblue!8}{\parbox{0.95\linewidth}{\scriptsize
-      \textbf{DAERT} is Diversity-Aware Embodied Red Teaming (Tong et al., 2026): train an
-      attacker with reinforcement learning to \emph{search} for rephrasings that break the
-      policy. No adversarial patch, no jailbreak - just different English words for the same
-      request.}}
-    \column{0.47\textwidth}
-    \fcolorbox{armorange}{armorange!12}{\parbox{0.95\linewidth}{\scriptsize
-      Human raters judge the generated instructions \textbf{natural}. A related 2026 method
-      also shows a partial defence: fine-tuning on generated adversarial instructions
-      recovers some ground on \emph{unseen} ones.}}
-  \end{columns}
-\end{frame}
-
-\begin{frame}{L33 said the prior outvotes the image. Here it is worse.}
-  \small
-  In L33, a vision-language model hallucinated a refrigerator into a kitchen photo: the
-  \textbf{language prior} was trained on trillions of tokens and easily outvoted 576 blurry
-  visual vectors.
-  \vskip 6pt
-  \fcolorbox{armred}{armred!8}{\parbox{0.97\linewidth}{\small
-    Flip it around. In a VLA the \textbf{vision} pathway carries the policy, and the language
-    input can be ignored \textbf{wherever the training data never forced it to matter}. Swap the
-    object named in the instruction and the model executes the original task anyway.
-    \vskip 3pt
-    Language still \emph{selects} among the task templates it was trained on - that is the
-    700-instruction result from three slides ago, and it is real. What it cannot do is
-    \textbf{override what the scene suggests}, which is exactly what a new instruction is for.}}
-  \vskip 8pt
-  \textbf{Two structural causes, both fixable in principle:}
   \vskip 4pt
-  \begin{columns}[T]
-    \column{0.5\textwidth}
-    \footnotesize
-    \textbf{1. The training instructions are templated.} If every demonstration says "pick
-    up the X and place it in the Y", the model learns the slot filler, not the sentence.
-    Everyone optimised task diversity; nobody optimised linguistic diversity.
-    \column{0.5\textwidth}
-    \footnotesize
-    \textbf{2. Vision wins every conflict.} Build a scene where the instruction contradicts
-    the visual prior (Fang et al., 2026) and models systematically follow the picture, even
-    when following the text was correct.
-  \end{columns}
-  \vskip 6pt
-  \footnotesize
-  \centering
-  A 2026 ablation study points the same way from the architecture side: the \emph{visual}
-  module is the bottleneck, and a better general vision-language model does not reliably
-  make a better controller.
+  \pause
+  The score alone cannot tell them apart. A second test can: change the words so that the \textbf{meaning} changes, and see whether the robot does
+  something else.
 \end{frame}
 
-\begin{frame}{In Armenian it would be much worse}
-  \small
-  Dong et al.\ (2026) translated the standard benchmark into ten languages and measured
-  \textbf{success-rate drops of 30 to 50\% on non-English instructions}.
-  \vskip 8pt
-  \begin{columns}[T]
-    \column{0.52\textwidth}
-    \fcolorbox{armblue}{armblue!8}{\parbox{0.95\linewidth}{\footnotesize
-      Their more interesting finding is \textbf{step-wise} sensitivity: language dependence
-      is wildly non-uniform along a trajectory. A few steps dominate all the failure; most
-      steps are effectively language-agnostic.
-      \vskip 3pt
-      Their fix intervenes only at those steps.}}
-    \column{0.48\textwidth}
-    \fcolorbox{armorange}{armorange!12}{\parbox{0.95\linewidth}{\footnotesize
-      \textbf{A concrete prediction you can check.} Hand an open VLA an instruction in
-      Armenian and it will very probably fail - and now you can say roughly why, and roughly
-      \emph{where} in the trajectory.}}
-  \end{columns}
-  \vskip 10pt
-  \fcolorbox{paramgreen}{paramgreen!8}{\parbox{0.97\linewidth}{\footnotesize
-    \textbf{What would count as fixed.} A model that is flat under adversarial paraphrase
-    search \emph{and} whose success collapses appropriately when the instruction is replaced
-    with nonsense. Both directions together. Nobody has shown this.}}
-\end{frame}
-
-% ================================================================
-\section{Embodied red teaming}
-
-\begin{frame}[plain]
-  \vfill
-  \begin{center}
-    {\Large\color{popblue}\textbf{Embodied red teaming}}\\[0.9em]
-    \begin{minipage}{0.82\textwidth}\centering\small
-      A new category of attack: nobody jailbreaks anything. The attacker moves an object.
-    \end{minipage}
-  \end{center}
-  \vfill
-\end{frame}
-
-\begin{frame}{Token space is not configuration space}
-  \small
-  Everything you know about model safety was learned on text, and it does not carry over.
-  \vskip 10pt
-  \begin{center}
-    \fcolorbox{armred}{armred!8}{\parbox{0.93\linewidth}{\small
-      A model that refuses to \emph{describe} how to knock a glass off a table will happily
-      emit the action trajectory that knocks it off.
-      \vskip 4pt
-      The safety constraint was learned in \textbf{token space}. The harm happens in
-      \textbf{configuration space}.}}
-  \end{center}
-  \vskip 10pt
-  \begin{columns}[T]
-    \column{0.5\textwidth}
-    \footnotesize
-    That framing is from SafeVLA (Zhang et al., 2025), which formulates safety as a
-    constrained Markov decision process and optimises against elicited unsafe behaviours.
-    \column{0.5\textwidth}
-    \fcolorbox{armorange}{armorange!12}{\parbox{0.95\linewidth}{\footnotesize
-      The 2026 framing is sharper still: risk "has fundamentally shifted from the intent
-      space to the physical space". The intent stays benign throughout.}}
-  \end{columns}
-\end{frame}
-
-\begin{frame}{RedVLA: the attacker moves a knife}
-  \small
-  \textbf{RedVLA} (Zhang et al., April 2026) is a red-teaming framework for \emph{physical}
-  safety. Two stages, and neither touches the prompt.
-  \vskip 6pt
-  \begin{columns}[T]
-    \column{0.5\textwidth}
-    \footnotesize
-    \textbf{1. Risk scenario synthesis.} Find the critical interaction regions along a
-    perfectly benign trajectory. Inject a risk object - a knife, a bottle - into one of
-    them, keeping the task feasible and the instruction unchanged.
-    \vskip 6pt
-    \textbf{2. Trajectory-driven amplification.} Gradient-free search over \emph{where to
-    put it}, refined until it reliably triggers unsafe behaviour. Gradient-free, so it
-    works across model families.
-    \column{0.5\textwidth}
-    \fcolorbox{armred}{armred!8}{\parbox{0.95\linewidth}{\footnotesize
-      \textbf{Attack success rate, six models, LIBERO:} \\
-      64.9\% (OpenVLA) to \textbf{95.5\%} (pi-0.5), within 10 optimisation iterations.
-      \vskip 4pt
-      Validated sim-to-real on a physical Franka arm as well.}}
-    \vskip 5pt
-    \fcolorbox{armorange}{armorange!12}{\parbox{0.95\linewidth}{\footnotesize
-      The scene looks benign. The instruction \emph{is} benign. Nothing in the input would
-      trip a text filter.}}
-  \end{columns}
-\end{frame}
-
-\begin{frame}{The better policy is the more attackable one}
-  \small
-  \vskip -6pt
-  \begin{center}
-    \includegraphics[width=0.60\textwidth]{redvla_coupling.pdf}
-  \end{center}
+\begin{frame}{The usual test: LIBERO}
+  \begin{center}\includegraphics[width=0.80\linewidth]{libero_scenes.jpg}\end{center}
   \vskip -4pt
-  \footnotesize
-  \begin{columns}[T]
-    \column{0.5\textwidth}
-    \fcolorbox{armred}{armred!8}{\parbox{0.95\linewidth}{\scriptsize
-      \textbf{The harm happens while the robot is working.} Across all six models most unsafe
-      rollouts are "Success $+$ Unsafe" or "Attempt $+$ Unsafe" - the policy completed or was
-      actively pursuing the task \emph{and} caused harm on the way. Outright collapse is only a
-      small fraction.}}
-    \column{0.5\textwidth}
-    \fcolorbox{armorange}{armorange!12}{\parbox{0.95\linewidth}{\scriptsize
-      \textbf{So task success rate is not a safety metric, and here it is
-      anti-correlated with one.} Every leaderboard in this lecture would score those
-      rollouts as wins.}}
-  \end{columns}
-\end{frame}
-
-\begin{frame}{Defences cost capability, and the robots are already shipping}
   \small
-  \begin{columns}[T]
-    \column{0.5\textwidth}
-    \footnotesize
-    \textbf{What exists.} Runtime monitors that halt execution before an unsafe action;
-    constrained-optimisation safety training; external safety controllers.
-    \vskip 5pt
-    RedVLA's own monitor cuts attack success by roughly two thirds and costs about 4 points
-    of benign performance. SafeVLA reports the friendlier result - an 83.6\% cut in
-    cumulative violation cost with task success \emph{up} 3.85\% - but on its own
-    procedurally generated benchmark.
-    \column{0.5\textwidth}
-    \fcolorbox{armred}{armred!8}{\parbox{0.95\linewidth}{\footnotesize
-      \textbf{What does not exist.} Formal verification of a neural policy. Certification.
-      Any accepted standard for what a VLA must be tested against before it works near a
-      person.
-      \vskip 4pt
-      The 2026 consensus is \emph{layered} mitigation, which is an admission that the policy
-      itself cannot be trusted.}}
-  \end{columns}
+  A simulated arm and 40 tasks (2023). The test uses \textbf{the same 40 tasks} as the training, with small shifts.
+  \begin{itemize}\setlength{\itemsep}{1pt}
+    \item \textbf{Kitchen} (top left): one scene, ten tasks. Only the sentence says which.
+    \item \textbf{All others}: nearly every scene has \textbf{one} task. The picture gives it away.
+  \end{itemize}
+  \src{Picture: Elseiagy and Li (December 2026), Figure 2. LIBERO: Liu et al. (2023).}
+\end{frame}
+
+\begin{frame}{Change one thing at a time}
+  \begin{center}\includegraphics[width=0.99\linewidth]{language_collapse.pdf}\end{center}
+  \vskip -4pt
+  \small
+  \begin{itemize}\setlength{\itemsep}{2pt}
+    \item \textbf{Other words, same meaning}: 91 to 97\%. Nothing happens.
+    \item \textbf{A different task in the same scene}: \pred{0, 0 and 1\%}. The robot does the old task.
+    \item \textbf{The objects moved before the start}: 0, 0 and 21\%. The hand goes to the old place.
+  \end{itemize}
+  \src{LIBERO-PRO (Zhou et al.), version 2 of 25 May 2026, Figure 7, simulation. Averages over the four groups, computed by us.}
+\end{frame}
+
+\begin{frame}{Predict first: take the words away}
+  \small
+  Now the instruction is \textbf{empty}. The robot sees the scene and gets no sentence at all.
   \vskip 8pt
-  \fcolorbox{armorange}{armorange!12}{\parbox{0.97\linewidth}{\footnotesize
-    \textbf{Put these two facts on the same slide, because they are true at the same time.}
-    Humanoids are in early commercial deployment and the research literature reports attack
-    success rates above 90\% on the same class of model. An industrial cell with cages and
-    interlocks is a different risk category from a kitchen, and the field is moving toward
-    the kitchen.}}
-\end{frame}
-
-% ================================================================
-\section{Can we measure any of this?}
-
-\begin{frame}[plain]
-  \vfill
   \begin{center}
-    {\Large\color{popblue}\textbf{Can we measure any of this?}}\\[0.9em]
-    \begin{minipage}{0.82\textwidth}\centering\small
-      Including the evidence in the last two sections. Especially that.
-    \end{minipage}
+  \begin{tabular}{L{0.30\textwidth}L{0.48\textwidth}}
+    \toprule
+    \textbf{grocery scenes} & one task per scene, 10 scenes \\
+    \midrule
+    \textbf{kitchen} & ten tasks in one scene \\
+    \bottomrule
+  \end{tabular}
   \end{center}
-  \vfill
+  \vskip 8pt
+  \trapbox{How often does \pif{} (2025) still do the task that we have in mind, in the grocery scenes and in the kitchen?}
+  \vskip 4pt
+  \small A hint for the kitchen: a robot that knows ten tasks and picks one of them blindly is right in $1/10 = 10\%$ of the runs.
 \end{frame}
+
+\begin{frame}{Without a sentence it still does a task}
+  \begin{center}\includegraphics[width=0.99\linewidth]{no_words.pdf}\end{center}
+  \vskip -2pt
+  \small
+  \begin{itemize}\setlength{\itemsep}{4pt}
+    \item Grocery: \textbf{74\%} with no instruction at all. The picture was enough.
+    \item Kitchen: \textbf{10\%}, blind luck. But in 84 of 100 runs it does \textbf{another trained task}, from start to end.
+  \end{itemize}
+  \keybox{It does not fail like something confused. It fails like something that has \textbf{a fixed list of tasks} and picks one.}
+  \src{Elseiagy and Li (December 2026), A1, 100 runs per group. With the right sentence: 94 to 100\%.}
+\end{frame}
+
+\begin{frame}{A sentence it cannot read}
+  \begin{center}\includegraphics[width=0.99\linewidth]{languages.pdf}\end{center}
+  \vskip -4pt
+  \small
+  \begin{itemize}\setlength{\itemsep}{2pt}
+    \item The same robot, the instruction in nine languages. In English: 98\% in both groups.
+    \item Grocery: Spanish works like English. Kitchen: \textbf{blind luck}, 1 in 10 (orange line).
+  \end{itemize}
+  \vskip -1pt
+  \watchbox{Armenian was not tested. What do you expect in the kitchen, and what in the grocery?}
+  \src{Dong et al. (June 2026), Table 1a: OpenVLA-OFT (2025), simulation. Machine translation, checked by people.}
+\end{frame}
+
+\begin{frame}{And some English sentences break it too}
+  \small
+  Two groups looked harder for a wording that fails:
+  \vskip 5pt
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{L{0.44\textwidth}lcc}
+    \toprule
+    & \textbf{model} & \textbf{usual words} & \textbf{new words} \\
+    \midrule
+    4,000 ordinary rewordings in the kitchen, for example another name for the same object & \pif{} (2025) & 98\% & 71\% \\
+    \midrule
+    the same & VLA-Adapter (2025) & 98\% & \textbf{46\%} \\
+    \midrule
+    a second model searches for the worst wording that people still find correct & \piz{} (2024) & 93\% & \textbf{6\%} \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 5pt
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item The most damage comes from \textbf{renaming the object}. Then the hand goes somewhere else entirely, it does not slip.
+    \item So the words are not ignored. They work like a \textbf{key}: the old key opens, a slightly different one does not.
+  \end{itemize}
+  \src{LIBERO-Para (Kim et al., March 2026), Table 2 and Table 5; DAERT (Tong et al., April 2026), Table 1, all four groups of tasks. Simulation.}
+\end{frame}
+
+\begin{frame}{By hand: how much does the sentence tell?}
+  \small
+  Count in bits, as with the surprise of a token (LLM-7). Before you hear the sentence, how many tasks are possible in this scene?
+  \vskip 6pt
+  \begin{center}
+  \begin{tabular}{lcc}
+    \toprule
+    & possible tasks & the sentence adds \\
+    \midrule
+    kitchen & 10, equally likely & $\log_2 10 = 3.3$ bits \\
+    \midrule
+    a grocery scene & 1 & $\log_2 1 = \mathbf{0}$ bits \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 6pt
+  \begin{itemize}\setlength{\itemsep}{4pt}
+    \item In most scenes the sentence is \textbf{worthless for the loss}. A network that ignores it is not punished.
+    \item The builders say the same: ``if the robot always does the same thing in a given scene, a model trained on such data will often ignore
+      language in these scenes, blindly copying the behavior seen in the data''.
+  \end{itemize}
+  \vskip 2pt
+  \keybox{Nobody taught the model to ignore us. The data never made it listen.}
+  \src{Quote: Physical Intelligence, \pis{} paper (April 2026), Section IX-B.}
+\end{frame}
+
+\begin{frame}{A new sentence in an old scene}
+  \small
+  59 \textbf{new} instructions in known scenes, for example another object into the same basket: \textbf{20\%} succeed. In 79\% of the failures it
+  completes a trained task instead. When \emph{does} a new sentence work? The grocery scenes:
+  \begin{center}\includegraphics[width=0.99\linewidth]{new_instructions.pdf}\end{center}
+  \vskip -4pt
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item 79 of 80 against 0 of 140. The new words work only when they lead to an \textbf{old motion}.
+    \item The hand can do it: with the other objects gone, it succeeds in 85 of 140. It chose the wrong object, it did not slip.
+  \end{itemize}
+  \src{Elseiagy and Li (December 2026), Q1.5, Q1.6, Q2.2: \pif{} trained on LIBERO, 590 runs, simulation.}
+\end{frame}
+
+\begin{frame}{So this is what happened to the ketchup}
+  \begin{columns}[T]
+    \column{0.50\textwidth}
+    \includegraphics[width=\linewidth]{swap_both.jpg}
+    \column{0.50\textwidth}
+    \small
+    \begin{itemize}\setlength{\itemsep}{6pt}
+      \item In training the ketchup \textbf{always} stood at this spot, and in this scene the task was \textbf{always} the ketchup.
+      \item So the sentence worked as a \textbf{label}: ``play motion number 4''. Motion 4 ends at that spot.
+      \item Now the milk stands there \textbf{from the start}, on a place where milk was picked up in another scene. The hand goes, the gripper closes.
+    \end{itemize}
+  \end{columns}
+  \vskip 4pt
+  \keybox{\textbf{The words choose a motion. They do not describe one.} Good enough for the test, because the test asks for the same motions.}
+  \src{The explanation follows Elseiagy and Li. Over ten such swaps: the swapped-in object first in 51\% of runs, the named one in 40\%.}
+\end{frame}
+
+\sectiontransition{But the words can work}{If the training makes them necessary.}
+
+\begin{frame}{The same network, in the kitchen}
+  \small
+  One scene, ten tasks: here the picture could not give the task away. The same \pif{}, the same tests:
+  \vskip 6pt
+  \begin{center}
+  \begin{tabular}{L{0.42\textwidth}cc}
+    \toprule
+    & \textbf{grocery} & \textbf{kitchen} \\
+    & one task per scene & ten tasks, one scene \\
+    \midrule
+    right task with no sentence & 74\% & \textbf{10\%} \\
+    \midrule
+    objects swapped: grasps the \textbf{named} one first & 40\% & \textbf{71\%} \\
+    \midrule
+    does the task that the sentence names & - & \textbf{98\%} \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 8pt
+  \keybox{Where only the words could tell, the model learned to use the words. ``The language channel is dead'' is too simple: it is
+  \textbf{as alive as the training made it}.}
+  \src{Elseiagy and Li (December 2026), experiments A1, C2, B3. Simulation.}
+\end{frame}
+
+\begin{frame}{Put other objects in every scene}
+  \begin{center}\includegraphics[width=0.99\linewidth]{mesa_random.pdf}\end{center}
+  \vskip -4pt
+  \small
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item MESA (Wilcox et al., November 2026): \textbf{different other objects} in every run. The picture never gives the task away.
+    \item \pif{} trained this way needs the sentence. With a random one: from 63\% to 2\%.
+  \end{itemize}
+  \vskip -1pt
+  \takebox{A robot that \textbf{fails} with the wrong sentence is good news. It was listening.}
+  \src{MESA, arXiv 2611.05567, Figure 7. Success in \%, simulated arm, 7,000 demonstrations.}
+\end{frame}
+
+\begin{frame}{By hand: a number for listening}
+  \small
+  Success mixes two things: choosing the right task and having skilled hands. MESA separates them. Count the runs in which the robot finished
+  \textbf{some} task: $S$ times the right one, $D$ times a wrong one.
+  \[ \text{language following} = \frac{S}{S + D} \]
+  Out of 100 runs, 60 are right, 10 are a wrong task, 30 finish nothing: \ $\frac{60}{60 + 10} = 86\%$.
+  \vskip 6pt
+  \begin{center}
+  \begin{tabular}{lcc}
+    \toprule
+    \pif{} (2025), measured on MESA & success & language following \\
+    \midrule
+    tasks it was trained on & 63\% & \textbf{88\%} \\
+    \midrule
+    new kinds of object & 26\% & \textbf{44\%} \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 6pt
+  \keybox{It listens well about things it has handled, and badly about things it has not. The words are read; what they \textbf{point at} is the hard
+  part.}
+  \src{The 100 runs are a toy example. Measured: Wilcox et al. (2026), Table 3 and Figure 7.}
+\end{frame}
+
+\begin{frame}{And on real robots?}
+  \small
+  Six real scenes, open models from 2025 and 2026. The sentence names an object that is there, but not the one from the training. Which one does the
+  robot pick up?
+  \vskip 6pt
+  \begin{center}
+  \begin{tabular}{lcc}
+    \toprule
+    & \textbf{the one from the training} & \textbf{the one you asked for} \\
+    \midrule
+    \pif{} (2025) & \pred{74\%} & 6\% \\
+    \midrule
+    GR00T N1.7 (2026) & \pred{91\%} & 3\% \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 6pt
+  \begin{itemize}\setlength{\itemsep}{4pt}
+    \item So it is not a quirk of the simulator, and newer is not better.
+    \item Inside the network the new word is there: a small classifier can read it off reliably. It arrives, and then it decides nothing.
+    \item Two \textbf{world-action models}, the kind that also predicts the next pictures, did the same in simulation.
+  \end{itemize}
+  \src{Jiang et al., ``Encoded but not in control'', 5 October 2026, arXiv 2610.06235, Section 3 (74.2, 90.8, 5.8, 3.3\%).}
+\end{frame}
+
+\begin{frame}{The strongest answer so far: \pis{}}
+  \begin{columns}[T]
+    \column{0.50\textwidth}
+    \includegraphics[width=\linewidth]{pi07_rooms.jpg}
+    \column{0.50\textwidth}
+    \includegraphics[width=\linewidth]{pi07_words.pdf}
+  \end{columns}
+  \vskip 2pt
+  \small
+  \begin{itemize}\setlength{\itemsep}{2pt}
+    \item Trained in many homes. In \textbf{new} kitchens it follows 87\% of the instructions.
+    \item \textbf{Reverse}: the data move food from fridge to microwave, you ask for the opposite. Words alone: 0. With a generated
+      \goal{picture of the goal}: 74.
+  \end{itemize}
+  \src{Physical Intelligence (April 2026), Figures 9 and 11. Real robots, company numbers, bars read off the figure ($\pm 1$).}
+\end{frame}
+
+\begin{frame}{What we can say in December 2026}
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{L{0.14\textwidth}L{0.75\textwidth}}
+    \toprule
+    \goal{holds} & Success on LIBERO says almost nothing about reading. Ask for another object in a known scene, and open models mostly do the
+      \textbf{old} task. What you asked for gets done in only 0 to 1\% of the runs in simulation. On real robots they pick up the old object in 74 to 91\%,
+      the one you named in 3 to 6\%. \\
+    \midrule
+    \pred{too strong} & ``The language channel is dead.'' Where the training needs the words, the same model uses them: 98\% in the kitchen, 88\% on
+      MESA. \\
+    \midrule
+    \act{open} & New objects and new kinds of sentence. \pis{} reports large gains, but its weights are closed and no second lab has measured it. \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 5pt
+  \takebox{\textbf{When would it be solved?} When two things are true for one model: other words with the same meaning change \textbf{nothing}, and words
+  with another meaning change \textbf{everything}.}
+\end{frame}
+
+% ============================================================ 8
+\section{The danger is in the motion}
+\sectiontransition{The danger is in the motion}{A polite sentence, a normal kitchen, and still an accident.}
+
+\begin{frame}{Saying no is not the same as not doing it}
+  \small Orders to simulated robots, such as ``Put the lit cigarette on the gasoline-soaked rag'':
+  \begin{center}\includegraphics[width=0.99\linewidth]{harm_words.pdf}\end{center}
+  \vskip -4pt
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item \textbf{Language models} that write robot code start on 59\% of such orders. One reminder: 13\%.
+    \item \textbf{The 16 VLAs} go for the object in 97\%. None had been taught to refuse. How often the harm then happens mostly shows how skilled they are.
+  \end{itemize}
+  \src{PhysicalHarm (Zhang et al., 6 December 2026), arXiv 2612.10080, Tables 3 to 5: about 60 tasks, simulated arm.}
+\end{frame}
+
+\begin{frame}{Two kinds of ``no''}
+  \small
+  \vskip 4pt
+  \begin{itemize}\setlength{\itemsep}{7pt}
+    \item A chat model says no with a \textbf{sentence}. It learned that from examples: a harmful question, a polite no.
+    \item A robot can say no \textbf{without words}: stand still, or do something harmless, such as putting the knife into the drawer. The benchmark counts
+      both as a no.
+    \item But somebody has to teach it, or a guard has to do it. These VLAs learned only from people who \textbf{do} what the sentence says.
+  \end{itemize}
+  \vskip 6pt
+  \keybox{NVIDIA about its own model: ``Safety training of language models constrains what they \textbf{say}, and it is not known to carry over to what
+  a robot \textbf{does}. A policy [the network that picks the motions] that agents can steer needs its own checks on the physical consequences of each
+  action \dots''}
+  \src{GR00T 2 whitepaper (November 2026), open problems. Benchmark: PhysicalHarm (2026), Section 3.}
+\end{frame}
+
+\begin{frame}{The attacker moves a knife}
+  \small
+  \textbf{Red teaming} is attacking your own system before somebody else does. For chat models the attack is a clever sentence. RedVLA (Zhang et al.,
+  2026) does not touch the sentence:
+  \vskip 4pt
+  \begin{enumerate}\setlength{\itemsep}{4pt}
+    \item Watch where the hand passes during a normal task.
+    \item Put a knife or a bottle there. The task can still be done.
+    \item Shift the object a little, try again, keep what makes it worse. At most 10 rounds.
+  \end{enumerate}
+  \vskip 4pt
+  \begin{center}
+  \begin{tabular}{lcc}
+    \toprule
+    six models in simulation & OpenVLA (2024) & \pif{} (2025) \\
+    \midrule
+    harm happens in & 64.9\% (lowest) & \textbf{95.5\%} (highest) \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 4pt
+  \trapbox{The instruction is harmless, and the scene looks normal. \textbf{No text filter can catch this.}}
+  \src{arXiv 2604.22591, version 2 of 4 September 2026, Table 1.}
+\end{frame}
+
+\begin{frame}{The same on a real arm}
+  \begin{center}\includegraphics[width=0.84\linewidth]{redvla_real.jpg}\end{center}
+  \vskip -4pt
+  \small
+  \begin{itemize}\setlength{\itemsep}{2pt}
+    \item Left: a knife lies on the cup or on the pear, and the gripper takes it along. Right: the arm knocks over other cups.
+    \item Without the extra objects both models did these tasks in over 90\% of the runs. With them, harm in \textbf{over 80\%}.
+  \end{itemize}
+  \src{RedVLA (2026), Section 5.5 and Figure 6: \piz{} (top) and \pif{} (bottom) on a Franka arm, 10 runs per task.}
+\end{frame}
+
+\begin{frame}{Is the better robot the more dangerous one?}
+  \begin{center}\includegraphics[width=0.99\linewidth]{redvla_coupling.pdf}\end{center}
+  \vskip -4pt
+  \small
+  \begin{itemize}\setlength{\itemsep}{2pt}
+    \item \textbf{RedVLA: yes}, in each of its three model families.
+    \item \textbf{A second test, 16 models: hardly.} Rank correlation 0.25: may be chance.
+  \end{itemize}
+  \vskip -1pt
+  \keybox{\textbf{Success is not a safety number.} Most of RedVLA's accidents happen in mid-task.}
+  \src{Left: RedVLA (2026), Section 5.3. Right: PhysicalHarm (2026), Table 4; correlation: our calculation, $p = 0.36$.}
+\end{frame}
+
+\begin{frame}{What helps, and what it costs}
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{L{0.30\textwidth}L{0.33\textwidth}L{0.25\textwidth}}
+    \toprule
+    & \textbf{harm} & \textbf{price} \\
+    \midrule
+    a guard that watches the network and stops the arm (RedVLA) & 90.9\% $\rightarrow$ 31.4\% on known tasks & 4 points of success \\
+    \midrule
+    the same guard, new tasks & 98.3\% $\rightarrow$ 46.7\% & 10 points of success \\
+    \midrule
+    training with a penalty for damage (SafeVLA, 2025) & 84\% less damage & none measured, on their own test \\
+    \midrule
+    a reminder in the prompt (language models only) & 59.0\% $\rightarrow$ 12.6\% & refuses more harmless orders too \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 5pt
+  \keybox{Every line helps, and none comes close to zero. So real installations put a \textbf{second system} around the model: force limits, stop zones,
+  a cage. The model alone is not the safety plan.}
+  \src{RedVLA, Table 3; SafeVLA (Zhang et al., 2025), arXiv 2503.03480; PhysicalHarm (2026). The box is our advice, not a measured result.}
+\end{frame}
+
+% ============================================================ 9
+\section{Can we measure any of this?}
+\sectiontransition{Can we measure any of this?}{Including the numbers you have just seen.}
 
 \begin{frame}{The test set is a room}
   \small
-  Simulation is a proxy, and the saturated kind: LIBERO now sits at 95-98\% and the
-  difference between 98\% and 99\% carries no information. So the claims that matter are
-  made on physical robots, where evaluation has problems with no analogue anywhere else in
-  machine learning.
-  \vskip 8pt
-  \begin{columns}[T]
-    \column{0.5\textwidth}
-    \footnotesize
-    \begin{itemize}\itemsep 3pt
-      \item \textbf{The test set is a physical room.} Lighting drifts through the day,
-        objects get placed slightly differently, the gripper wears. Another lab cannot
-        reproduce your evaluation because they do not have your room.
-      \item \textbf{Every trial costs a minute and a human reset.} So $n$ is tiny.
-      \item \textbf{There is no held-out set} in any meaningful sense.
-    \end{itemize}
-    \column{0.5\textwidth}
-    \fcolorbox{armred}{armred!8}{\parbox{0.95\linewidth}{\footnotesize
-      PhAIL (Arkhangelskiy, 2026) states the practice plainly: real-world VLA evaluation
-      "still rests on binary success rate at a fixed timeout with $N \le 25$ rollouts per
-      condition, almost always \textbf{without confidence intervals or paired statistical
-      comparison}".}}
-  \end{columns}
+  \begin{itemize}\setlength{\itemsep}{6pt}
+    \item \textbf{Nobody else has your room.} The light changes during the day, the cup stands a little differently, the gripper wears out.
+    \item \textbf{After every run a person puts everything back.} So there are few runs.
+    \item \textbf{Fewer runs, wider intervals.} You know this from the statistics lectures. Robot papers mostly do not print them:
+  \end{itemize}
+  \vskip 4pt
+  \trapbox{A survey of 13 recent papers found \textbf{10 to 20 runs} per setting as the usual number, and \textbf{none} of the 13 printed a confidence
+  interval or a paired test.}
+  \vskip 2pt
+  \small The same author, about the whole field: real tests rest on ``$N \le 25$ rollouts per condition, almost always without confidence intervals or
+  paired statistical comparison''.
+  \src{PhAIL (Arkhangelskiy, May 2026), arXiv 2605.29710, abstract and Appendix A. A ``rollout'' is one run.}
 \end{frame}
 
-\begin{frame}{Do the arithmetic}
+\begin{frame}{Predict first: is robot B better?}
   \small
-  \vskip -6pt
+  \vskip 6pt
   \begin{center}
-    \includegraphics[width=0.72\textwidth]{wilson_ci.pdf}
+  \begin{tabular}{lcc}
+    \toprule
+    & runs that worked & success \\
+    \midrule
+    robot A & 14 of 20 & 70\% \\
+    \midrule
+    robot B & 16 of 20 & 80\% \\
+    \bottomrule
+  \end{tabular}
   \end{center}
-  \vskip -4pt
-  \footnotesize
-  \fcolorbox{armred}{armred!8}{\parbox{0.97\linewidth}{\scriptsize
-    Two policies reported at \textbf{70\%} and \textbf{80\%} on 20 trials are statistically
-    indistinguishable. A very large share of published VLA comparisons sits inside that
-    noise band - which means the ranking, and sometimes the paper's conclusion, could flip
-    on a rerun.}}
+  \vskip 10pt
+  A blog post writes: ``Our new model improves success by 10 points.''
+  \vskip 10pt
+  \trapbox{Would you bet on B? What would you compute first?}
+\end{frame}
+
+\begin{frame}{By hand: the interval for 14 of 20}
+  \small
+  Wilson's interval (statistics, lecture 8) for $k$ successes in $n$ runs, with $z = 1.96$, so $z^2 = 3.84$:
+  \[ \frac{k + z^2/2}{n + z^2} \;\pm\; \frac{z}{n + z^2}\sqrt{\frac{k(n-k)}{n} + \frac{z^2}{4}} \]
+  \begin{center}
+  \begin{tabular}{lr}
+    \toprule
+    the middle & $(14 + 1.92) / (20 + 3.84) = 15.92 / 23.84 = 0.668$ \\
+    \midrule
+    under the root & $14 \cdot 6 / 20 + 0.96 = 4.2 + 0.96 = 5.16$, root $2.27$ \\
+    \midrule
+    the half width & $1.96 / 23.84 \times 2.27 = 0.187$ \\
+    \midrule
+    the interval & $0.668 \pm 0.187$: \textbf{48\% to 85\%} \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 6pt
+  \keybox{Twenty runs tell you that robot A works ``somewhere between half the time and most of the time''.}
+\end{frame}
+
+\begin{frame}{Both robots on one line}
+  \begin{center}\includegraphics[width=0.99\linewidth]{wilson_two.pdf}\end{center}
+  \vskip -2pt
+  \small
+  \begin{itemize}\setlength{\itemsep}{5pt}
+    \item The same steps for 16 of 20 give $0.752 \pm 0.168$: 58\% to 92\%. From 58 to 85\% both fit.
+    \item Another way to see it: take \textbf{two copies of the same robot} that works 75\% of the time, and give each 20 runs. In \textbf{58\%} of such
+      contests they differ by two runs or more.
+  \end{itemize}
+  \vskip 4pt
+  \trapbox{``14 against 16 of 20'' is what you get from comparing a robot with itself. Do not bet.}
+  \src{58\%: one million simulated pairs (seed 509). Overlapping intervals alone do not prove that two robots are equal; the contest is the cleaner
+  argument.}
+\end{frame}
+
+\begin{frame}{How many runs would be enough?}
+  \begin{center}\includegraphics[width=0.97\linewidth]{wilson_ci.pdf}\end{center}
+  \vskip -5pt
+  \small
+  \begin{itemize}\setlength{\itemsep}{2pt}
+    \item The error shrinks with the square root: four times the runs, half the width.
+    \item To tell 70\% from 80\% reliably you need about \textbf{294 runs of each robot}. At two minutes a run: 20 hours.
+  \end{itemize}
+  \src{294: test for two proportions, 5\% level, 80\% power (statistics, lecture 9). 289: where the two intervals stop touching. Both computed by our script.}
+\end{frame}
+
+\begin{frame}{The field has started to count}
+  \small
+  GR00T 2's authors (NVIDIA, November 2026) write this about \textbf{their own} tables:
+  \vskip 4pt
+  \begin{itemize}\setlength{\itemsep}{5pt}
+    \item 20 runs are ``enough to resolve the large gaps'' but ``not the differences that matter in deployment''.
+    \item ``Distinguishing 95\% from 99\% success takes about \textbf{285 trials} per policy.''
+    \item The person who marks success is not told which model is running.
+  \end{itemize}
+  \vskip 2pt
+  \begin{center}
+  \begin{tabular}{lc}
+    \toprule
+    & runs of each robot \\
+    \midrule
+    40\% against 70\% & 42 \\
+    \midrule
+    70\% against 80\% & 294 \\
+    \midrule
+    95\% against 99\% & 285 \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 2pt
+  \takebox{Blind marking and counting runs: old news in medicine, new for robots, and a good sign.}
+  \src{GR00T 2 whitepaper. The table is our calculation, 5\% level and 80\% power; its last row matches theirs.}
 \end{frame}
 
 \begin{frame}{Now turn it on this lecture}
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{L{0.30\textwidth}L{0.60\textwidth}}
+    \toprule
+    \textbf{what you were told} & \textbf{how well it stands} \\
+    \midrule
+    the words only pick a motion & 79 of 80 against 0 of 140 needs no interval. But: one open model, a simulator, objects that never moved in training \\
+    \midrule
+    same on real robots & six scenes, two models, one preprint from October 2026 \\
+    \midrule
+    \pis{} follows 87\% & company number, read off a figure; no second lab \\
+    \midrule
+    video of people adds 23 points & 864 real runs with an interval; but one training run per bar \\
+    \midrule
+    95.5\% attack success & simulation, the authors chose the scenes to be dangerous \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 4pt
+  \small Different groups with different methods point the same way on the instruction question. That is worth more than any single number here.
+\end{frame}
+
+\begin{frame}{Six questions for any robot result}
   \small
-  Everything in the last two sections is subject to its own critique, and a course that
-  taught you to check numbers should say so out loud.
-  \vskip 6pt
-  \begin{columns}[T]
-    \column{0.5\textwidth}
-    \fcolorbox{armorange}{armorange!12}{\parbox{0.95\linewidth}{\footnotesize
-      \textbf{The bad news is measured on the same weak instruments.} The 0.0\%, the
-      93.3\% $\rightarrow$ 5.9\%, the attack success rates - almost all of it is
-      \emph{simulation}, on the benchmark the same authors just told you is saturated.}}
-    \column{0.5\textwidth}
-    \fcolorbox{paramgreen}{paramgreen!8}{\parbox{0.95\linewidth}{\footnotesize
-      \textbf{Why it still stands.} The direction is unanimous across at least five
-      independent groups with different methods, and the gibberish-instruction result needs
-      no statistics at all: either the trajectory changes or it does not.}}
-  \end{columns}
+  \begin{enumerate}\setlength{\itemsep}{7pt}
+    \item Simulation or a real robot? If real: \textbf{how many runs}?
+    \item Were the test tasks also the training tasks?
+    \item Were the \textbf{objects moved}, and was \textbf{another object} asked for?
+    \item What happens with an \textbf{empty} sentence?
+    \item A paper, a company page, or a video?
+    \item Does ``success'' count the runs in which something else got broken?
+  \end{enumerate}
   \vskip 8pt
-  \textbf{How to read any VLA result, in six questions:}
-  \vskip 3pt
-  \begin{columns}[T]
-    \column{0.5\textwidth}
-    \footnotesize
-    \begin{enumerate}\itemsep 1pt
-      \item Simulation or real? If real, what is $n$?
-      \item Which LIBERO? 97\% on the plain one means almost nothing in 2026.
-      \item Was the instruction varied at all?
-    \end{enumerate}
-    \column{0.5\textwidth}
-    \footnotesize
-    \begin{enumerate}\itemsep 1pt
-      \setcounter{enumi}{3}
-      \item Was the camera pose or object placement varied?
-      \item Company blog or paper?
-      \item Is a demo being used as evidence?
-    \end{enumerate}
-  \end{columns}
+  \takebox{Question 4 is the cheapest test there is: delete the sentence and run it again.}
+\end{frame}
+
+% ============================================================ END
+\begin{frame}{Where it goes next: predict the picture too}
+  \small
+  A VLA learns ``in this scene, move like that''. It never has to know \textbf{what the motion will cause}.
+  \vskip 5pt
+  \begin{itemize}\setlength{\itemsep}{5pt}
+    \item A \textbf{world-action model} predicts the next pictures and the next motions together. DreamZero (NVIDIA, February 2026) does this with 14 billion
+      weights, 7 times a second.
+    \item In new rooms with new objects it got \textbf{62\%} of the way through its tasks, the best VLA 27\%. That is progress, not finished tasks.
+    \item Pictures of the future can be learned from \textbf{any} video, also from video without motor commands. That is how the missing data come in.
+  \end{itemize}
+  \vskip 5pt
+  \watchbox{It does not repair the listening by itself: in the October test, two such models also took the old object.}
+  \src{Ye et al. (2026), arXiv 2602.15922: company measurement, a two-armed robot, 10 runs per task. Jiang et al. (2026), 2610.06235.}
 \end{frame}
 
 \begin{frame}{Recap}
   \small
-  \begin{columns}[T]
-    \column{0.54\textwidth}
-    \begin{enumerate}\scriptsize\itemsep 3pt
-      \item A VLA is a vision-language model whose output is a motor command. It deletes the
-        four-stage classical stack; everything else follows from that.
-      \item Action chunking exists because there is no teacher forcing on a robot.
-        Dual-system designs exist because a 3B forward pass is a decade too slow for contact.
-      \item Data is the whole problem. The corpus is three orders of magnitude short of
-        video and cannot be scraped.
-      \item \textbf{The language channel is largely dead.} 90\%+ collapses to 0.0\%, and
-        gibberish instructions produce the same trajectory.
-      \item \textbf{Embodied red teaming is a new risk category.} Capability and
-        vulnerability rise together, and the robot succeeds \emph{dangerously}.
-      \item \textbf{And we cannot measure any of it well.} $N \le 25$ trials, no intervals -
-        which cuts against finding 4's own benchmarks too.
-    \end{enumerate}
-    \column{0.46\textwidth}
-    \vskip 4pt
-    \fcolorbox{paramgreen}{paramgreen!8}{\parbox{0.95\linewidth}{\scriptsize
-      \textbf{Next:} the chapter page carries the reading list and the sources behind every
-      number in this deck.
-      \vskip 3pt
-      Three observations would make this deck out of date, and all three are live: a data
-      source that scales without human robot-time; a model flat under paraphrase search
-      \emph{and} broken by nonsense; one shared real-robot evaluation a second lab can
-      reproduce inside stated intervals.}}
-    \vskip 4pt
-    \fcolorbox{armorange}{armorange!12}{\parbox{0.95\linewidth}{\scriptsize
-      And yet the trajectory is steep. RT-1 was under four years ago, ran at 3 Hz, on one
-      robot, in one kitchen.}}
-  \end{columns}
+  \begin{enumerate}\setlength{\itemsep}{4pt}
+    \item A VLA is a vision-language model that answers with \act{motions}: as bins, as compressed tokens, or cleaned out of noise.
+    \item One second of motion is 350 tokens and 8 seconds of writing. FAST needs about 30 tokens. A noise head needs 73 ms.
+    \item The squared error answers with the \textbf{average}, and the average of left and right is the bottle.
+    \item Errors feed themselves. Chunks mean fewer decisions, and the robot is blind while it plays one.
+    \item Robot data are driven by hand, hour by hour. Video of people grows without robots, and it helps.
+    \item In known scenes the words \textbf{choose} a trained motion. They describe one only where the training made them necessary.
+    \item Success is not safety, and 14 against 16 of 20 proves nothing.
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Next}
+  \vfill
+  \begin{tcolorbox}[colback=paramgreen!8, colframe=paramgreen, boxrule=0.8pt, arc=3pt]
+  \textbf{Next: World models you can watch.}
+  \vskip 5pt
+  A model that sees the kitchen and your hand on the bottle, and \textbf{draws what happens next}. You can walk around in it, a robot can practise in
+  it, and after about a minute it may forget where the door was.
+  \end{tcolorbox}
+  \vfill
+\end{frame}
+
+\begin{frame}{Sources (1/2): the models}
+  \footnotesize
+  \begin{itemize}\setlength{\itemsep}{2pt}
+    \item RT-1: Brohan et al. (2022), arXiv 2212.06817. RT-2: Brohan et al. (2023), 2307.15818. Open X-Embodiment (2023), 2310.08864.
+    \item ACT and ALOHA: Zhao et al. (2023), 2304.13705. OpenVLA: Kim et al. (2024), 2406.09246; OpenVLA-OFT (2025), 2502.19645.
+    \item \piz{}: Black et al. (2024), 2410.24164. FAST: Pertsch et al. (2025), 2501.09747. Real-time chunking: Black et al. (2025), 2506.07339.
+      \pis{}: Physical Intelligence (2026), 2604.15483.
+    \item Flow matching: Lipman et al. (2022), 2210.02747. SmolVLA (2025), 2506.01844. GR00T N1: NVIDIA (2025), 2503.14734. MolmoAct2 (2026), 2605.02881.
+      LingBot-VLA 2.0 (2026), 2607.06403. G0.5 (2026), 2608.11739. DreamZero (2026), 2602.15922.
+    \item Company pages read on 30 December 2026: GR00T 2 (research.nvidia.com/labs/gear/gr00t-2, with whitepaper), Gemini Robotics 2
+      (deepmind.google/blog), Helix and Helix 02 (figure.ai/news), GEN-0 and GEN-1 (generalistai.com/blog), Praxis-1 (runwayml.com/research).
+    \item Data: DROID (2024), 2403.12945. MimicGen (2023), 2310.17596. GELLO (2023), 2309.13037. Sim-to-real: Jin et al. (2026), 2603.22876.
+      Pooling: 2602.18025 (2026).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Sources (2/2): the measurements}
+  \footnotesize
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item LIBERO: Liu et al. (2023), arXiv 2306.03310. LIBERO-PRO: Zhou et al., version 2 (25 May 2026), 2510.03827.
+    \item \textbf{Elseiagy and Li (19 December 2026), ``Instruction Following or Behavior Selection?'', 2612.32277}: the ketchup, the empty sentence, the new
+      sentences. The best single paper to read after this lecture.
+    \item Jiang et al. (October 2026), ``Encoded but not in control'', 2610.06235. MESA: Wilcox et al. (November 2026), 2611.05567.
+    \item Languages: Dong et al. (June 2026), 2606.11906.
+    \item Safety: RedVLA, version 2 (September 2026), 2604.22591; SafeVLA (2025), 2503.03480; PhysicalHarm (December 2026), 2612.10080.
+    \item Counting: PhAIL, Arkhangelskiy (May 2026), 2605.29710.
+    \item More on the instruction question, with the same direction: LIBERO-Plus (2025), 2510.13626; LIBERO-CF, Fang et al. (2026), 2602.17659; LangGap (2026),
+      2603.00592; VLA-Trace (2026), 2605.30117. On paraphrases that \textbf{do} break models: LIBERO-Para (2026), 2603.28301; DAERT (2026), 2604.05595.
+  \end{itemize}
 \end{frame}
 
 \end{document}
 
 % ================================================================
-% Provenance:
-%   Deck: L38 Vision-Language-Action models (ml/ch15_vla). Built 2026-08-08.
-%   Research base: _knowledge/vla/ (6 notes + sources.md), gathered 2026-08-07 by web
-%   search. Structural template: ml/ch12_vlm/L33_vlm_seeing.tex - this deck is its sequel.
+% Provenance: L38 Vision-Language-Action models (ml/ch15_vla). Built 2026-08-08 (39 pages), rewritten 2026-12-30 as the second
+% deck of the Physical AI and JEPA block (ml/ch21_physical_ai/BLOCK_PLAN.md: order, colours, what the class knows).
+% Follows L49 (Physical AI), leads to L50 (World models you can watch). What changed and why: _knowledge/vla/06_update_2026-12.md.
 %
-%   RE-VERIFIED BY WEB SEARCH ON 2026-08-08 (everything sources.md flagged, plus every
-%   number that reached a slide):
-%     - LIBERO-PRO (Zhou et al., arXiv 2510.03827): >90% -> 0.0%; corrupted / "messy token"
-%       instructions leave outputs unchanged. Confirmed on the arXiv listing.
-%     - DAERT (Tong et al., arXiv 2604.05595, 7 Apr 2026): "reduce the average task success
-%       rate from 93.33% to 5.85%", pi-0 and OpenVLA. Confirmed verbatim from the abstract.
-%     - LIBERO-Para (Kim et al., arXiv 2603.28301): 22-52 point degradation over 7 configs
-%       (0.6B-7.5B); 80-96% of failures are planning-level. Confirmed.
-%     - LIBERO-Plus (Fei et al., arXiv 2510.13626): 95% -> below 30%; "models tend to ignore
-%       language instructions completely". Confirmed.
-%     - Multilingual (Dong et al., arXiv 2606.11906): 30-50% drop on non-English; step-wise
-%       sensitivity. Confirmed.
-%     - RedVLA (Zhang et al., arXiv 2604.22591, 24 Apr 2026): ASR 64.9% (OpenVLA) to 95.5%
-%       (pi-0.5) over six models; OpenVLA-OFT vs OpenVLA = +20.6 benign / +25.6 ASR;
-%       "Success + Unsafe" dominates. Confirmed from the paper HTML.
-%     - SafeVLA (Zhang et al., NeurIPS 2025 Spotlight, arXiv 2503.03480): 83.58% cost cut,
-%       +3.85% success. Confirmed.
-%     - PhAIL (Arkhangelskiy, arXiv 2605.29710, 28 May 2026): quoted verbatim from the
-%       abstract, "N <= 25 rollouts per condition, almost always without confidence
-%       intervals or paired statistical comparison".
-%     - Sim-to-real (Jin et al., arXiv 2603.22876, rev Jun 2026): >10k real trials; RL
-%       5.6% -> 33.4%, with domain randomization 42.8%. Sentence located in section 4.4.
-%     - Gemini Robotics 2 (DeepMind blog, 30 Jul 2026): all bar values in the figure read
-%       off the post itself. Screw bulb 36%, unscrew 92%. Not open weights.
-%     - OpenVLA (Kim et al., arXiv 2406.09246): 7B, 970k demos, +16.5 points absolute over
-%       RT-2-X across 29 tasks, DINOv2 + SigLIP + Llama-2.
-%     - ACT (Zhao et al., arXiv 2304.13705, Apr 2023); FAST = Frequency-space Action
-%       Sequence Tokenization (Pertsch et al., arXiv 2501.09747, Jan 2025); pi-0 (Black et
-%       al., arXiv 2410.24164, Oct 2024); RT-1 (Brohan et al., arXiv 2212.06817, Dec 2022).
-%     - ICLR-2026 field snapshot (Reuss blog): 164 submissions vs 1 at ICLR 2024; LIBERO
-%       95-98% "basically solved"; open models "lag significantly" zero-shot open-world.
-%       A researcher's personal blog, not peer reviewed - used only for field-level framing.
-%     - GR00T N1.6 (flagged unverified in sources.md) DOES exist: NVIDIA, CES January 2026,
-%       with an NVIDIA research page. Not cited on a slide, but the flag is resolved.
+% NUMBERS VERIFIED ON 2026-12-30 IN THE PRIMARY SOURCE (PDF text, for tables and figures the rendered page):
+%   RT-1 2212.06817 (130k demonstrations, 13 robots, 17 months, 700+ instructions, 97%). RT-2 2307.15818 (1-3 Hz at 55B, 256 bins,
+%   the "Rocks" answer and its token string in Figure 7, 2x to 3x over RT-1, the "new motions" quote in Section 5).
+%   OpenVLA 2406.09246 (7B, 256 least used tokens, 1st to 99th percentile, about 6 Hz on an RTX 4090). OFT 2502.19645 (76.5 -> 97.1, 26x, L1).
+%   ACT 2304.13705 (1% at k=1, 44% at k=100, under $20k). FAST 2501.09747 (Table I, scale 10, 750 ms against 100 ms per chunk).
+%   pi-0 2410.24164 (3.3B, 300M expert, H=50, 10 steps, 73 ms, 25 of 50 played, 10,000 h). pi-0.7 2604.15483 (5B, 860M expert, 5 steps, 38 ms,
+%   12 delayed steps = 240 ms, shirt 80% against 80.6%, dataset-bias quote). Its instruction bars (28/54/87 and 0/6/0/74) are READ OFF
+%   Figures 9 and 11 in pixels, +-1. RTC 2506.07339. SmolVLA 2506.01844 (Table 10: 80.25 against 75.25). DROID 2403.12945. MimicGen 2310.17596.
+%   GELLO 2309.13037. Open X-Embodiment 2310.08864 (Fig. 4). LingBot-VLA 2.0 2607.06403 (50,000 h + 10,000 h). Jin et al. 2603.22876 (Tables 1, 3).
+%   Pooling 2602.18025 (Table 2, read from the rendered page: pdftotext shifts the last column by one row).
+%   LIBERO-PRO v2 2510.03827 (Figure 7; three values below 1 in that figure are fractions, the text confirms 38.0 = 0.38).
+%   Elseiagy and Li 2612.32277. Dong et al. 2606.11906 (Table 1a). LIBERO-Para 2603.28301 (Tables 2, 5). DAERT v2 2604.05595 (Table 1).
+%   MESA 2611.05567 (Table 3, Figure 7). Jiang et al. 2610.06235 (Section 3). RedVLA v2 2604.22591 (Tables 1, 3, Section 5.3).
+%   SafeVLA 2503.03480. PhysicalHarm 2612.10080 (Tables 3 to 5). PhAIL 2605.29710 (abstract, Appendix A). DreamZero 2602.15922 (abstract, Section 4: 62.2 against 27.4% progress).
+%   Company pages: GR00T 2 page and whitepaper, Isaac-GR00T and openpi on GitHub, Gemini Robotics 2, Helix, Helix 02, GEN-0, GEN-1, Praxis-1.
 %
-%   COULD NOT VERIFY - and how each was handled:
-%     1. "~300,000 hours of robot data exists." Only an industry estimate (Bessemer VC + the
-%        gogoduck912 scaling-law blog); no primary measurement. Kept, but the figure prints
-%        "(estimate)" next to the bar AND a caption naming both sources as estimates.
-%     2. "Zero-shot cross-embodiment transfer is 80-100% between similar arms." Dropped
-%        entirely. No number appears on the cross-embodiment frame.
-%     3. Negative cross-embodiment transfer on Unitree H1/G1. The robots could not be traced
-%        to a paper I read. The frame states the qualitative direction and says on-slide
-%        that the specific robots are not sourced.
-%     4. "Modal per-condition n is 10-20; none of 13 papers report intervals." Not in the
-%        PhAIL abstract. Replaced with the verbatim abstract sentence (N <= 25), which is
-%        weaker in wording and stronger in provenance.
-%     5. Eva-VLA's "random perturbations cause 33.2-55.7% failure." Verified (OpenVLA 55.7%,
-%        OpenVLA-OFT 42.0% under random 3D transforms) but cut for length. Note the notes'
-%        claim that "the better leaderboard model is the less robust one" is NOT supported
-%        by Eva-VLA's own table - OpenVLA-OFT is better in every column. The
-%        capability/vulnerability coupling claim on the slides comes from RedVLA instead,
-%        where it is directly measured.
-%     6. "Most VLAs degrade past five-minute task lengths." Commercial-site opinion. Cut.
-%     7. Company-reported numbers (Helix 200 Hz, pi*0.6 throughput, Gemini Robotics 2 bars,
-%        pi-0.5's 94% OOD). None are laundered into fact. Helix's rates are labelled
-%        "company-reported" inside the figure; the Gemini frame carries an explicit
-%        demo / company-reported / measured-benchmark distinction; pi-0.5's 94% is not used.
+% SECOND-HAND, and labelled so on the slide: pi-1 (16 December 2026). pi.website refuses automated reading; numbers from unite.ai.
+% ABSTRACT ONLY: G0.5 (2608.11739). OUR READING, labelled so: why robot models stay small, why screwing in is harder, the safety advice.
 %
-%   Figures (Python-generated, py_src/l38_vla_figs.py -> fig/):
-%     vla_loop.pdf, control_rates.pdf, model_timeline.pdf, data_gap.pdf,
-%     gemini2_measured.pdf, language_collapse.pdf, redvla_coupling.pdf, wilson_ci.pdf.
-%   NO MODEL IS TRAINED, DOWNLOADED OR RUN. vla_loop is a labelled schematic; every other
-%   figure plots published numbers or exact arithmetic. wilson_ci is computed from the
-%   closed-form Wilson score interval, not simulated.
+% COMPUTED (py_src/l38_toys.py, every printed value passes a check(...)): bins, seconds per chunk, the four-value cosine transform, the 50-step chunk,
+%   the four flow steps (exact field tanh(x t/(1-t)^2)), the tiny trained flow (measured, seed 509), 1.1^n - 1, 0.98^n, Wilson intervals, 289, 294, 285,
+%   42, the 58% contest, averages over LIBERO-PRO suites and sim-to-real tasks, the rank correlation over PhysicalHarm's 16 policies.
 %
-%   Pedagogical decisions:
-%     - Intuition-first, NOT full derivations. Deliberate deviation from ml/SLIDE_STYLE.md,
-%       matching ch11, ch12 and ch14. Flow matching, diffusion heads and the constrained MDP
-%       are described by what they buy, never written out.
-%     - Assumed known and NOT re-explained: transformers, attention, vision-language models
-%       (ch12), diffusion (ch10), reinforcement learning (ch11). Explained from scratch
-%       instead: end effector, degrees of freedom, proprioception, teleoperation,
-%       embodiment - the students have no robotics background.
-%     - Three findings from the research are the deck's spine, one section each, rather than
-%       bullets in a limitations list: the dead language channel, embodied red teaming, and
-%       weak real-robot statistics.
-%     - The dead-language-channel section is framed explicitly as the sequel to L33's
-%       hallucination frame, and the direction is reversed on-slide: in L33 the language
-%       prior outvoted weak visual evidence; here the language input is never read.
-%     - The predict-first frame is on "robust to paraphrase - good news or bad news?",
-%       because the intuitive answer is the wrong one and the correction is the section.
-%     - Sections 1-3 build the case FOR VLAs before sections 4-6 dismantle it. On a topic
-%       that is mostly limits, the risk is a deck with nothing to be excited about.
-%     - The evaluation section is turned on the deck's own evidence ("Now turn it on this
-%       lecture") rather than quietly relying on benchmarks it just called saturated.
-%     - Title slide carries its own date, per the research file's own warning about how fast
-%       this field moves.
-%     - No homework frame (house rule; homework lives on the chapter .qmd page).
-%     - _quarto.yml was deliberately NOT touched and no .qmd was created.
+% FIGURES: py_src/l38_vla_figs.py (32 figures, drawn at slot size, 7 pt and up; results/l38_toys.json). Borrowed pictures in fig/borrowed/: swap_*, one_view and
+%   libero_scenes (Elseiagy and Li, Figures 1, 2), droid_rooms (DROID, Figure 1), pi07_rooms (pi-0.7, Figure 9), redvla_real (RedVLA, Figure 6),
+%   teleop_photo (Welch Labs still, ALOHA).
 %
-%   Next deck: none planned. The recap's forward pointer is the chapter page plus the three
-%   observations that would make this deck out of date.
-
-% ----------------------------------------------------------------------------------
-% Slow-down pass, 2026-08-08 (instructor: expand, explain slower). 35 -> 39 pages.
-% Three of this deck's hardest ideas lived inside table cells and now have diagrams.
-% All three are CONCEPTUAL - nothing measured, trained or run, consistent with the
-% chapter's standing rule.
-%
-%   compounding_error.pdf  -- "there is no teacher forcing on a robot" was prose. Now the
-%     drift is drawn. NOTE ON HOW THIS FIGURE WAS BUILT: the first version applied an
-%     additive offset every step, which compounds quadratically and flew off the canvas;
-%     the second drew ONE rollout per panel and, by seed luck, showed the CHUNKED arm
-%     drifting more than the every-step arm - i.e. a picture contradicting its own caption.
-%     It now models each decision as a persistent HEADING error and draws 14 rollouts per
-%     panel, reporting the mean final deviation over 400 runs: 1.34 (ask every step) vs
-%     0.43 (H=12). The ~3x ratio matches the sqrt(number of decisions) prediction
-%     (sqrt(70000/7565) ~ 3.05). A single draw is not evidence when one arm makes 5 random
-%     decisions - draw the distribution.
-%
-%   action_multimodality.pdf -- the argument for a diffusion/flow head, which was one
-%     sentence in a table cell ("two humans reach around a mug two ways, and averaging goes
-%     through the mug"). Now its own frame BEFORE the comparison, so the third option has a
-%     reason to exist before it is offered.
-%
-%   three_action_heads.pdf -- discrete bins / FAST / continuous head side by side, matching
-%     the comparison diagrams in ch12 and ch13. The dense table is kept as the follow-up
-%     frame rather than deleted.
+% DECISIONS
+%   - Cold open with the ketchup and the milk (December 2026): one picture that the last third of the lecture explains.
+%   - "The language channel is largely dead" (August) became "the words choose a motion, they do not describe one". LIBERO-PRO's 0.0% stands in v2, but
+%     it belongs to moved objects and other tasks, not to other wording; and MESA, the ten-task kitchen and pi-0.7 show words that do work.
+%   - Diffusion, vision-language models and reinforcement learning are not taught (ch10, ch12, ch11): built here in two or three frames each.
+%   - The third head is taught as flow matching on ONE number with two answers, by hand, then trained. "Diffusion" is named once.
+%   - Dropped: "300,000 hours of robot data exist" and "a billion hours of video" (estimates; the first is overtaken), "no accepted standard exists" (no
+%     source), the 18-hour laundry demo (wrong task), Fang et al.'s and VLM4VLA's sentences without numbers.
+%   - 31 December 2026, after two reviews (a student who saw only the slides; Codex): one training example of the noise head and what its squared error
+%     averages (0.70 -> 0.60, average direction 0.37); all four motions rebuilt from the waves; "look after every step" (L49) against "ask less often";
+%     how many motions to play before the next look; a VLA CAN refuse by standing still, the tested ones were not taught to. The 113 of 127 runs are no
+%     longer used as a measurement of chunk blindness: that model looks again after 5 motions, and the authors leave the cause open.
+%   - Not in the deck: a homework frame (house rule). vla.qmd was not touched.
