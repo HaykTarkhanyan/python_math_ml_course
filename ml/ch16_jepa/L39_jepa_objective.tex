@@ -1,965 +1,768 @@
 \documentclass[aspectratio=169]{beamer}
 \input{../preamble}
-
-\graphicspath{{fig/}}
-
-% Full-bleed borrowed still (Welch Labs). Same pattern as \bbbslide in
-% llms/10_attention/LLM4_attention.tex. Needs 2 pdflatex passes (remember picture).
-\newcommand{\wlslide}[1]{%
-  {\usebackgroundtemplate{\includegraphics[width=\paperwidth,height=\paperheight]{#1}}%
-  \begin{frame}[plain]
-    \begin{tikzpicture}[remember picture, overlay]
-      \node[anchor=south west, font=\tiny, text=white!70]
-        at ([shift={(0.26cm,0.16cm)}]current page.south west) {Welch Labs (2026)};
-    \end{tikzpicture}
-  \end{frame}}%
-}
+\input{jepa_style}
+\input{results/tiny_jepa_numbers}
 
 \title{Lecture 39: Predicting the Wrong Thing}
-\subtitle{Joint-embedding predictive architectures}
+\subtitle{Joint-Embedding Predictive Architectures (JEPA), part 1: the objective}
 \date{}
 
 \begin{document}
 
-\begin{frame}
+\begin{frame}[plain]
   \titlepage
-  \vskip -8pt
-  \begin{center}
-    \footnotesize\color{armred}\textbf{Every number in this deck was checked against its
-    paper on 8 August 2026.}
+  \begin{center}\scriptsize\color{gray}
+    Numbers from papers were checked in the papers on 30 December 2026. ``Our toy'' marks results of the practical
+    that goes with this lecture, trained on a laptop. ``Made up'' marks numbers chosen to show how something works.
   \end{center}
 \end{frame}
 
-% ================================================================
-\begin{frame}{Same model. Same masking. One thing changed.}
+\begin{frame}{Where we are}
+  \fig{block_map_L39.pdf}
+  \small L50 ended with world models that draw the future, pixel by pixel. Today: did we need the pixels?
+\end{frame}
+
+% ============================================================ COLD OPEN
+\begin{frame}{Same model, same pictures, one thing changed}
   \small
-  Take one architecture, one masking scheme, one dataset. Train it twice. The only
-  difference: what it is asked to predict.
-  \vskip 6pt
+  Take one network and one dataset. Hide parts of each picture and train the network to predict them. Train it twice:
+  \vskip 5pt
   \begin{itemize}
-    \item \textbf{Run A} predicts the \textbf{pixels} of the hidden region.
-    \item \textbf{Run B} predicts a \textbf{representation} of the hidden region.
+    \item \textbf{Run A} predicts the hidden \textbf{pixels}.
+    \item \textbf{Run B} predicts a \textbf{representation} of the hidden part: a list of numbers that another network makes
+      from it. You know the thing under two names: \emph{embedding} (RAG) and \emph{code} (L50).
   \end{itemize}
-  \vskip 8pt
-  Run A is given \textbf{60\% more training} than run B.
-  \vskip 10pt
+  \vskip 5pt
+  Run A gets 60\% more training. Then both are tested: how well can a simple classifier use what they learned?
   \pause
+  \vskip 6pt
+  \trapbox{\centering \textbf{pixels 40.7\%} \qquad against \qquad \textbf{representation 66.9\%}}
+  \src{Measured: I-JEPA (Assran et al., Meta, 2023), table 7. Accuracy on ImageNet, classifier trained with 1\% of the labels.}
+\end{frame}
+
+\begin{frame}{The question of this lecture}
+  \vfill
   \begin{center}
-    \fcolorbox{armred}{armred!8}{\parbox{0.8\linewidth}{\centering
-      Linear evaluation on 1\% of ImageNet:\\[3pt]
-      \textbf{pixels 40.7} \quad vs \quad \textbf{representations 66.9}\\[3pt]
-      \small A gap of \textbf{26.2 points}, with the losing run getting more compute.}}
+    {\Large\color{popblue}\textbf{What should a model be asked to predict?}}
+    \vskip 14pt
+    Not which architecture. Not which optimiser. The \textbf{target}.
+  \end{center}
+  \vfill
+\end{frame}
+
+\begin{frame}{Every model so far had an answer}
+  \small
+  \begin{center}
+  \begin{tabular}{L{0.34\textwidth}L{0.26\textwidth}L{0.28\textwidth}}
+    \toprule
+    \textbf{Model} & \textbf{Predicts} & \textbf{Who made the target?} \\
+    \midrule
+    regression, trees & a number & somebody measured it \\
+    \midrule
+    CNN classifier & a class & somebody labelled it \\
+    \midrule
+    GPT-2 (2019) & the next token & the text itself \\
+    \midrule
+    world models of L50 & the next picture, or its code & the video itself \\
+    \midrule
+    \textbf{JEPA, today} & \textbf{a representation} & \textbf{a network that is still learning} \\
+    \bottomrule
+  \end{tabular}
   \end{center}
   \vskip 4pt
-  \footnotesize\centering (Assran et al., 2023, Table 7.)
-\end{frame}
-
-\begin{frame}{The question this chapter asks}
-  \large
-  \begin{center}
-    \vskip 10pt
-    Fifteen chapters have quietly been answering one question\\ without ever asking it
-    out loud:
-    \vskip 16pt
-    {\color{popblue}\textbf{What should a model be asked to predict?}}
-    \vskip 16pt
-    \normalsize
-    Not \emph{which architecture}. Not \emph{which optimiser}. The \textbf{objective}.
-  \end{center}
-\end{frame}
-
-\begin{frame}{Four answers you have already seen}
-  \small
-  \begin{tabular}{@{}p{3.6cm}p{4.2cm}p{4.6cm}@{}}
-    \textbf{Chapter} & \textbf{Predicts} & \textbf{Target comes from} \\[3pt]
-    \hline\rule{0pt}{3ex}
-    ch8 autoencoders   & the input itself      & the data \\[4pt]
-    ch10 diffusion     & a distribution        & the data \\[4pt]
-    LLMs               & the next token        & the data \\[4pt]
-    ch12 CLIP          & \emph{whether} two things match & the data \\[6pt]
-    \hline\rule{0pt}{3ex}
-    \textbf{ch16 JEPA} & \textbf{a representation} & \textbf{a network being trained} \\
-  \end{tabular}
-  \vskip 10pt
-  Every target above is fixed before training starts. The last one is not: it is produced
-  by a second encoder that is \textbf{learning at the same time}.
-  \vskip 6pt
-  \footnotesize\color{armred}That single change is the whole chapter.
+  \keybox{In every row but the last, the target is fixed before training starts. In the last one \textbf{the target moves}.
+  Everything strange in this lecture comes from that.}
 \end{frame}
 
 \begin{frame}{Outline}
   \tableofcontents
 \end{frame}
 
-% ================================================================
-\section{Three ways to build a self-supervised task}
+% ============================================================
+\section{Three ways to learn without labels}
+\sectiontransition{Three ways to learn without labels}{Take something apart, and let the parts teach each other.}
 
-\begin{frame}[plain]
-  \vfill
-  \begin{center}
-    {\Large\color{popblue}\textbf{Three ways to build a self-supervised task}}\\[0.9em]
-    \begin{minipage}{0.82\textwidth}\centering\small
-      You have already seen two of them.
-    \end{minipage}
-  \end{center}
-  \vfill
-\end{frame}
-
-\begin{frame}{The joint-embedding architecture, via CLIP}
+\begin{frame}{Labels are expensive, pictures are free}
   \small
-  Chapter 12, renamed. Two encoders, one shared space, agreement as the objective.
-  \vskip 6pt
-  \begin{itemize}
-    \item Take two views of the same thing: two crops, an image and its caption, two
-      signatures.
-    \item Encode both. Train so matching pairs land close together.
-  \end{itemize}
+  GPT-2 needed no labels: cover the next word, guess it, uncover it. The text is its own teacher. This is called
+  \textbf{self-supervised learning}.
   \vskip 8pt
-  The idea is older than CLIP by three decades. LeCun and colleagues built it at Bell Labs
-  in the early 1990s to detect \textbf{fraudulent signatures}: pass a reference and a
-  candidate through two copies of the same network, and compare the vectors that come out.
-  They called them \textbf{Siamese networks}.
+  For pictures and video we want the same trick. Take a photo, split it into a part we show ($x$) and a part we hide ($y$).
   \vskip 8pt
-  \footnotesize\color{gray}Nothing is generated. The network never draws a signature.
-\end{frame}
-
-\wlslide{borrowed/welchlabs/siamese_signatures.jpg}
-
-\begin{frame}{What a joint-embedding architecture cannot do}
-  \small
-  It answers \emph{"do these two things match?"} and nothing else.
-  \vskip 10pt
-  \begin{center}
-    \fcolorbox{armblue}{armblue!8}{\parbox{0.86\linewidth}{\small
-      Give it the left half of a photograph and the right half. It can score them as
-      compatible. It \textbf{cannot tell you what the right half looks like} - not in
-      pixels, not in features, not at all. There is no mechanism in the architecture for
-      expressing \emph{how} $y$ relates to $x$.}}
-  \end{center}
-  \vskip 10pt
-  For a world model that is fatal. \emph{"Is this a plausible next second of video?"} is
-  useful. \emph{"What is the next second of video?"} is what an agent actually needs.
-\end{frame}
-
-\begin{frame}{The generative architecture}
-  \small
-  Hide part of the input. Reconstruct it. Score the reconstruction against the truth.
-  \vskip 6pt
-  This is the shape of the denoising autoencoder (ch8), of masked autoencoders, and -
-  with the axis relabelled from space to time - of next-token prediction.
-  \vskip 10pt
-  It fixes the joint-embedding problem exactly: it says \emph{what} $y$ is. And it cannot
-  collapse, because the target is fixed by the data and the model does not get a vote.
-  \vskip 10pt
-  \pause
-  \begin{center}
-    \fcolorbox{armorange}{armorange!10}{\parbox{0.86\linewidth}{\small
-      So why is this not the end of the lecture? Because for video and images it produces
-      \textbf{blur}, and the reason it produces blur is not a bug to be engineered away.}}
-  \end{center}
-\end{frame}
-
-\wlslide{borrowed/welchlabs/ball_video_frames.jpg}
-
-\begin{frame}{Why: you cannot enumerate the futures}
-  \small
-  A language model has a \textbf{finite vocabulary}. GPT-2 has exactly
-  \textbf{50{,}257} possible next tokens, one output per token, and it can raise or lower
-  each independently.
-  \vskip 8pt
-  Video has no such luxury. Each subpixel of a full-HD frame takes one of 256 values, and
-  there are $1920 \times 1080 \times 3$ of them:
-  \vskip 4pt
-  \begin{center}
-    $256^{\,1920 \times 1080 \times 3} \;\approx\; 10^{15{,}000{,}000}$ possible next frames
-  \end{center}
-  \vskip 4pt
-  against roughly $10^{80}$ atoms in the observable universe.
-  \vskip 8pt
-  \footnotesize
-  There is no output layer for that. So the network must emit \textbf{pixel values
-  directly} - and now uncertainty has nowhere to go.
-\end{frame}
-
-\wlslide{borrowed/welchlabs/counting_argument.jpg}
-
-\begin{frame}{So it predicts the average, and the average is a blur}
-  \small
-  A ball rolls toward the edge of a table. In the training data it sometimes bounces left,
-  sometimes right.
-  \vskip 8pt
-  \begin{columns}[T]
-    \column{0.47\textwidth}
-    \fcolorbox{armblue}{armblue!8}{\parbox{0.95\linewidth}{\small
-      \textbf{Language model.} Separate outputs for \emph{"left"} and \emph{"right"}.
-      It raises \textbf{both}. The distribution is the answer.}}
-    \column{0.47\textwidth}
-    \fcolorbox{armred}{armred!8}{\parbox{0.95\linewidth}{\small
-      \textbf{Video model.} One frame out. Squared error is minimised by the
-      \textbf{conditional mean} - so it draws the ball in \textbf{both places, faintly}.}}
-  \end{columns}
-  \vskip 10pt
-  \begin{center}
-    \small\color{armred}\textbf{Third time this course has met this argument.}
-  \end{center}
-  \footnotesize
-  Chapter 15: averaging two valid robot trajectories gives a third, invalid one. Chapter
-  10: diffusion exists partly to avoid committing to a mean. Same disease every time -
-  \textbf{a single-valued prediction of a multi-valued thing}.
-\end{frame}
-
-\wlslide{borrowed/welchlabs/bouncing_ball_average.jpg}
-
-\begin{frame}{And most of those pixels never mattered}
-  \small
-  Blur is the visible symptom. The deeper cost is \textbf{where the capacity goes}.
-  \vskip 10pt
-  \begin{center}
-    \fcolorbox{armorange}{armorange!10}{\parbox{0.9\linewidth}{\small
-      A model trained to predict a dashcam feed spends most of its resources predicting
-      \textbf{the motion of the leaves} on the trees beside the road. Those leaves are
-      essentially unpredictable - and they are a very large number of pixels.}}
-  \end{center}
-  \vskip 10pt
-  The loss does not know the difference between \emph{"a car is pulling out"} and
-  \emph{"that leaf moved 3 pixels left"}. It charges the same price for both, and there
-  are far more leaves than cars.
-  \vskip 6pt
-  \footnotesize\color{gray}This example is LeCun's. On the next slide, the right-hand panel
-  is the \textbf{optical flow} of that road scene - colour shows which direction each pixel
-  is moving. Almost all the motion in the frame is foliage.
-\end{frame}
-
-\wlslide{borrowed/welchlabs/dashcam_leaves.jpg}
-
-\begin{frame}{JEPA: predict the representation, not the thing}
-  \small
-  Encode \emph{both} sides. Then predict one embedding from the other, through a
-  \textbf{predictor} network.
-  \vskip 4pt
-  \begin{center}
-    \includegraphics[width=0.93\textwidth]{three_architectures.pdf}
-  \end{center}
-  \vskip -2pt
-  \footnotesize
-  The latent $z$ absorbs what is genuinely unpredictable - which way the ball bounced.
-  Two things are new: the loss lives in \textbf{representation space}, and the target is
-  produced by a network that is \textbf{itself being trained}.
-\end{frame}
-
-\wlslide{borrowed/welchlabs/jepa_core_arch.jpg}
-
-\begin{frame}{The sentence to remember}
-  \vfill
-  \begin{center}
-    \fcolorbox{armred}{armred!8}{\parbox{0.86\linewidth}{\centering\large
-      \textbf{JEPA gives the model permission to\\ throw information away.}}}
-    \vskip 14pt
-    \normalsize
-    If the target encoder may discard the leaves, the loss stops charging for them.
-  \end{center}
-  \vfill
-\end{frame}
-
-\begin{frame}{Careful: none of that was I-JEPA}
-  \small
-  Every example so far - the bouncing ball, the dashcam - has been \textbf{video}. That
-  was to show why \emph{predicting pixels} is hopeless in general.
-  \vskip 10pt
-  \begin{center}
-    \fcolorbox{armblue}{armblue!8}{\parbox{0.88\linewidth}{\small
-      The first working JEPA, \textbf{I-JEPA}, has \textbf{no time axis at all}. It takes
-      \textbf{one still photograph}, hides some regions, and predicts their
-      representations from the rest of the same image. Nothing is a "next frame".}}
-  \end{center}
-  \vskip 10pt
-  \textbf{Predictive} here means \emph{predicts one part from another part}, not
-  \emph{predicts the future}. Time arrives in L40, and only then does any of this become
-  a world model.
-\end{frame}
-
-% ================================================================
-\section{The catch: collapse}
-
-\begin{frame}[plain]
-  \vfill
-  \begin{center}
-    {\Large\color{popblue}\textbf{The catch: collapse}}\\[0.9em]
-    \begin{minipage}{0.82\textwidth}\centering\small
-      And the rest of the design exists to stop it throwing \emph{everything} away.
-    \end{minipage}
-  \end{center}
-  \vfill
-\end{frame}
-
-\begin{frame}{Write down the degenerate solution}
-  \small
-  Let the target encoder map \textbf{every} input to the same constant vector $c$. Let the
-  predictor ignore its input and output $c$.
-  \vskip 8pt
-  \begin{center}
-    \fcolorbox{armred}{armred!8}{\parbox{0.72\linewidth}{\centering
-      $\|\,\text{Pred}(s_x) - s_y\,\| \;=\; \|c - c\| \;=\; \mathbf{0}$}}
-  \end{center}
-  \vskip 8pt
-  The loss is \textbf{exactly zero} - the best value it can possibly take. The
-  representation is worthless: every image, every caption, every video maps to the same
-  point.
-  \vskip 8pt
-  This is \textbf{representation collapse}, and nothing in the objective forbids it.
-  \vskip 4pt
-  \footnotesize\color{gray}The generative architecture cannot do this, because it is
-  scored against pixels it does not control. That safety is exactly what we gave up.
-\end{frame}
-
-\wlslide{borrowed/welchlabs/representation_collapse.jpg}
-
-\begin{frame}{This is not mode collapse}
-  \small
-  Same word, different failure. Chapter 8b used it for something else.
-  \vskip 10pt
-  \begin{columns}[T]
-    \column{0.47\textwidth}
-    \fcolorbox{armorange}{armorange!10}{\parbox{0.95\linewidth}{\small
-      \textbf{Mode collapse} (ch8b, GANs)\\
-      A \emph{generator} covers one mode of the data. It produces real-looking output,
-      but always the same kind.}}
-    \column{0.47\textwidth}
-    \fcolorbox{armred}{armred!8}{\parbox{0.95\linewidth}{\small
-      \textbf{Representation collapse} (here)\\
-      An \emph{encoder} maps every input to one point. It produces nothing at all, and
-      the loss is delighted.}}
-  \end{columns}
-  \vskip 12pt
-  \centering\small One is a generator being lazy about \emph{variety}.\\
-  The other is an encoder being lazy about \emph{information}.
-\end{frame}
-
-\begin{frame}{The loss will not tell you it broke}
-  \small
-  A falling loss curve is the thing you normally trust. Here it proves nothing, for
-  \textbf{three} separate reasons.
-  \vskip 8pt
-  \begin{enumerate}\small
-    \item \textbf{Zero is reachable by cheating.} The degenerate solution attains the
-      global minimum. A low loss is consistent with a useless model.
-    \item \textbf{The target is moving.} The loss measures agreement with the target
-      encoder, which is itself being updated. It is not comparable across runs, or even
-      across time within one run.
-    \item \textbf{Shrinking beats learning.} The loss is a distance between embeddings, so
-      \textbf{scaling the target encoder's outputs toward zero reduces it} without
-      changing anything the representation encodes.
+  Three things you can ask:
+  \begin{enumerate}
+    \item Do $x$ and $y$ \textbf{belong together}?
+    \item What does $y$ \textbf{look like}, pixel by pixel?
+    \item What is the \textbf{representation} of $y$?
   \end{enumerate}
-  \vskip 8pt
-  \begin{center}
-    \fcolorbox{armred}{armred!8}{\parbox{0.88\linewidth}{\small\centering
-      You cannot early-stop on this loss. Model selection needs a \textbf{downstream
-      probe} - which is expensive, so far fewer configurations get tried than you are
-      used to.}}
-  \end{center}
 \end{frame}
 
-\begin{frame}{The energy picture}
-  \small
-  Define an energy $F(x,y)$ that is low when $x$ and $y$ are compatible. Training pushes
-  it down on observed pairs.
-  \vskip 2pt
-  \begin{center}
-    \includegraphics[width=0.86\textwidth]{energy_landscape.pdf}
-  \end{center}
-  \vskip -2pt
-  \footnotesize
-  The failure mode is \textbf{not} low energy on the data - that is the goal. It is low
-  energy \textbf{everywhere}: a flat landscape that distinguishes nothing. So the real
-  objective is always \emph{low on the data, and kept high off it}.
+\begin{frame}{Way 1: do these two belong together?}
+  \small Two encoders, two lists of numbers. Matching pairs should land close together.
+  \fig[0.92\linewidth]{l39_arch_match.pdf}
+  \small \textbf{CLIP} (OpenAI, 2021) did this with 400 million pictures and their captions. It is the same idea as the text
+  embeddings of video 08: close means related.
 \end{frame}
 
-\begin{frame}{One loss, three choices}
+\begin{frame}{The idea is thirty years old}
   \small
-  Every JEPA objective in the literature has the same two-term shape:
-  \vskip 6pt
-  \begin{center}
-    \fcolorbox{popblue}{popblue!7}{\parbox{0.88\linewidth}{\centering\vskip 3pt
-      $\mathcal{L} \;=\;
-      \underbrace{\mathbb{E}\big[\, d\big(\text{Pred}(s_x, z),\, s_y\big) \big]}
-                 _{\text{latent predictive invariance}}
-      \;+\;
-      \lambda \cdot \underbrace{R(s_1, \ldots, s_B)}_{\text{anti-collapse}}$
-      \vskip 3pt}}
-  \end{center}
-  \vskip 6pt
-  \footnotesize
-  Reading it: $s_x, s_y$ are the two embeddings; $d$ is a distance; $z$ is the optional
-  latent that absorbs what is genuinely unpredictable (which way the ball bounced);
-  $s_1, \ldots, s_B$ are the embeddings of a \textbf{batch} of $B$ examples; and $\lambda$
-  is a single weight trading the two terms off.
-  \vskip 6pt
+  Bell Labs, 1993: is this signature real or forged? Bromley, LeCun and colleagues passed two signatures through
+  \textbf{two copies of one network} and compared the outputs. They called it a \textbf{Siamese network}.
+  \vskip 10pt
+  Nothing is drawn. The network never produces a signature, only an opinion about two of them.
+\end{frame}
+
+\wlslide{siamese_signatures.jpg}
+
+\begin{frame}{What way 1 cannot do}
   \small
-  Everyone agrees on the first term. \textbf{The families differ only in what $R$ is} -
-  and in one case, in whether it is a term in the loss at all rather than a property of
-  the architecture.
+  Show it the left half of a photo and a right half. It says: 0.93, they fit.
+  \vskip 6pt
+  Now show it \textbf{only} the left half and ask what the right half contains.
+  \pause
+  \vskip 6pt
+  \trapbox{It has no way to answer. It can \textbf{score} a future that you bring, but it can't \textbf{propose} one.}
   \vskip 4pt
-  \footnotesize\color{gray}The energy $F(x,y)$ from the previous slide is the same
-  quantity as that first term, viewed one pair at a time.
+  A robot needs the second: ``if I push the cup, what happens?''
 \end{frame}
+
+\begin{frame}{Way 2: rebuild the hidden part}
+  \fig[0.92\linewidth]{l39_arch_rebuild.pdf}
+  \small The \textbf{masked autoencoder} (MAE; He et al., 2021) hides 75\% of a photo and repaints it. The video models of L50 do
+  the same with the next frame. It can propose a future. So why look further?
+\end{frame}
+
+\begin{frame}{The ball on the roof, once more}
+  \small
+  In L50 a ball fell onto the tip of a roof. In half of the films it rolled \textbf{left}, in the other half \textbf{right}, and a model
+  that had to draw \textbf{one} next picture drew \textbf{both, at half strength}.
+  \vskip 10pt
+  \begin{center}\large Why exactly \emph{half}? Take a single pixel and compute it.\end{center}
+\end{frame}
+
+\begin{frame}{Two grey balls, by hand}
+  \fig{l39_average.pdf}
+  \footnotesize
+  One pixel on the left spot: black (1) in half of the films, white (0) in the other half.
+  \real{Always 1} costs $\frac12\cdot 0+\frac12\cdot 1=0.50$. The \pred{grey 0.5} costs
+  $\frac12\cdot 0.25+\frac12\cdot 0.25=0.25$, the least possible.
+  \takebox{The best answer is the \textbf{average}: a picture that never happens.}
+\end{frame}
+
+\wlslide{bouncing_ball_average.jpg}
+
+\begin{frame}{The third time}
+  \small
+  In L38 two people steered the arm around a bottle, one left, one right. The average went \textbf{through} it. In L50 the average
+  of two films was a film with two half balls.
+  \vskip 6pt
+  \keybox{\textbf{The average of two right answers can be a wrong answer.} It happens whenever a model must give one value to a
+  question that has several.}
+  \vskip 6pt
+  Why did GPT-2 never have this problem?
+  \pause
+  \begin{itemize}
+    \item It has \textbf{50,257 outputs}, one per token. ``left'' gets 0.5 and ``right'' gets 0.5. Nothing is averaged.
+    \item A video model can't do that. Count the possible next frames.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Count the possible next frames}
+  \small
+  A full-HD frame has $1920\times1080$ pixels with 3 colour values each, and each value is one of 256:
+  \[
+    256^{\,1920\cdot1080\cdot3} = 256^{\,6{,}220{,}800} \approx 10^{\,15{,}000{,}000}
+  \]
+  \begin{center}
+  \begin{tabular}{L{0.5\textwidth}L{0.3\textwidth}}
+    \toprule
+    tokens GPT-2 can choose from & 50,257 \\
+    \midrule
+    atoms in the observable universe & about $10^{80}$ \\
+    \midrule
+    possible next frames & about $10^{15{,}000{,}000}$ \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 3pt
+  There is no list of frames to put probabilities on. The generators of L50 get around it by \textbf{sampling} one sharp future,
+  at the price of many passes through a large network.
+\end{frame}
+
+\sectiontransition{The second bill}{Blur is what you see. This one you don't.}
+
+\begin{frame}{The leaves}
+  \small
+  A model watches the road from a car and predicts the next frame. Which pixels change?
+  \vskip 6pt
+  A car pulls out: a few hundred pixels. Wind moves the trees: \textbf{hundreds of thousands} of pixels.
+  \vskip 8pt
+  \trapbox{The pixel loss charges the same for both. So most of the model's effort goes into leaves, and nobody will ever ask it
+  about the leaves.}
+  \vskip 2pt
+  \src{The example is Yann LeCun's. On the next picture, right side: colour shows which way each pixel moves.}
+\end{frame}
+
+\wlslide{dashcam_leaves.jpg}
+
+\begin{frame}{Let us test the leaves}
+  \small Our toy world: a handwritten digit that \textbf{stays}, next to a patch of ``leaves'' that \textbf{sway} from frame to
+  frame.
+  \fig{l39_toy_world.pdf}
+  \small The model sees frame 1, squeezes it into \textbf{16 numbers}, and predicts frame 2. Then a simple classifier must read the
+  digit from those 16 numbers. What happens when we make the leaves brighter?
+\end{frame}
+
+\begin{frame}{Turn up the leaves}
+  \begin{columns}[c]
+    \column{0.6\textwidth}
+    \fig{l39_leaves.pdf}
+    \column{0.38\textwidth}
+    \small
+    Same encoder, same 16 numbers, another target. (The second recipe also needs a protection: next section.)
+    \vskip 6pt
+    The \textcolor{gray}{\textbf{pixel}} model spends its numbers on whatever is \textbf{bright}. In the end it only guesses. The \pred{representation} model
+    keeps whatever is \textbf{predictable}.
+  \end{columns}
+  \vskip 2pt
+  \takebox{You know the first behaviour: PCA also keeps the directions with the largest variance, important or not.}
+  \src{Measured, our toy: 3 runs each, bars from lowest to highest. Notebook: a tiny JEPA and its collapse, part 5.}
+\end{frame}
+
+\sectiontransition{Way 3}{Don't predict the thing. Predict what a network says about the thing.}
+
+\begin{frame}{JEPA: compare representations, not pixels}
+  \fig[0.95\linewidth]{l39_arch_jepa.pdf}
+  \small
+  \textbf{Joint-Embedding Predictive Architecture} (LeCun, 2022). Both parts are encoded. A \textbf{predictor} turns the
+  representation of $x$ into a guess for the representation of $y$.
+\end{frame}
+
+\begin{frame}{One step by hand}
+  \small Two numbers per representation (made up). The predictor is a small matrix.
+  \fig[0.98\linewidth]{l39_step.pdf}
+  \small Training lowers this loss by changing \textbf{all three} parts: the encoder of $x$, the predictor, and
+  \textbf{also the encoder that makes the target} $s_y$. Keep that in mind for five minutes.
+\end{frame}
+
+\begin{frame}{What the three ways can and can't do}
+  \small
+  \begin{center}
+  \begin{tabular}{L{0.27\textwidth}L{0.18\textwidth}L{0.18\textwidth}L{0.22\textwidth}}
+    \toprule
+    & \textbf{1. match} & \textbf{2. rebuild} & \textbf{3. JEPA} \\
+    \midrule
+    can propose what comes next & no & \textcolor{paramgreen}{yes} & \textcolor{paramgreen}{yes} \\
+    \midrule
+    pays for every leaf & no & \textcolor{armred}{yes} & no \\
+    \midrule
+    can show you a picture & no & \textcolor{paramgreen}{yes} & \textcolor{armred}{no} \\
+    \midrule
+    target fixed by the data & \textcolor{armred}{no} & \textcolor{paramgreen}{yes} & \textcolor{armred}{no} \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 4pt
+  \keybox{\textbf{JEPA gives the model permission to throw information away.} If the encoder drops the leaves, nobody charges for
+  leaves any more.}
+\end{frame}
+
+\begin{frame}{Didn't L50 already predict numbers instead of pictures?}
+  \small
+  It did. The memory of Ha and Schmidhuber's agent (2018) predicted the next \textbf{code}. The difference is \textbf{who teaches the encoder}:
+  \vskip 4pt
+  \begin{center}
+  \begin{tabular}{L{0.3\textwidth}L{0.29\textwidth}L{0.29\textwidth}}
+    \toprule
+    & \textbf{code of L50} & \textbf{JEPA} \\
+    \midrule
+    the encoder learns by & \textbf{rebuilding} the picture & \textbf{being predictable} \\
+    \midrule
+    so its numbers must hold & everything, every leaf & only what helps to predict \\
+    \midrule
+    can you draw them again? & \textcolor{paramgreen}{yes} & \textcolor{armred}{no} \\
+    \midrule
+    can it cheat? & \textcolor{paramgreen}{no}: the picture is fixed & \textcolor{armred}{yes}, as you will see \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 4pt
+  \keybox{That one change is all that is new, and it brings all the trouble of the next section. The leaves are the reason to accept it.}
+\end{frame}
+
+\begin{frame}{Permission to throw away: how much?}
+  \vfill
+  \begin{center}
+    \large The encoder may drop the leaves.\\[8pt]
+    May it drop the trees?\\[8pt]
+    The road?\\[8pt]
+    \pause {\color{armred}\textbf{Everything?}}
+  \end{center}
+  \vfill
+\end{frame}
+
+% ============================================================
+\section{Collapse}
+\sectiontransition{Collapse}{The cheapest way to be right is to say nothing.}
+
+\begin{frame}{Predict first: the lowest possible loss}
+  \small
+  The loss is the distance between the guess and $s_y$. You may choose \textbf{any} encoder and \textbf{any} predictor.
+  \vskip 10pt
+  \begin{center}\large What is the easiest way to get a loss of exactly 0?\end{center}
+  \pause
+  \vskip 8pt
+  \trapbox{Let the encoder answer $(0.1,\ 0.2)$ for \textbf{every} picture. Let the predictor answer $(0.1,\ 0.2)$ as well.
+  \[ (0.1-0.1)^2 + (0.2-0.2)^2 = 0 \]
+  A perfect score, and the representation knows nothing. This is called \textbf{collapse}.}
+\end{frame}
+
+\wlslide{representation_collapse.jpg}
+
+\begin{frame}{We tried it}
+  \fig{l39_collapse.pdf}
+  \small The toy JEPA with \textbf{no} protection. The loss falls \textbf{\tjLossDrop{} times} lower and looks wonderful. But a
+  simple classifier on the frozen 16 numbers, the \textbf{probe}, reads only \pred{\tjNoneAcc\%} of the digits. An \textbf{untrained} network gives \tjUntrained\%, so it learned very little.
+  \src{Measured, our toy, one run. With protection the same network reaches \tjBestAcc\%.}
+\end{frame}
+
+\begin{frame}{The loss will not tell you}
+  \small
+  A falling loss is what you have trusted since the first regression. Here it proves nothing:
+  \vskip 4pt
+  \begin{enumerate}\setlength{\itemsep}{4pt}
+    \item \textbf{Zero can be reached by cheating.}
+    \item \textbf{The target moves.} A loss of 0.2 today and 0.2 tomorrow are distances to different targets.
+    \item \textbf{Shrinking looks like learning.} Multiply all representations by 0.1 and the squared error falls 100 times.
+      Nothing was learned.
+  \end{enumerate}
+  \vskip 4pt
+  \takebox{Look at two other things: the \textbf{spread} of the representations over a batch, and a \textbf{probe}, a simple
+  classifier on top of the frozen encoder.}
+\end{frame}
+
+\begin{frame}{What healthy training looks like}
+  \fig[0.95\linewidth]{l39_energy.pdf}
+  \small A good model has a \textbf{low} error on pairs that belong together and a \textbf{high} error on pairs that don't. The
+  loss only looks at the blue points. Something else must hold up the rest of the curve.
+\end{frame}
+
+\sectiontransition{Three ways to hold it up}{Every method in this field uses one of them.}
 
 \begin{frame}{The three families}
-  \scriptsize
-  \begin{tabular}{@{}p{3.0cm}p{4.3cm}p{2.6cm}p{3.1cm}@{}}
-    \textbf{Family} & \textbf{What $R$ is} & \textbf{Examples} & \textbf{Cost} \\[2pt]
-    \hline\rule{0pt}{2.6ex}
-    \textbf{Contrastive} &
-      not a regulariser - a second data term: pull matching pairs together, and explicitly
-      push \emph{non}-matching pairs apart &
-      \textbf{CLIP} (ch12) &
-      needs many negative pairs; scales badly with dimension \\[8pt]
-    \textbf{Teacher--student} &
-      \emph{absent from the loss.} Collapse is blocked \textbf{structurally}, by making the
-      two branches asymmetric &
-      \textbf{I-JEPA}, DINO &
-      works, poorly understood; silent failure mode \\[8pt]
-    \textbf{Moment-matching} &
-      an explicit penalty on batch statistics: keep every dimension's variance up,
-      decorrelate the dimensions &
-      \textbf{Barlow Twins} &
-      one more term and weight to tune \\
+  \small
+  \begin{center}
+  \begin{tabular}{L{0.22\textwidth}L{0.40\textwidth}L{0.25\textwidth}}
+    \toprule
+    \textbf{Family} & \textbf{What stops the collapse} & \textbf{Examples} \\
+    \midrule
+    push apart & pairs that don't belong together must be far from each other & CLIP (2021) \\
+    \midrule
+    teacher and student & the target comes from a slow copy that the loss can't touch & DINO (2021), I-JEPA (2023) \\
+    \midrule
+    keep the spread & a second loss term: the numbers must vary, and must not copy each other & VICReg (2021), LeJEPA (2025) \\
+    \bottomrule
   \end{tabular}
-  \vskip 8pt
-  \normalsize
-  I-JEPA is in the middle row - worth dwelling on, because it is the row with no theory
-  behind it.
-  \vskip 4pt
-  \footnotesize\color{gray}
-  One representative each; BYOL, SimCLR, MoCo, VICReg and SIGReg belong to the same three
-  rows and are not separate ideas.
+  \end{center}
 \end{frame}
 
-\begin{frame}{The teacher that resists being dragged}
+\begin{frame}{Family 1: push the wrong pairs apart}
   \small
-  I-JEPA's answer is an \textbf{exponential moving average} (\textbf{EMA}) teacher. The
-  target encoder is never touched by gradient descent. It is a slow copy of the context
-  encoder:
+  CLIP takes a batch of pictures and captions. Each picture must be close to \textbf{its} caption and far from \textbf{all the
+  others}.
   \vskip 4pt
   \begin{center}
-    $\theta_{\text{target}} \;\leftarrow\; m \cdot \theta_{\text{target}} \;+\;
-     (1-m)\cdot \theta_{\text{context}}$
-    \qquad $m: 0.996 \rightarrow 1.0$
+  \begin{tabular}{lccc}
+    \toprule
+    similarity (made up) & ``a dog'' & ``a tram'' & ``Mount Ararat'' \\
+    \midrule
+    photo of a dog & \cellcolor{paramgreen!25}\textbf{0.9} & 0.1 & 0.0 \\
+    \midrule
+    photo of a tram & 0.2 & \cellcolor{paramgreen!25}\textbf{0.8} & 0.1 \\
+    \midrule
+    photo of Ararat & 0.0 & 0.1 & \cellcolor{paramgreen!25}\textbf{0.9} \\
+    \bottomrule
+  \end{tabular}
   \end{center}
-  \vskip 8pt
-  Two supporting details, both load-bearing:
-  \begin{itemize}\small
-    \item \textbf{Stop-gradient.} No gradient flows into the target branch. The student
-      chases the teacher; the teacher never chases back.
-    \item By the end of pretraining $m \rightarrow 1$, so the teacher \textbf{freezes}
-      entirely.
-  \end{itemize}
-  \vskip 6pt
-  \textbf{Why this blocks collapse:} to reach the constant solution the student would have
-  to \emph{drag the teacher there too} - but the teacher only moves at rate $1-m \approx
-  0.004$ per step, and it is the thing defining the target. The constant is no longer a
-  fixed point you can reach in one step.
+  \vskip 3pt
+  If the encoder collapsed, all nine numbers would be 1, and the white cells would cost a lot. So it can't.
+  \vskip 3pt
+  \watchbox{The price: it needs many wrong pairs at the same time. CLIP used batches of 32,768.}
 \end{frame}
 
-\begin{frame}{Say it plainly: a heuristic, not a theorem}
+\begin{frame}{Family 2: a teacher that moves slowly}
+  \begin{columns}[c]
+    \column{0.42\textwidth}
+    \small
+    Two copies of the encoder:
+    \begin{itemize}
+      \item the \textbf{student} learns by gradient descent,
+      \item the \textbf{teacher} makes the targets. No gradient reaches it. After each step it moves a little towards the
+        student:
+    \end{itemize}
+    \[ \theta_T \leftarrow 0.996\,\theta_T + 0.004\,\theta_S \]
+    \column{0.55\textwidth}
+    \fig{l39_ema.pdf}
+  \end{columns}
+  \vskip 2pt
+  \small By hand: the teacher's weight is 1, the student jumps to 2. After one step the teacher is at
+  $0.996\cdot1+0.004\cdot2=\mathbf{1.004}$. After 100 steps it is at 1.33.
+  \vskip 2pt
+  \src{This is an exponential moving average (EMA), the smoothing you used on time series. 0.996 is I-JEPA's starting value.}
+\end{frame}
+
+\begin{frame}{Why does a slow teacher help?}
   \small
-  Keep the intuition from the last slide - it is genuinely why this works in practice. But
-  be precise about what it does \emph{not} establish.
+  To collapse, student \textbf{and} teacher must end at the same constant. The student can run there in a few steps, but the
+  teacher keeps giving yesterday's targets, and those are not constant.
   \vskip 6pt
-  \begin{center}
-    \fcolorbox{armorange}{armorange!10}{\parbox{0.88\linewidth}{\small\centering
-      It argues the constant solution is \textbf{hard to reach quickly}. It does
-      \textbf{not} prove the constant solution is unreachable, nor that some
-      \emph{partial} collapse - a representation using only a few of its dimensions -
-      is prevented at all.}}
-  \end{center}
-  \vskip 8pt
-  There is \textbf{no general proof} that an EMA teacher prevents collapse. It is an
-  empirical recipe inherited from BYOL and DINO, and it is contested.
-  \vskip 8pt
-  \begin{itemize}\small
-    \item \textbf{C-JEPA} argues I-JEPA's EMA \emph{does not fully prevent collapse}, and
-      bolts VICReg's variance and covariance terms on to the same backbone to fix it.
-    \item \textbf{SALT} (2025) reports that a \textbf{frozen} teacher beats an EMA teacher
-      at matched compute.
-    \item \textbf{LeJEPA} (2025) removes the teacher, the stop-gradient and the predictor
-      altogether.
-  \end{itemize}
-  \vskip 10pt
-  \begin{center}
-    \small\color{armred}The load-bearing mechanism of the most cited paper in this area is
-    a trick nobody has justified.
-  \end{center}
+  \watchbox{This is an \textbf{explanation, not a proof}. Nobody has shown that it must work. The authors of LeWorldModel (2026)
+  write that the theoretical understanding of these two tricks ``remains limited''.}
+  \vskip 4pt
+  I-JEPA, DINO and V-JEPA all rest on it. It is a recipe that works.
 \end{frame}
 
-\begin{frame}{The other teacher-student method: DINO}
+\begin{frame}{Family 3: ask for spread, directly}
+  \small Four pictures, two numbers each. Two things can go wrong, and both can be measured:
+  \fig[0.98\linewidth]{l39_spread.pdf}
+  \small So add both to the loss: \textbf{what is missing to a spread of 1}, plus \textbf{the squared correlation}. That is VICReg (Bardes et al.,
+  2021). You learned both formulas in the statistics part.
+\end{frame}
+
+\begin{frame}{An idea from neuroscience}
   \small
-  DINO shares I-JEPA's row, and it is the one that wins the benchmarks at the end of this
-  lecture - so it deserves its mechanism stated, not just its name.
-  \vskip 8pt
-  \begin{itemize}\small
-    \item Same asymmetry: a \textbf{student} network and an \textbf{EMA teacher}, with a
-      stop-gradient on the teacher.
-    \item But the two branches see \textbf{different hand-crafted crops} of the image - a
-      global view for the teacher, small local views for the student - and the student must
-      match the teacher's output distribution across views.
-    \item Anti-collapse comes from two extra tricks on the teacher's outputs:
-      \textbf{centring} (subtract a running mean, stopping one class dominating) and
-      \textbf{sharpening} (a low temperature, stopping the output going uniform).
+  In 1961 Horace Barlow proposed that neurons in the visual system avoid saying the same thing twice: they \textbf{reduce
+  redundancy}. \textbf{Barlow Twins} (Zbontar et al., 2021) turned the sentence into a loss.
+  \vskip 6pt
+  Take two versions of each picture. For every pair of output numbers, compute the correlation over the batch:
+  \begin{itemize}
+    \item \textbf{the same number} in both versions: should be 1 (they agree),
+    \item \textbf{two different numbers}: should be 0 (they don't repeat each other).
   \end{itemize}
-  \vskip 6pt
-  \begin{center}
-    \fcolorbox{armblue}{armblue!8}{\parbox{0.88\linewidth}{\small\centering
-      The difference that matters here: \textbf{DINO needs you to hand-design the
-      augmentations.} I-JEPA needs you to hand-design the \textbf{masking} instead.\\
-      Neither is free. Remember that when we get to the scoreboard.}}
-  \end{center}
+  \vskip 4pt
+  As a picture: the matrix on the left must become the one on the right.
 \end{frame}
 
-\begin{frame}{The family that came back}
+\wlslide{barlow_crosscorr_identity.jpg}
+
+\begin{frame}{All of them, in our toy}
+  \fig{l39_protect.pdf}
+  \small The unprotected run has the lowest loss and the worst representation. \textbf{Stop the gradient} means: the target comes from the same
+  encoder, but the loss may not change it through the target.
+  \vskip 1pt
+  \src{Measured, our toy, 3 runs each. A probe on the raw pixels gets \tjRawAcc\% with 128 numbers instead of 16. Toy results
+  don't rank the methods for real pictures.}
+\end{frame}
+
+\begin{frame}{A surprise in our own numbers}
   \small
-  The third row has the best origin story, and it is where the field may be heading.
+  Look again at ``stop the gradient'': \textbf{no} slow teacher, no extra loss, and it reads 84\%. The slow teacher is even behind it. (Our guess:
+  we train only 320 steps, and it lags.)
   \vskip 6pt
-  LeCun's own account: the joint-embedding methods were \emph{"kind of hacks"} until
-  \textbf{Stephane Deny} brought in \textbf{Horace Barlow's 1961} hypothesis - that
-  neurons in a visual system work by \textbf{reducing redundancy between each other}.
-  \vskip 8pt
-  \textbf{Barlow Twins} applies it literally:
-  \begin{enumerate}\small
-    \item Take the batch of activations from each of the two encoders.
-    \item Compute the \textbf{cross-correlation matrix} between them.
-    \item Drive it toward the \textbf{identity}: diagonal $\rightarrow 1$ (the two views
-      agree), off-diagonal $\rightarrow 0$ (the dimensions stop duplicating each other).
-  \end{enumerate}
+  Chen and He (2020, \emph{SimSiam}) saw the same on ImageNet and asked in the paper why it does not collapse.
   \vskip 6pt
-  \footnotesize
-  \textbf{VICReg} is the simplified successor; \textbf{SIGReg} (LeJEPA, 2025) the current
-  one. Keep this row in mind - the last frame of this deck comes back to it.
+  \watchbox{So the protection is not always where the name of the method puts it. When you read ``method X prevents collapse'',
+  ask for the run \textbf{without} X.}
 \end{frame}
 
-\wlslide{borrowed/welchlabs/neuron_correlation.jpg}
-\wlslide{borrowed/welchlabs/barlow_crosscorr_identity.jpg}
+% ============================================================
+\section{I-JEPA: the first one that worked on pictures}
+\sectiontransition{I-JEPA}{The first one that worked on pictures (Assran et al., Meta, 2023).}
 
-% ================================================================
-\section{I-JEPA, in detail}
+\begin{frame}{No time, no future, one photo}
+  \small
+  Our examples were films. I-JEPA has \textbf{no time} in it. It takes one still photo, hides some areas, and predicts
+  \textbf{their representations} from the rest.
+  \vskip 8pt
+  \keybox{``Predictive'' means here: predict \textbf{one part from another part}. Time arrives in L40, and with it the world
+  model.}
+\end{frame}
 
-\begin{frame}[plain]
-  \vfill
-  \begin{center}
-    {\Large\color{popblue}\textbf{I-JEPA, in detail}}\\[0.9em]
-    \begin{minipage}{0.82\textwidth}\centering\small
-      The first one that worked.
-    \end{minipage}
-  \end{center}
-  \vfill
+\begin{frame}{Cut the photo into patches}
+  \fig{l39_masking.pdf}
+  \small
+  A $224\times224$ photo gives $14\times14=\mathbf{196}$ patches, as in video 13. I-JEPA picks \pred{4 target blocks} of 15 to 20\%
+  each, here 35, 35, 30 and 36 patches. \real{The visible part} is a large block with every target patch removed.
+  \vskip 2pt
+  \src{Blocks drawn at random by the paper's rules on our photo of a Yerevan market. On average 25\% of the patches stay visible.}
 \end{frame}
 
 \begin{frame}{Three networks, and the one you keep}
   \small
-  All three are Vision Transformers (ch12).
-  \vskip 6pt
-  \begin{tabular}{@{}p{3.3cm}p{9.4cm}@{}}
-    \textbf{Context encoder} & standard ViT. Sees \textbf{only the visible patches}.
-      Trained by gradient descent. \\[5pt]
-    \textbf{Target encoder} & same architecture. \textbf{Not} trained by gradients -
-      EMA of the context encoder. \\[5pt]
-    \textbf{Predictor} & a deliberately \textbf{narrow} ViT: width fixed at
-      \textbf{384} whatever the backbone, depth 6 / 12 / 16. \\
+  \begin{center}
+  \begin{tabular}{L{0.2\textwidth}L{0.44\textwidth}L{0.23\textwidth}}
+    \toprule
+    & \textbf{Job} & \textbf{Trained by} \\
+    \midrule
+    student encoder & sees only the \real{visible} patches & gradient descent \\
+    \midrule
+    teacher encoder & sees the \textbf{whole} photo, makes the targets & slow copy of the student \\
+    \midrule
+    predictor & visible patches + ``what is at position 57?'' $\to$ \pred{guess} & gradient descent \\
+    \bottomrule
   \end{tabular}
-  \vskip 10pt
-  \begin{center}
-    \fcolorbox{armblue}{armblue!8}{\parbox{0.88\linewidth}{\small\centering
-      After pretraining you \textbf{keep the target encoder} and \textbf{throw the
-      predictor away}. The predictor existed only to make the task solvable.}}
   \end{center}
-  \vskip 4pt
-  \footnotesize\color{gray}Remember that. Next lecture reverses it exactly.
+  \vskip 3pt
+  All three are vision transformers. After training you \textbf{keep the teacher} and throw the predictor away: it existed only to
+  make the exercise possible.
+  \vskip 3pt
+  \src{Remember this. In L40 the predictor becomes the most important part.}
 \end{frame}
 
-\begin{frame}{Multi-block masking}
+\begin{frame}{Why the teacher sees the whole photo}
   \small
-  \begin{center}
-    \includegraphics[width=0.93\textwidth]{masking_strategy.pdf}
-  \end{center}
-  \vskip -4pt
-  \footnotesize
-  Sample \textbf{4 target blocks} at scale $(0.15, 0.2)$ and aspect ratio $(0.75, 1.5)$.
-  Sample \textbf{one context block} at scale $(0.85, 1.0)$, then \textbf{delete from it
-  any region overlapping a target} - otherwise the task is trivial. About \textbf{25\%}
-  of patches survive as context.
+  Suppose a target block covers a dog's ear.
+  \vskip 5pt
+  \begin{columns}[T]
+    \column{0.48\textwidth}
+    \trapbox{\textbf{Teacher sees only the block.} Brown fur, a curved edge. The target says ``brown, curved''.}
+    \column{0.48\textwidth}
+    \takebox{\textbf{Teacher sees everything}, then we pick out the block. Through attention the patch already knows it belongs to
+    a dog. The target says ``ear of a dog''.}
+  \end{columns}
+  \vskip 6pt
+  So the block is cut out \textbf{after} the teacher, not before. A small detail with a large effect: the target becomes about
+  meaning instead of texture.
 \end{frame}
 
-\begin{frame}{The subtle bit: targets are masked at the \emph{output}}
+\begin{frame}{How to measure what it learned: the probe}
   \small
-  The target blocks are selected \textbf{after} the target encoder has run, not before.
-  \vskip 10pt
-  \begin{center}
-    \fcolorbox{armred}{armred!8}{\parbox{0.88\linewidth}{\small
-      The target encoder sees the \textbf{entire, unmasked image}. Only then do we pick
-      out the patch embeddings belonging to the target blocks.}}
-  \end{center}
-  \vskip 10pt
-  Why it matters: a patch embedding computed \emph{in context} already reflects the whole
-  scene, so it is a \textbf{semantic} target. Encode the block in isolation and you are
-  back to predicting local texture.
-  \vskip 8pt
-  \footnotesize\color{gray}Be honest about the cost: the two branches now see different
-  amounts of evidence. The JEPA loss is not the likelihood of anything.
-\end{frame}
-
-\begin{frame}{How we are going to read the numbers}
-  \small
-  Every result in this deck uses a \textbf{linear probe} on a \textbf{frozen} encoder.
-  \vskip 8pt
-  \begin{enumerate}\small
-    \item Pretrain with no labels. Then \textbf{freeze the encoder completely}.
-    \item Train \textbf{one linear layer} on top of it, with labels, to classify.
-    \item Report that accuracy.
+  \begin{enumerate}\setlength{\itemsep}{4pt}
+    \item Train without any labels. Then \textbf{freeze} the encoder.
+    \item Put \textbf{one linear layer} on top and train only that, with labels.
+    \item Report its accuracy.
   \end{enumerate}
-  \vskip 10pt
-  \begin{center}
-    \fcolorbox{armblue}{armblue!8}{\parbox{0.88\linewidth}{\small\centering
-      A linear layer can only \emph{read off} what is already there. It cannot fix a bad
-      representation. So this measures \textbf{how much usable structure the pretraining
-      put in} - not how good the whole system can be made.}}
-  \end{center}
   \vskip 6pt
-  \footnotesize
-  It is also the honest choice: fine-tuning the whole network would let a good optimiser
-  paper over a weak representation.
+  \keybox{A linear layer can only \textbf{read} what is already there. If it can tell a dog from a wolf, the encoder had separated
+  them before it saw a single label.}
+  \vskip 4pt
+  The same tool reads the digit in our toy, and in L51 it will ask a world model where the block is.
 \end{frame}
 
-\begin{frame}{Ablation 1: the masking strategy is not a detail}
-  \small
-  \begin{center}
-    \includegraphics[width=0.74\textwidth]{ablation_masking.pdf}
-  \end{center}
-  \vskip -4pt
-  \footnotesize
-  A \textbf{34 to 39 point} spread from how you cut up the image, at fixed architecture
-  and fixed compute. Larger than most architectural choices this course has taught.
+\sectiontransition{Two experiments}{Change one thing, keep the rest.}
+
+\begin{frame}{Experiment 1: four ways to hide}
+  \fig{l39_hide.pdf}
+  \small \real{Blue}: what the model sees. \pred{Red}: what it must predict. The network and the training stay the same.
+  \vskip 4pt
+  \begin{center}\large Which of the four teaches it the most?\end{center}
+  \src{The four schemes of I-JEPA (2023), table 6, drawn at random by their rules. On average 25, 40, 40 and 25\% of the patches stay visible.}
 \end{frame}
 
-\begin{frame}{Read the rasterized row}
+\begin{frame}{Large targets, spread-out context}
+  \begin{columns}[c]
+    \column{0.62\textwidth}
+    \fig{l39_abl_masking.pdf}
+    \column{0.36\textwidth}
+    \small
+    Same network, same training time. Only the way of hiding changes.
+    \vskip 6pt
+    From 54.2 down to 15.5, without touching the model.
+  \end{columns}
+  \vskip 2pt
+  \src{Measured: I-JEPA (2023), table 6. ViT-B/16, 300 epochs, accuracy with 1\% of the labels.}
+\end{frame}
+
+\begin{frame}{The same amount of picture, 39 points apart}
   \small
+  Two of these runs show the model the \textbf{same share} of the photo, 25\%:
+  \vskip 4pt
   \begin{center}
-    \fcolorbox{armblue}{armblue!8}{\parbox{0.86\linewidth}{\small\centering
-      \textbf{Rasterized} uses one image quadrant as context: \textbf{25\% of the
-      patches}, exactly the same budget as the winning strategy.\\[4pt]
-      It scores \textbf{15.5} against \textbf{54.2}.}}
+  \begin{tabular}{L{0.42\textwidth}L{0.2\textwidth}L{0.2\textwidth}}
+    \toprule
+    & \textbf{visible} & \textbf{accuracy} \\
+    \midrule
+    I-JEPA: pieces from all over the photo & 25\% & \textbf{54.2\%} \\
+    \midrule
+    one quarter of the photo, guess the other three & 25\% & \textbf{15.5\%} \\
+    \bottomrule
+  \end{tabular}
   \end{center}
-  \vskip 12pt
-  Same amount of information by the patch count. \textbf{39 points worse} by where the
-  information sits.
-  \vskip 10pt
-  Two rules come out of this:
-  \begin{itemize}\small
-    \item Targets must be \textbf{large enough to be semantic}. A small target is a
-      texture patch, and predicting texture teaches you texture.
-    \item Context must be \textbf{spatially distributed}. A single corner of an image
-      tells you almost nothing about the rest of it.
+  \vskip 4pt
+  Two rules came out of it:
+  \begin{itemize}
+    \item Targets must be \textbf{large}. A tiny target is a bit of texture, and you learn texture.
+    \item The visible part must be \textbf{spread out}. One corner says little about the rest.
   \end{itemize}
 \end{frame}
 
-\begin{frame}{Ablation 2: the target space}
-  \small
-  \begin{center}
-    \includegraphics[width=0.62\textwidth]{ablation_target.pdf}
-  \end{center}
-  \vskip -4pt
-  \footnotesize
-  The frame-one result. Same architecture, same masking; only the target changes. If this
-  chapter has one number, it is this one: \textbf{what you predict matters more than what
-  you predict it with.}
-\end{frame}
-
-\begin{frame}{What the predictor learns to represent}
-  \small
-  Train a separate decoder purely to \emph{look} at what the predictor outputs (it is not
-  part of I-JEPA). Across samples of the same prediction:
-  \vskip 8pt
-  \begin{columns}[T]
+\begin{frame}{Experiment 2: what you predict}
+  \begin{columns}[c]
+    \column{0.5\textwidth}
+    \fig{l39_abl_target.pdf}
     \column{0.47\textwidth}
-    \fcolorbox{armred}{armred!8}{\parbox{0.95\linewidth}{\small
-      \textbf{Consistent:} the pose and the object part. The back of a bird. The roof of
-      a car. It knows \emph{what} is there.}}
-    \column{0.47\textwidth}
-    \fcolorbox{armblue}{armblue!8}{\parbox{0.95\linewidth}{\small
-      \textbf{Varies wildly:} exact texture, background, fine detail. It has
-      \textbf{declined to represent} them.}}
+    \small
+    The result from the first slide. Now you know every word of it.
+    \vskip 6pt
+    \textbf{26.2 points}, and the losing run trained for 60\% longer ($800/500=1.6$).
+    \vskip 6pt
+    \takebox{What you predict can matter more than what you predict it with.}
   \end{columns}
-  \vskip 12pt
-  \centering
-  That is the architecture working as designed: representing what is predictable, and
-  staying \textbf{silent} about what is not.
-  \vskip 6pt
-  \footnotesize\color{gray}Caveat honestly: hand-picked visualisations in a paper, using a
-  decoder the method does not otherwise have.
+  \vskip 2pt
+  \src{Measured: I-JEPA (2023), table 7. ViT-L/16, accuracy with 1\% of the labels.}
 \end{frame}
 
-\begin{frame}{What I-JEPA still gets wrong: it assumes it knows \emph{where}}
+% ============================================================
+\section{Does it win?}
+\sectiontransition{Does it win?}{The part that most summaries get wrong.}
+
+\begin{frame}{ImageNet, linear probe}
   \small
-  I-JEPA's predictor is told the \textbf{exact position} of the patch it must predict, via
-  fixed positional embeddings.
-  \vskip 10pt
   \begin{center}
-    \fcolorbox{armorange}{armorange!10}{\parbox{0.88\linewidth}{\small\centering
-      Given only part of a dog, \textbf{you cannot locate its tail precisely.}\\
-      The position is genuinely uncertain - and the model is not allowed to say so.}}
-  \end{center}
-  \vskip 10pt
-  \textbf{StoP-JEPA} models each masked position as a \textbf{Gaussian random variable}
-  with learned covariance instead of a fixed point. A few lines of code, no extra compute,
-  better probing.
-  \vskip 8pt
   \footnotesize
-  \color{armred}This is the bouncing-ball argument again - applied to \textbf{position}
-  instead of content. Fourth appearance. It keeps being the same lesson: \emph{do not
-  force a single-valued answer onto a multi-valued question.}
-\end{frame}
-
-% ================================================================
-\section{Does it work? Reading a scoreboard honestly}
-
-\begin{frame}[plain]
-  \vfill
-  \begin{center}
-    {\Large\color{popblue}\textbf{Does it work?}}\\[0.9em]
-    \begin{minipage}{0.82\textwidth}\centering\small
-      This is the part most summaries get wrong.
-    \end{minipage}
+  \begin{tabular}{L{0.33\textwidth}L{0.26\textwidth}rr}
+    \toprule
+    \textbf{Method} & \textbf{Target} & \textbf{Epochs} & \textbf{Accuracy} \\
+    \midrule
+    MAE (2021), ViT-H/14 & pixels & 1600 & 77.2 \\
+    \midrule
+    data2vec (2022), ViT-L/16 & representation & 1600 & 77.3 \\
+    \midrule
+    \textbf{I-JEPA (2023), ViT-H/14} & \textbf{representation} & \textbf{300} & \textbf{79.3} \\
+    \midrule
+    DINO (2021), ViT-B/8 & teacher's output, other crops & 300 & 80.1 \\
+    \midrule
+    iBOT (2021), ViT-L/16 & teacher's output, other crops & 250 & 81.0 \\
+    \bottomrule
+  \end{tabular}
   \end{center}
-  \vfill
+  \vskip 2pt
+  The last two need \textbf{hand-made} variations of each photo: crops, colour changes, blur. I-JEPA needs none.
+  \vskip 3pt
+  \watchbox{It wins among the methods without them. It does \textbf{not} beat DINO or iBOT at this picture size. The paper says it
+  ``decreases the gap''.}
+  \src{Measured: I-JEPA (2023), table 1. With larger pictures (448 pixels) I-JEPA reaches 81.1.}
 \end{frame}
 
-\begin{frame}{ImageNet-1k, linear evaluation}
-  \small
-  \begin{columns}[T]
-    \column{0.52\textwidth}
-    \scriptsize
-    \textbf{No hand-crafted augmentations}\\[3pt]
-    \begin{tabular}{@{}llr@{}}
-      Method & Arch & Top-1 \\ \hline\rule{0pt}{2.4ex}
-      MAE & ViT-H/14 (1600 ep) & 77.2 \\
-      data2vec & ViT-L/16 (1600 ep) & 77.3 \\
-      CAE & ViT-L/16 (1600 ep) & 78.1 \\
-      \textbf{I-JEPA} & \textbf{ViT-H/14 (300 ep)} & \textbf{79.3} \\
-      \textbf{I-JEPA} & \textbf{ViT-H/16$_{448}$ (300 ep)} & \textbf{81.1} \\
-    \end{tabular}
-    \vskip 8pt
-    \textbf{With augmentations}\\[3pt]
-    \begin{tabular}{@{}llr@{}}
-      Method & Arch & Top-1 \\ \hline\rule{0pt}{2.4ex}
-      SimCLR v2 & RN152 ($2\times$) & 79.1 \\
-      DINO & ViT-B/8 (300 ep) & 80.1 \\
-      iBOT & ViT-L/16 (250 ep) & 81.0 \\
-    \end{tabular}
-    \column{0.44\textwidth}
-    \vskip 20pt
-    \fcolorbox{armred}{armred!8}{\parbox{0.93\linewidth}{\small
-      Read it carefully before you repeat it.\\[5pt]
-      I-JEPA \textbf{clearly wins its own category}, at a quarter to a half the epochs.\\[5pt]
-      It does \textbf{not} beat DINO or iBOT at $224$px. Only the $448$px variant matches
-      them.\\[5pt]
-      The paper's own words: it \emph{"decreases the gap"}.}}
+\begin{frame}{What it does win: time}
+  \begin{columns}[c]
+    \column{0.6\textwidth}
+    \fig{l39_efficiency.pdf}
+    \column{0.38\textwidth}
+    \small
+    \pred{I-JEPA} gets there in 300 passes where the pixel methods need 1600.
+    \vskip 6pt
+    The large model trained on 16 GPUs in under 72 hours.
+    \vskip 6pt
+    \real{DINO and iBOT} also need few passes, but look at many crops of every photo in each one.
   \end{columns}
+  \src{Measured: I-JEPA (2023), table 1 and section 1.}
 \end{frame}
 
-\begin{frame}{What it does win: efficiency}
+\begin{frame}{Check the number before you repeat it}
   \small
+  A summary that is widely shared says: ``I-JEPA reaches 72.4\% with 1\% of the labels, MAE 59.8\%.'' A gap of 12.6 points.
+  \pause
+  \vskip 5pt
+  The paper, table 2:
   \begin{center}
-    \includegraphics[width=0.72\textwidth]{efficiency.pdf}
+  \begin{tabular}{lrr}
+    \toprule
+    & \textbf{epochs} & \textbf{accuracy} \\
+    \midrule
+    I-JEPA, ViT-H/14 & 300 & \textbf{73.3} \\
+    \midrule
+    MAE, ViT-H/14 & 1600 & \textbf{71.5} \\
+    \bottomrule
+  \end{tabular}
   \end{center}
-  \vskip -4pt
-  \footnotesize
-  A ViT-Huge/14 trained on \textbf{16 A100s in under 72 hours} - less compute than a
-  ViT-\emph{Small}/16 trained with iBOT. The reason is structural: augmentation-based
-  methods process \textbf{ten or more crops} of every image per step. I-JEPA processes
-  \textbf{one view}, and its context encoder sees only a quarter of that.
+  \vskip 3pt
+  The real gap is \textbf{1.8 points}, seven times smaller. And the true story is the better one: the same quality for a fifth of
+  the passes.
 \end{frame}
 
-\begin{frame}{A slide about where numbers come from}
+\begin{frame}{What people use today}
   \small
-  A widely-circulated summary of this paper reports:
-  \vskip 6pt
-  \begin{center}
-    \emph{"I-JEPA achieves \textbf{72.4\%} on 1\% ImageNet against MAE's
-    \textbf{59.8\%}."}
-  \end{center}
+  A common first choice for an image encoder at the end of 2026 is \textbf{DINOv3} (Meta, August 2025): a teacher and a student,
+  with hand-made crops. The rival family.
   \vskip 8pt
-  The paper's own Table 2 says:
+  Two claims that are easy to mix up:
+  \begin{center}
+  \begin{tabular}{L{0.56\textwidth}L{0.3\textwidth}}
+    \toprule
+    predicting representations beats predicting pixels & \goal{shown} (66.9 against 40.7) \\
+    \midrule
+    learning without hand-made crops beats learning with them & \pred{not shown} \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
   \vskip 4pt
-  \begin{center}
-    \fcolorbox{armred}{armred!8}{\parbox{0.74\linewidth}{\centering\small
-      I-JEPA ViT-H/14, 300 epochs: \textbf{73.3}\\
-      MAE ViT-H/14, 1600 epochs: \textbf{71.5}}}
-  \end{center}
-  \vskip 8pt
-  A claimed 12.6-point gap is really \textbf{1.8 points}. Inflated roughly sixfold.
-  \vskip 8pt
-  \begin{center}
-    \small\color{armred}\textbf{And the true story is the better one:} I-JEPA got there
-    in \textbf{300 epochs against 1600}. The real result is efficiency, not a blowout.
-  \end{center}
+  \takebox{Being right about the target did not win the scoreboard. For film and robots the story is different: nobody can hand-make
+  the crops of a future. That is L40.}
 \end{frame}
 
-\begin{frame}{Where the image line actually went}
-  \small
-  Uncomfortable epilogue. The default general-purpose image encoder in 2026 is
-  \textbf{DINOv2/v3} - self-distillation \textbf{with} hand-crafted augmentations, the
-  family I-JEPA was positioned against.
-  \vskip 8pt
-  \begin{center}
-    \fcolorbox{armblue}{armblue!8}{\parbox{0.88\linewidth}{\small\centering
-      DINOv3 (August 2025) reached \textbf{88.4} on ImageNet - against a supervised state
-      of the art of 88.6. Its authors: \emph{"the first time that a self-supervised model
-      has reached comparable results to weakly and supervised models on image
-      classification."}}}
-  \end{center}
-  \vskip 8pt
-  \footnotesize
-  \textbf{Not comparable to the 79.3 above} - different protocol, different era, vastly
-  more data. The point is not the number. The point is that Meta ships both, and the one
-  people build on is not the JEPA.
-  \vskip 4pt
-  \color{armred}Being right about the objective did not automatically win the benchmark.
-  \vskip 6pt
-  \color{black}\footnotesize
-  \textbf{Does that sink the thesis?} No - but be precise about what survives. The
-  \emph{target-space} result (66.9 vs 40.7) is a controlled comparison and stands. What has
-  \emph{not} been shown is that \textbf{dropping augmentations} is also a win: DINOv3 keeps
-  them and leads. Two separate claims, and this chapter only established the first.
-\end{frame}
-
-\wlslide{borrowed/welchlabs/dinov3_scoreboard.jpg}
-
-% ================================================================
+% ============================================================
 \section{Where this leaves us}
+\sectiontransition{Where this leaves us}{One price, one open question.}
 
-\begin{frame}[plain]
-  \vfill
-  \begin{center}
-    {\Large\color{popblue}\textbf{Where this leaves us}}\\[0.9em]
-    \begin{minipage}{0.82\textwidth}\centering\small
-      One idea that travels, one thing it cannot do, one question still open.
-    \end{minipage}
-  \end{center}
-  \vfill
-\end{frame}
-
-\begin{frame}{The objective travels}
+\begin{frame}{The price: it can't show you anything}
   \small
-  Predicting in representation space is now standard far beyond images:
-  \vskip 6pt
-  \begin{itemize}\small
-    \item \textbf{Audio and speech} - A-JEPA, Audio-JEPA, WavJEPA (ch13)
-    \item \textbf{Biosignals} - EEG, ECG, brain dynamics, genomics
-    \item \textbf{3D and point clouds}, \textbf{molecules and polymers}
-    \item \textbf{Tabular and time series} - including LaT-PFN, which crosses JEPA with
-      the prior-fitted networks of \textbf{ch14}
-    \item \textbf{Remote sensing}, \textbf{recommendation}, \textbf{robotics}
-  \end{itemize}
+  Ask a JEPA what it expects, and it answers $(0.5,\ 2.0,\ \dots)$. It was \textbf{built} to drop what a painter would need.
   \vskip 8pt
   \begin{center}
-    \fcolorbox{armblue}{armblue!8}{\parbox{0.86\linewidth}{\small\centering
-      Look at that list again. Almost every one is a domain with \textbf{few labels and
-      abundant unlabelled data} - which is exactly the regime where "pretrain without
-      labels or augmentations" pays.}}
-  \end{center}
-\end{frame}
-
-\begin{frame}{What it structurally cannot do}
-  \small
-  A question you should be asking after ch10: \emph{why not just use JEPA instead of
-  diffusion?}
-  \vskip 10pt
-  \begin{center}
-    \fcolorbox{armred}{armred!8}{\parbox{0.88\linewidth}{\small\centering
-      JEPA is \textbf{not designed to reconstruct anything}. It deliberately discards the
-      information a decoder would need. No pixels, no waveforms, no tokens.}}
-  \end{center}
-  \vskip 10pt
-  They are not applying for the same job. Diffusion generates; JEPA understands.
-  \vskip 8pt
-  \begin{center}
-    \small\color{armred}\textbf{The reason it is good at understanding is the reason it
-    cannot generate.}
+  \begin{tabular}{L{0.28\textwidth}L{0.29\textwidth}L{0.29\textwidth}}
+    \toprule
+    & \textbf{watchable (L50)} & \textbf{latent (JEPA)} \\
+    \midrule
+    you can look at its mistake & \goal{yes} & \pred{no} \\
+    \midrule
+    pays for the leaves & \pred{yes} & \goal{no} \\
+    \bottomrule
+  \end{tabular}
   \end{center}
   \vskip 6pt
-  \footnotesize\color{gray}This will matter in L40: a world model you cannot look inside
-  is harder to debug than one that draws you a picture.
+  \keybox{The reason it is good at understanding is the reason it can't draw. In L40 we will train a small painter on the side, only
+  so that \textbf{we} can look.}
 \end{frame}
 
-\begin{frame}{What is still unresolved}
+\begin{frame}{Still open: a loss you can trust}
   \small
-  The middle row of the taxonomy - the one I-JEPA depends on - is under active attack.
-  \vskip 8pt
-  \begin{itemize}\small
-    \item \textbf{SALT} (Sept 2025) reports a \textbf{frozen} teacher beating EMA at
-      matched compute, and that student quality is remarkably insensitive to teacher
-      quality.
-    \item \textbf{LeJEPA} (Nov 2025) proves the \textbf{isotropic Gaussian} is the optimal
-      embedding distribution and enforces it with a single regulariser (SIGReg) - deleting
-      the teacher, the stop-gradient and the predictor. Its authors report one
-      hyperparameter and results across 50+ architectures.
+  \textbf{LeJEPA} (Balestriero and LeCun, November 2025) drops the teacher and the stopped gradient. One extra term asks for more
+  than spread: the representations should look like a \textbf{round Gaussian cloud}.
+  \vskip 6pt
+  Two claims:
+  \begin{itemize}
+    \item a proof that this shape is the best one for tasks you don't know yet,
+    \item the training loss follows the probe's accuracy: rank correlation \textbf{94.5\%} (ViT-B/8 on ImageNet).
   \end{itemize}
-  \vskip 8pt
-  \begin{center}
-    \fcolorbox{armorange}{armorange!10}{\parbox{0.88\linewidth}{\small\centering
-      The claim that would matter most in practice: \textbf{LeJEPA's training loss
-      correlates with downstream accuracy.} If that holds, the expensive-probe problem
-      from earlier in this lecture goes away.}}
-  \end{center}
-  \vskip 4pt
-  \footnotesize\color{gray}Both are young, and neither has displaced the standard recipe.
-  The moment-matching family may yet win.
+  \vskip 6pt
+  \takebox{If that holds in general, the loss tells the truth again. The world model of L51 is built on this term, and there we
+  compute it by hand.}
 \end{frame}
 
 \begin{frame}{Recap}
   \small
-  \begin{itemize}\small
-    \item The choice of \textbf{prediction target} dominates. Representation targets beat
-      pixel targets by \textbf{26.2 points} with less training.
-    \item Pixel targets fail because they force a \textbf{single-valued answer to a
-      multi-valued question}, and because they charge full price for unpredictable detail.
-    \item Learned targets buy that freedom at the cost of \textbf{collapse}. All the
-      machinery - EMA teachers, stop-gradients, VICReg, SIGReg - exists to pay it.
-    \item \textbf{The loss cannot tell you it worked.} Only a downstream probe can.
-    \item Read scoreboards carefully. I-JEPA wins its category and \textbf{does not} beat
-      DINO at equal resolution.
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item \textbf{What you predict} matters: 66.9\% with representations, 40.7\% with pixels.
+    \item Pixels hurt twice: the average of two futures is a blur, and every leaf is charged.
+    \item JEPA predicts a representation, so it \textbf{may throw things away}.
+    \item The cheapest thing to throw away is everything: \textbf{collapse}. The loss looks perfect.
+    \item Three protections: push wrong pairs apart, a slow teacher, ask for spread.
+    \item Trust the \textbf{probe} and the \textbf{spread}, not the loss.
   \end{itemize}
-  \vskip 6pt
-  \begin{center}
-    \fcolorbox{paramgreen}{paramgreen!8}{\parbox{0.88\linewidth}{\small
-      \textbf{Next:} everything today happened inside \textbf{one still photograph}. Add a
-      time axis and you get a video model. Add \textbf{actions} and you get something you
-      can plan with - a \textbf{world model}, and a billion-dollar argument about whether
-      it is the future of AI.}}
-  \end{center}
+  \vskip 2pt
+  \takebox{\textbf{Next:} the practical. You break a JEPA, watch the loss celebrate, and repair it. Then L40: add time and
+  \textbf{actions}, and the predictor we threw away today becomes a world model.}
 \end{frame}
 
-\wlslide{borrowed/welchlabs/goal_state_planning.jpg}
+\wlslide{goal_state_planning.jpg}
 
 \end{document}
 
 % ================================================================
 % Provenance:
-%   Plan          : ml/ch16_jepa/JEPA_CHAPTER_PLAN.md
-%   Research      : _knowledge/jepa/ (8 files). I-JEPA (arXiv 2301.08243) and the JEPA
-%                   tutorial (OpenReview Zr4PUe0ZNl) both read in full.
-%   Figures       : py_src/ch16_figs.py -> fig/*.pdf. Nothing is measured or simulated;
-%                   every plotted number is transcribed from a paper.
-%                   physics_gap.pdf deliberately draws the human range as a BAND because
-%                   Meta reports it as one - no per-benchmark human bars were invented.
-%   Borrowed stills: Welch Labs, "Yann LeCun's $1B Bet Against LLMs" Part 1,
-%                   https://youtu.be/kYkIdXwW2AE (2 May 2026). Fetched 2026-08-08 at
-%                   1080p. Reference: _reference_welchlabs_lecun_p1/. Video git-ignored.
-%   Review fixes  : ch11 callback removed (ch11 never covers latent world models);
-%                   "you have already built two" -> "seen" (ch12 trains nothing);
-%                   added the "none of that was I-JEPA" frame (the deck's video examples
-%                   were manufacturing the "predicts the future" misconception);
-%                   linear-probe protocol moved here from L40, before the numbers use it;
-%                   CAE 78.1 restored to Table 1; EMA expanded with update rule,
-%                   stop-gradient and mechanism; Barlow Twins moved after the EMA frames
-%                   so emphasis matches what I-JEPA actually uses; f15 given the
-%                   moving-target and norm-shrinking legs.
-% ================================================================
+%   Rebuilt 2026-12-30 from the August version (59 pages) for the block "Physical AI and JEPA"
+%   (ml/ch21_physical_ai/BLOCK_PLAN.md). What changed:
+%   - no callback leans on chapters the class has not had (autoencoders, GANs, diffusion, CLIP); the "not mode collapse"
+%     frame is gone with them; callbacks now go to GPT-2's 50,257 tokens (video 01), embeddings (video 08), 196 patches
+%     (video 13), PCA, EMA in time series, L38's two routes;
+%   - the three architectures are three frames (one dense figure before); by-hand frames added: average of two futures,
+%     one JEPA step, zero loss, EMA, spread and correlation, patch counts;
+%   - collapse, leaves and protections are MEASURED in the practical (xx_tiny_jepa_collapse_solution.ipynb,
+%     results/tiny_jepa.json); numbers reach the slides through results/tiny_jepa_numbers.tex, written by the builder.
+%   Numbers read in the papers on 2026-12-30: I-JEPA (arXiv 2301.08243) tables 1, 2, 6, 7; LeJEPA (arXiv 2511.08544v3)
+%   figure 1 (Spearman 94.52%); LeWorldModel (arXiv 2603.19312v3) section 2 ("remains limited").
+%   Second-hand: the "widely shared summary" (72.4 / 59.8) was met in a search result on 2026-08-08.
+%   Figures: py_src/l39_figs.py (schematics, by hand, paper tables), py_src/tiny_jepa_figs.py (measured).
+%   Borrowed stills: Welch Labs, "Yann LeCun's $1B Bet Against LLMs" part 1, https://youtu.be/kYkIdXwW2AE (2 May 2026).
+%   Next: the practical, then L40_jepa_world_models.tex.

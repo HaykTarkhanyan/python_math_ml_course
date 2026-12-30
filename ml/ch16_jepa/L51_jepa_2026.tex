@@ -1,0 +1,716 @@
+\documentclass[aspectratio=169]{beamer}
+\input{../preamble}
+\input{../code_style}
+\input{jepa_style}
+
+\title{Lecture 51: JEPA in 2026}
+\subtitle{A year of world models: what works, where it breaks, what is settled}
+\date{}
+
+\begin{document}
+
+\begin{frame}[plain]
+  \titlepage
+  \begin{center}\scriptsize\color{gray}
+    Numbers were read in the papers on 30 December 2026. Several of these papers are preprints: nobody outside the authors has repeated
+    the experiments. ``Made up'' marks numbers chosen to show how something works.
+  \end{center}
+\end{frame}
+
+\begin{frame}{Where we are}
+  \fig{block_map_L51.pdf}
+  \small The last lecture of the block. L39 gave the objective, L40 the plan. Everything today is from the last fourteen
+  months.
+\end{frame}
+
+% ============================================================ COLD OPEN
+\begin{frame}{Predict first: one recipe, four exams}
+  \small
+  \textbf{LeWorldModel} (March 2026) learns a small world from pixels and plans in it, like our toy. Its recipe was tested in four exams.
+  Always the same kind of task: \textbf{push something to a place}.
+  \vskip 8pt
+  In the first exam it scores \textbf{94\%}.
+  \vskip 10pt
+  \begin{center}\large What do you expect in the other three?\end{center}
+  \vskip 2pt
+  \begin{center}\small\color{gray} (the same T, further away; the same T, further still; one of several small objects)\end{center}
+\end{frame}
+
+\begin{frame}{94, 53, 18, 0.3}
+  \fig{l51_exams.pdf}
+  \small All four numbers are correct. Which one would you put in the abstract?
+  \takebox{By the end of today you should know \textbf{why} each step falls.}
+  \src{Measured: Mind the Gap (Caselli et al., July 2026), section 3.1; SLIM (Strohm et al., October 2026).}
+\end{frame}
+
+\begin{frame}{Outline}
+  \tableofcontents
+\end{frame}
+
+% ============================================================
+\section{LeWorldModel: a world model without tricks}
+\sectiontransition{LeWorldModel}{A world model without tricks (Maes, Le Lidec et al., March 2026).}
+
+\begin{frame}{What was in the way}
+  \small
+  V-JEPA 2 needed a million hours of video before the first robot film. Can you learn a world model \textbf{from nothing}, from the
+  robot's own films?
+  \vskip 6pt
+  The obstacle is collapse. Before 2026 you had two choices:
+  \begin{center}
+  \begin{tabular}{L{0.42\textwidth}L{0.42\textwidth}}
+    \toprule
+    freeze an encoder that somebody else trained (DINO-WM, 2024) & no collapse, but it can't adapt to your world \\
+    \midrule
+    train everything, with \textbf{seven} loss terms (PLDM, Planning with a Latent Dynamics Model, 2025) & six weights to tune, unstable \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 4pt
+  LeWorldModel trains everything with \textbf{two}.
+\end{frame}
+
+\begin{frame}{The whole model}
+  \fig[0.98\linewidth]{l51_lewm.pdf}
+  \small No teacher, no stopped gradient, no reward, no pictures painted. 15 million parameters: a hundredth of GPT-2 XL (2019). One
+  graphics card, a few hours.
+  \vskip 3pt
+  By hand: a picture has $224\cdot224\cdot3=150{,}528$ numbers, the representation \textbf{192}. That is \textbf{784 times} fewer to
+  imagine at every step of a plan.
+\end{frame}
+
+\sectiontransition{How do you check a cloud?}{Loss 2, from zero.}
+
+\begin{frame}{How round is a cloud in 192 dimensions?}
+  \small
+  In L39 we asked for two things: every number has a \textbf{spread} of 1, and no two numbers are \textbf{correlated}. LeJEPA (November
+  2025) asks for more: seen over many pictures, the representations should form a \textbf{round Gaussian cloud}.
+  \vskip 6pt
+  How do you check the shape of a cloud in \textbf{192 dimensions}? You can't draw it. A histogram with 10 boxes per dimension would need
+  $10^{192}$ boxes.
+  \vskip 6pt
+  \pause
+  \keybox{Look at its \textbf{shadows}. A round cloud throws the same bell-shaped shadow in \textbf{every} direction. And if every shadow
+  is a bell, the cloud is round: a theorem of Cram\'er and Wold from 1936.}
+\end{frame}
+
+\begin{frame}{One shadow by hand}
+  \small The batch from L39 in which the second number \textbf{copies} the first: $(1,1),\ (1,1),\ (-1,-1),\ (-1,-1)$.
+  \begin{center}\includegraphics[width=0.82\linewidth]{l51_shadow_hand.pdf}\end{center}
+  \small Shadow on the direction $(0.7,\ 0.7)$: $\ 0.7\cdot1+0.7\cdot1=1.4$. On $(0.7,\ -0.7)$: $\ 0.7\cdot1-0.7\cdot1=\mathbf{0}$,
+  for all four pictures. \pred{A flat shadow gives the copy away.}
+\end{frame}
+
+\begin{frame}{How do you compare a shadow with a bell curve?}
+  \small
+  With \textbf{waves}. Put every point $x$ of the shadow into $\cos(t\,x)$ and take the average. A bell curve gives $e^{-t^2/2}$, a known number. With $t=2$:
+  \vskip 3pt
+  \begin{center}
+  \begin{tabular}{L{0.33\textwidth}L{0.32\textwidth}r}
+    \toprule
+    \textbf{shadow} & \textbf{average of} $\cos(2x)$ & \\
+    \midrule
+    a bell curve should give & $e^{-2}$ & \goal{0.14} \\
+    \midrule
+    2,000 points of a round cloud & computed & 0.16 \\
+    \midrule
+    collapsed or copied: $0,0,0,0$ & $\cos 0$ & \pred{1.00} \\
+    \midrule
+    two clumps: $1,1,-1,-1$ & $\cos 2$ & \pred{$-0.42$} \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 3pt
+  \keybox{The loss is the distance to 0.14, added up over many $t$ and many shadows. A \textbf{collapsed} cloud has only flat shadows, so it pays the most
+  everywhere. This is how the collapse is forbidden.}
+\end{frame}
+
+\begin{frame}{Four clouds, four grades}
+  \fig[0.98\linewidth]{l51_clouds.pdf}
+  \footnotesize The grade: distance between the waves of the shadows and those of a bell curve, over 256 random directions. 0 is perfect. It catches the
+  collapse, the copy, and the \textbf{clumps}, which have spread but no round shape. (Our script, 2,000 random points each.)
+\end{frame}
+
+\begin{frame}[fragile]{The whole idea in code}
+\begin{pycode}
+def round_cloud_loss(numbers, directions=1024):  # pictures x 192
+    # 1. random directions of length 1
+    d = torch.randn(directions, numbers.shape[1])
+    d = d / d.norm(dim=1, keepdim=True)
+    # 2. one shadow per direction
+    shadows = numbers @ d.T                      # pictures x directions
+    # 3. compare each shadow with a bell curve, through its waves
+    t = torch.linspace(-4, 4, 33)
+    bell = torch.exp(-t**2 / 2)
+    waves = torch.exp(1j * shadows[:, :, None] * t).mean(dim=0)
+    return ((waves - bell).abs()**2 * bell).sum(dim=1).mean()
+
+loss = ((guess - truth)**2).mean() + 0.1 * round_cloud_loss(numbers)
+\end{pycode}
+\footnotesize Step 3 is the table with $\cos(2x)$; \texttt{1j} adds the sine, which notices a shifted cloud (Epps and Pulley, 1983). In the papers this
+loss is called \textbf{SIGReg}, Sketched Isotropic Gaussian Regularization.
+\end{frame}
+
+\begin{frame}{What two terms buy: one knob}
+  \small
+  Every weight in a loss must be tuned. Say you try 10 values for each.
+  \vskip 4pt
+  \begin{center}
+  \begin{tabular}{L{0.28\textwidth}rL{0.4\textwidth}}
+    \toprule
+    & \textbf{weights} & \textbf{training runs} \\
+    \midrule
+    PLDM (2025) & 6 & all combinations: $10^6=1{,}000{,}000$ \\
+    \midrule
+    LeWorldModel (2026) & 1 & \textbf{10} \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 4pt
+  Nobody runs a million trainings, so nobody knows whether PLDM was tuned well. Ten you can run, and look at all of them.
+  \vskip 4pt
+  \src{The authors go further and halve the interval each time, $O(\log n)$. That finds the best value only if the score has a single peak.}
+\end{frame}
+
+\begin{frame}{Its four worlds}
+  \begin{center}\includegraphics[width=0.92\linewidth]{borrowed/papers/lewm_worlds.png}\\[2pt]
+  \small\makebox[0.23\linewidth]{Push-T}\makebox[0.23\linewidth]{Cube}\makebox[0.23\linewidth]{Two-Room}\makebox[0.23\linewidth]{Reacher}\end{center}
+  \small
+  \vskip 4pt
+  Goal: a picture. Planning: the cross-entropy method of L40. One plan takes \textbf{0.98 s}; DINO-WM, which works on patches of a large
+  frozen encoder, needs 47 s, 48 times longer.
+  \vskip 2pt
+  \src{Figure 5 of the paper; times from figure 3.}
+\end{frame}
+
+\begin{frame}{The scores, with one bar that people skip}
+  \fig{l51_worlds.pdf}
+  \small Best on Push-T and Reacher, third on the Cube, \textbf{last} of the trained ones in Two-Room.
+  \vskip 2pt
+  \watchbox{Look at the Cube: \textbf{random} actions solve it in \textbf{48\%} of the cases. Always look for the random bar before you admire
+  a score.}
+  \src{Measured: LeWorldModel (2026), figure 6.}
+\end{frame}
+
+\begin{frame}{Does it know where the block is?}
+  \small
+  The probe again: a linear layer from the 192 numbers to a quantity nobody ever told the model. How well do they agree (correlation; 1 is
+  perfect)?
+  \vskip 4pt
+  \begin{center}
+  \begin{tabular}{L{0.34\textwidth}rrr}
+    \toprule
+    & \textbf{finger} & \textbf{block} & \textbf{angle of the block} \\
+    \midrule
+    LeWorldModel, 15M & 0.974 & 0.986 & 0.902 \\
+    \midrule
+    PLDM & 0.955 & 0.938 & 0.745 \\
+    \midrule
+    DINO-WM, trained on 124M photos & 0.977 & 0.997 & 0.979 \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 4pt
+  \takebox{A small model that watched only this game comes close to a large one that saw 124 million photos. Angles are the hardest.}
+  \src{Measured: LeWorldModel (2026), table 1, linear probe on Push-T.}
+\end{frame}
+
+\begin{frame}{Is it surprised?}
+  \begin{center}\includegraphics[width=\linewidth]{borrowed/papers/lewm_surprise.png}\end{center}
+  \small At the dashed line something happens. \textcolor{armred}{\textbf{Red:}} an object jumps to another place.
+  \textcolor{armblue}{\textbf{Blue:}} it changes its colour.
+  \vskip 2pt
+  \takebox{The prediction error shoots up for the \textbf{jump}. For the colour it rises less, and not reliably. The jump breaks the rules of
+  this world, a new colour doesn't move anything.}
+  \src{Measured: LeWorldModel (2026), figure 8. Difference significant for the jump ($p<0.01$), not for the colour.}
+\end{frame}
+
+% ============================================================
+\section{Where it breaks}
+\sectiontransition{Where it breaks}{Same recipe. Move the goal, or shrink the objects.}
+
+\begin{frame}{Break 1: further away}
+  \small
+  A plan of 5 steps in the model covers 25 steps of the game. In the first exam the goal is 25 steps away.
+  \vskip 4pt
+  \begin{center}
+  \begin{tabular}{L{0.36\textwidth}rrr}
+    \toprule
+    goal is \ldots{} steps away & \textbf{25} & \textbf{50} & \textbf{75} \\
+    \midrule
+    success on Push-T & 94.0\% & 52.7\% & 18.0\% \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 4pt
+  Two reasons, and you know both:
+  \begin{itemize}
+    \item \textbf{errors feed themselves}, so a long imagined film is wrong at the end (L40),
+    \item the search space \textbf{explodes}. With only 4 moves: $4^5=1{,}024$ plans of 5 steps, but $4^{15}\approx 1$ billion plans of 15.
+  \end{itemize}
+  \vskip 2pt
+  \src{Measured: Mind the Gap (July 2026), section 3.1. At 25 steps you will read 94, 96 or 98\% today: three groups trained and tested the recipe. In our
+  toy long blind plans failed even with the real simulator.}
+\end{frame}
+
+\begin{frame}{Break 2: predict first}
+  \small
+  Now the table has \textbf{several small objects} instead of one large T. A simple program that knows all positions solves every one of
+  these tasks.
+  \vskip 5pt
+  The recipe that reaches 98\% on Push-T solves \textbf{3 of 1,200}.
+  \vskip 10pt
+  \begin{center}\large What is different? Hint: think of the leaves in our practical.\end{center}
+\end{frame}
+
+\begin{frame}{How much of the picture moves?}
+  \small
+  Random actions, and we count the pixels that change from one step to the next, of $224\cdot224=50{,}176$:
+  \vskip 4pt
+  \begin{center}
+  \begin{tabular}{L{0.42\textwidth}rr}
+    \toprule
+    & \textbf{share} & \textbf{pixels} \\
+    \midrule
+    Push-T, one large block & 0.64\% & 321 \\
+    \midrule
+    SLIM (small-object, language-instructed, multi-object pushing) & 0.37\% & 186 \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 4pt
+  The rest of the picture stays the same. And \textbf{nothing is easier to predict than a table that doesn't move}.
+  \vskip 4pt
+  \trapbox{The model keeps what is \textbf{predictable}. Here that is the background. Its representation hardly reacts to the actions, and
+  you can't plan with a model that ignores what you do.}
+  \src{Measured: SLIM (October 2026), figure 1 and section 1; the pixel counts are computed from the shares.}
+\end{frame}
+
+\begin{frame}{The protection did its job, and it wasn't enough}
+  \small
+  The cloud is round. The numbers have spread. Nothing \emph{collapsed} in the sense of L39.
+  \vskip 6pt
+  \begin{center}
+  \begin{tabular}{L{0.38\textwidth}L{0.48\textwidth}}
+    \toprule
+    prediction loss says & keep what is easy to predict \\
+    \midrule
+    round cloud says & fill all 192 numbers with \emph{something} \\
+    \midrule
+    nobody says & \textbf{keep what my actions change} \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 6pt
+  \keybox{In homework 3 of the first practical you saw it in the small: leaves that stand still pushed the digit out, from 91\% down to
+  29\%. H-JEPA, a model of the next section, met the same on real robot films: without a repair its plans were no closer to the human's path than an arm
+  that \textbf{doesn't move}.}
+\end{frame}
+
+\begin{frame}{The repair: ``what did I just do?''}
+  \small
+  Add one small question to the training. From two representations in a row, guess the \act{action} between them:
+  \[
+    (\real{s_t},\ \real{s_{t+1}}) \ \longrightarrow\ \act{\hat{a}_t}
+  \]
+  To answer, the encoder \textbf{must} keep whatever the action changed: the finger, the object it touched.
+  \vskip 4pt
+  \begin{center}
+  \begin{tabular}{L{0.6\textwidth}rr}
+    \toprule
+    success & \textbf{before} & \textbf{after} \\
+    \midrule
+    several small objects (SLIM), asked about two \real{real} pictures & 0.3\% & 30\% \\
+    \midrule
+    asked also about a real and an \pred{imagined} one & & \textbf{35\%} \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 4pt
+  It is called \textbf{inverse dynamics}: not ``what happens if'', but ``what must have been done''. You did it in the practical: without the
+  question the model half forgot the pusher and solved 11 of 100 tables, with it 58.
+  \vskip 2pt
+  \src{Measured: SLIM (October 2026), three training runs: 29.8 $\pm$ 0.5 and 34.8 $\pm$ 1.6. The paper lists six other groups with the same idea in 2026.}
+\end{frame}
+
+\begin{frame}{Break 3: too simple}
+  \small
+  The world in which LeWorldModel comes \textbf{last} is the easiest one: a dot that walks between two rooms. 87\%, while older methods get 97
+  to 100.
+  \vskip 6pt
+  The authors' guess: the world has \textbf{two} numbers (where is the dot?), and loss 2 demands a round cloud in \textbf{192}. The model has
+  to invent 190 dimensions of nothing.
+  \vskip 6pt
+  \takebox{Every protection is also an \textbf{assumption} about the world. This one says: there is enough going on.}
+  \src{LeWorldModel (2026), section 4.2. The explanation is theirs, not a measurement.}
+\end{frame}
+
+% ============================================================
+\section{Think in levels}
+\sectiontransition{Think in levels}{Far ahead roughly, close by in detail. This time it is learned.}
+
+\begin{frame}{In L40 a second level turned 0\% into 70\%}
+  \small
+  So add one to LeWorldModel as well: an upper model that takes big steps and hands down subgoals.
+  \vskip 6pt
+  A group in Amsterdam did exactly that in July 2026.
+  \vskip 12pt
+  \begin{center}\large Better or worse than one level?\end{center}
+\end{frame}
+
+\begin{frame}{Worse, everywhere}
+  \fig{l51_horizon.pdf}
+  \small \pred{Red} is the obvious way to add a level. It loses to \textcolor{gray}{\textbf{no level at all}} at every distance.
+  \goal{Green} repairs it. What is the difference?
+  \src{Measured: Mind the Gap (Caselli et al., July 2026), figure 3, three seeds, best setting for each bar. No green run at 25 steps.}
+\end{frame}
+
+\begin{frame}{The planner cheats}
+  \small
+  Two big steps to the goal. A recording shows where a successful run really was after each. How far from it is the imagined place?
+  \vskip 4pt
+  \begin{center}
+  \begin{tabular}{L{0.42\textwidth}rr}
+    \toprule
+    distance to the recorded run & \textbf{after step 1} & \textbf{after step 2: the goal} \\
+    \midrule
+    imagine the \textbf{recorded} big steps & 0.081 & 0.216 \\
+    \midrule
+    imagine the big steps that the \textbf{search} chose & \pred{0.347} & \pred{0.011} \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 4pt
+  The recorded steps behave as you expect: the error grows. The searched ones do the opposite. The search was told to end \textbf{at the goal}, and in
+  the imagination it does (0.011). But its way leads through a place where no run ever was (0.347), and that place becomes the \textbf{subgoal}.
+  \vskip 4pt
+  \trapbox{The search looks for the lowest \textbf{cost}, not for the truth. It finds the holes in the model. You saw the same in L50.}
+  \src{Measured: Mind the Gap (2026), table 1. The repair (green): search only near big steps that were seen in the data.}
+\end{frame}
+
+\begin{frame}{H-JEPA: every level gets its own eyes}
+  \begin{columns}[c]
+    \column{0.55\textwidth}
+    \begin{center}\includegraphics[width=\linewidth]{borrowed/papers/hjepa_levels.png}\end{center}
+    \column{0.43\textwidth}
+    \small
+    So far both levels looked at the \textbf{same} representation. \textbf{H-JEPA} (AMI Labs and New York University, October 2026) learns
+    a \textbf{new one for each level}, trained together.
+    \vskip 6pt
+    One step of level 1 is 5 steps of the game, of level 2 it is 10, of level 3 it is 20.
+    \vskip 6pt
+    Plan from the top; each level gives the one below its next subgoal.
+  \end{columns}
+  \src{Zhang, Terver et al. (2026), figure 1. An ``ant'' with four legs walks through a maze. Pictures drawn by decoders, only for us.}
+\end{frame}
+
+\begin{frame}{What does a level forget?}
+  \begin{columns}[c]
+    \column{0.55\textwidth}
+    \begin{center}\includegraphics[height=0.56\textheight]{borrowed/papers/hjepa_views.png}\end{center}
+    \column{0.43\textwidth}
+    \small
+    The same moment, seen by levels 1, 2 and 3.
+    \vskip 6pt
+    \textbf{Top:} the position stays sharp, the \textbf{legs blur}. Legs swing many times on the way, so nobody can say where they are in 20
+    steps.
+    \vskip 6pt
+    \textbf{Bottom:} the red walker stays, the blue \textbf{distraction}, which jumps around by chance, fades.
+  \end{columns}
+  \vskip 2pt
+  \takebox{Nobody told it what is unimportant. \textbf{What can't be predicted far ahead is dropped}: the leaves of L39, sorted by time.}
+  \src{H-JEPA (2026), figure 4.}
+\end{frame}
+
+\begin{frame}{18 becomes 73}
+  \begin{columns}[c]
+    \column{0.55\textwidth}\fig{l51_depth.pdf}
+    \column{0.43\textwidth}
+    \small
+    The ant in the maze, by the number of levels.
+    \vskip 6pt
+    One level is LeWorldModel: 18\%. Three levels: \textbf{73\%}, with \textbf{less} computing for the plan.
+    \vskip 6pt
+    A fourth level doesn't help any more.
+  \end{columns}
+  \src{Measured: H-JEPA (2026), section 4.2 and table 1, three seeds. A maze, so these 18\% are not the 18\% of the first slide. Code and models are public.}
+\end{frame}
+
+\begin{frame}{Which half of the idea did it?}
+  \small
+  Two things changed at once: the way is \textbf{cut into pieces}, and the upper levels \textbf{see differently}. The paper switches them on
+  one by one. The same maze, three levels:
+  \vskip 6pt
+  \begin{center}
+  \begin{tabular}{L{0.3\textwidth}cc}
+    \toprule
+    & \textbf{one representation} & \textbf{one per level} \\
+    \midrule
+    plan in one piece & 17\% & 22\% \\
+    \midrule
+    cut into pieces & about 39\% & \cellcolor{paramgreen!20}\textbf{73\%} \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 6pt
+  \takebox{Cutting helps. Seeing differently alone helps a little. \textbf{Together they do far more than the two gains added.}}
+  \src{Measured: H-JEPA (2026), table 1 (17, 22, 73) and figure 6 (HWM, read off the figure: about 39).}
+\end{frame}
+
+\begin{frame}{Read the rest of the paper too}
+  \small
+  \begin{itemize}\setlength{\itemsep}{5pt}
+    \item \textbf{On Push-T three levels fail.} The games are too short to learn from: with three levels only 58\% of the training steps can be
+      used.
+    \item \textbf{Forgetting needs different speeds.} Legs are fast, the walk is slow. Where everything moves at a similar speed (Push-T, the
+      cube), the upper levels forget little.
+    \item \textbf{No robot moved.} On the real robot films of DROID the plans were compared with what a human had done. The authors write that
+      testing it on a physical robot is the next step.
+  \end{itemize}
+  \vskip 6pt
+  \watchbox{In August the slide here said: ``hierarchical JEPA is still largely a proposal''. In October it had public code. Check the date on
+  every claim about this field, also on ours.}
+\end{frame}
+
+% ============================================================
+\section{When does it learn the world?}
+\sectiontransition{Can you prove anything?}{One theorem, in one picture.}
+
+\begin{frame}{Scrambled, and put back}
+  \fig{l51_rotated.pdf}
+  \small The world has a few \real{true numbers}: position, angle, speed. A camera scrambles them into pixels in a complicated way.
+  \vskip 4pt
+  An encoder that gives them back, only \goal{turned}, would be the perfect ground to plan on.
+  \vskip 6pt
+  \begin{center}\large When does a JEPA do that?\end{center}
+  \src{Computed by our script: 900 random points. The colours show which point is which.}
+\end{frame}
+
+\begin{frame}{The theorem}
+  \small
+  Klindt, LeCun and Balestriero (NeurIPS 2026). \textbf{If}
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item the true numbers form a round Gaussian cloud,
+    \item every step keeps the \textbf{same share} $\rho$ of each number and adds fresh Gaussian noise: $z' = \rho\,z + \sqrt{1-\rho^2}\cdot\text{noise}$,
+    \item the encoder has as many outputs as there are true numbers,
+  \end{itemize}
+  \textbf{then} the best possible LeJEPA gives the true numbers back \textbf{up to a rotation}.
+  \vskip 4pt
+  You know this step: it is the leaf of our first practical, with $\rho=0.5$: half of the old value, plus something new.
+  \vskip 4pt
+  \takebox{And only then: for any other shape of cloud the guarantee is lost.}
+  \src{``When Does LeJEPA Learn a World Model?'', theorem 1 and its converse.}
+\end{frame}
+
+\begin{frame}{What it says, and what it doesn't}
+  \small
+  \begin{center}
+  \begin{tabular}{L{0.43\textwidth}L{0.43\textwidth}}
+    \toprule
+    \textbf{It says} & \textbf{It doesn't say} \\
+    \midrule
+    under these conditions, and with as many outputs as true numbers, the best solution is the right one & that your world meets them: legs swing
+    fast, a walk is slow, so not the same $\rho$ \\
+    \midrule
+    a rotation doesn't hurt: a linear probe can read the truth, and distances stay the same, so you can plan & that real training, with a finite
+    weight on loss 2, gets there \\
+    \midrule
+    the round cloud is not just a trick against collapse & anything about a world with switches, doors, contacts \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 4pt
+  \keybox{In L39 the protections were recipes without a proof. For one of them there is now a first ``why'', under clean conditions. That is how
+  theory usually starts.}
+  \src{Klindt et al. (2026), ``When Does LeJEPA Learn a World Model?'', abstract and theorems 1 to 4.}
+\end{frame}
+
+% ============================================================
+\section{And language?}
+\sectiontransition{And language?}{The place where next-token prediction already won.}
+
+\begin{frame}{Predict first: a JEPA for text}
+  \small
+  Hide a word, predict its \textbf{embedding}. Same recipe as for photos.
+  \vskip 6pt
+  \begin{center}\large ``The water was \underline{\hspace{1.6cm}} .''\end{center}
+  \vskip 6pt
+  \emph{hot} fits. \emph{cold} fits just as well. The model must give \textbf{one} point in the space of embeddings, and it is scored with the
+  squared distance.
+  \vskip 10pt
+  \begin{center}\large Where does it put the point?\end{center}
+\end{frame}
+
+\begin{frame}{The grey ball is back}
+  \begin{columns}[c]
+    \column{0.55\textwidth}\fig{l51_words.pdf}
+    \column{0.43\textwidth}
+    \small
+    By hand (made-up embeddings):
+    \[ \tfrac12\left[(3,1)+(-3,1)\right]=(0,1) \]
+    Right next to \emph{lukewarm}, which nobody said.
+  \end{columns}
+  \vskip 3pt
+  \trapbox{In L39 representations saved us from the average, because the encoder could \textbf{drop} what is uncertain. In a sentence the
+  uncertain part, \emph{hot or cold}, is the \textbf{meaning}. It must not be dropped.}
+  \src{``The JEPA Paradox in Language'' (Dinh and Vo, July 2026, preprint): the same recipe that is stable on images collapses on text, in five
+  runs of five.}
+\end{frame}
+
+\begin{frame}{Ways out}
+  \small
+  \begin{itemize}\setlength{\itemsep}{5pt}
+    \item \textbf{Predict whole answers.} VL-JEPA (L40): with the question and the photo given, the meaning of the answer is nearly fixed.
+      Only the wording is open, and that may be dropped.
+    \item \textbf{Predict the result of a step.} Language-Reasoning JEPA (LR-JEPA; Humboldt University Berlin, December 2026) treats a step of reasoning as an
+      \act{action}: ``if I apply this rule, what will I know?'' Then it plans, as in L40. On chains of deductions it solves problems longer
+      than those it was trained on, where language models of similar size rarely do.
+    \item \textbf{Keep both.} Let the language model speak, and add the prediction of representations as a second loss (LLM-JEPA, 2025).
+  \end{itemize}
+  \vskip 6pt
+  \watchbox{These are small, artificial puzzles. Nothing here competes with the models you used in videos 01 to 13.}
+\end{frame}
+
+% ============================================================
+\section{The state of the bet}
+\sectiontransition{The state of the bet}{December 2026.}
+
+\begin{frame}{The bet}
+  \small
+  Yann LeCun left Meta at the end of 2025 and co-founded \textbf{AMI Labs} (Advanced Machine Intelligence) in Paris. In March 2026 it raised
+  \textbf{1.03 billion dollars}, at a value of 3.5 billion, before it had a product. H-JEPA is the first research we saw with its name on it.
+  \vskip 6pt
+  What he wants to model is not mainly robots:
+  \vskip 3pt
+  \keybox{A jet engine. A chemical plant. A patient's blood sugar. Systems \textbf{too complicated for equations}, but with a lot of
+  measurements. ``If you can write down the equations, just write down the equations.''}
+  \vskip 4pt
+  That is a sharper idea than ``beat the language models'': learn a simulator where nobody can write one.
+  \vskip 2pt
+  \src{Company numbers, as reported in the press in March 2026. Quote: Welch Labs interview (2026).}
+\end{frame}
+
+\begin{frame}{Score the thesis}
+  \small
+  \begin{center}
+  \begin{tabular}{L{0.47\textwidth}L{0.4\textwidth}}
+    \toprule
+    \textbf{Claim} & \textbf{December 2026} \\
+    \midrule
+    predicting representations gives good encoders & \goal{yes} (L39, L40) \\
+    \midrule
+    you can plan in them & \goal{yes}, over short distances \\
+    \midrule
+    levels extend the reach & \goal{yes}, in simulation and on one real arm; not by themselves \\
+    \midrule
+    it keeps what matters for acting & \pred{not reliably}: yes on Push-T; with small objects or real scenes only when asked about the actions \\
+    \midrule
+    watching video teaches physics & \pred{hardly}: 58\% where people get 96\% \\
+    \midrule
+    it replaces next-token prediction for language & \pred{not shown} \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 3pt
+  Three and three. Whoever tells you it is decided, in \textbf{either} direction, is selling something.
+\end{frame}
+
+\begin{frame}{What would change your mind?}
+  \small
+  Write it down \textbf{before} the next headline:
+  \vskip 4pt
+  \begin{center}
+  \begin{tabular}{L{0.43\textwidth}L{0.43\textwidth}}
+    \toprule
+    \textbf{For the bet} & \textbf{Against it} \\
+    \midrule
+    H-JEPA on a real robot, tested by a second laboratory & world-action models (L50) do the same with pictures, faster \\
+    \midrule
+    IntPhys 2 above 80\% after watching video only & imitation models (L38) that recover from mistakes they were never shown \\
+    \midrule
+    a learned simulator of a real plant that an engineer trusts & no product and no public benchmark by the end of 2027 \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 4pt
+  \src{Our list, not anybody's prediction.}
+\end{frame}
+
+\begin{frame}{How to read the next world-model paper}
+  \small
+  \begin{enumerate}\setlength{\itemsep}{4pt}
+    \item \textbf{How far} is the goal? In steps, not in adjectives.
+    \item \textbf{How many goal pictures}, and who made them?
+    \item \textbf{What does random do?} And a program that knows everything?
+    \item \textbf{How much of the picture} do the actions change?
+    \item \textbf{Did a robot move}, or was a plan compared with a recording?
+    \item \textbf{How many trials?} (L38: 14 of 20 against 16 of 20 shows no difference.)
+  \end{enumerate}
+  \vskip 6pt
+  \takebox{With these six questions you can place the four bars from the first slide yourself: 94, 53, 18 and 0.3.}
+\end{frame}
+
+\begin{frame}{Recap of the lecture}
+  \small
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item \textbf{LeWorldModel:} two losses, 15M parameters. The second one checks a cloud by its \textbf{shadows}.
+    \item It breaks when the goal is \textbf{far}, when little of the picture \textbf{moves}, and when the world is \textbf{too simple}.
+    \item It keeps what is \textbf{predictable}. To keep what \textbf{matters}, ask it what you just did.
+    \item A second level isn't free: a search \textbf{exploits} the mistakes of its model.
+    \item \textbf{H-JEPA:} one representation per level. 18\% became 73\%, in simulation.
+    \item In language the average returns: \textbf{hot or cold} is not a leaf.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Recap of the block}
+  \small
+  \begin{center}
+  \begin{tabular}{L{0.12\textwidth}L{0.76\textwidth}}
+    \toprule
+    L49 & When the output moves something, time, mistakes and rare cases change everything. \\
+    \midrule
+    L38 & One network can go from sentence to movement. It copies, and it doesn't always listen. \\
+    \midrule
+    L50 & A model can draw the future. You can watch it, and it can look right and be wrong. \\
+    \midrule
+    L39 & You can predict what matters instead of what is visible, if you stop the collapse. \\
+    \midrule
+    L40 & Then you can search in the imagination before you move. \\
+    \midrule
+    L51 & It reaches further with levels, and it needs to be told what your actions do. \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \vskip 4pt
+  \keybox{A model that only talks can be wrong for free. \textbf{Before something moves, somebody has to ask: what happens if?}}
+\end{frame}
+
+\begin{frame}{Read more}
+  \footnotesize
+  \begin{itemize}\setlength{\itemsep}{2pt}
+    \item Maes, Le Lidec, Scieur, LeCun, Balestriero (2026), \emph{LeWorldModel}, arXiv 2603.19312. Start here: short, with code.
+    \item Zhang, Terver, Rabbat, LeCun, Balestriero (2026), \emph{H-JEPA}, arXiv 2610.06805.
+    \item Zhang et al. (2026), \emph{Hierarchical Planning with Latent World Models}, arXiv 2604.03208.
+    \item Caselli et al. (2026), \emph{Mind the Gap: Promises and Pitfalls of Hierarchical Planning in LeWorldModel}, arXiv 2607.12547.
+    \item Strohm et al. (2026), \emph{Keeping JEPA World Models Plannable When Little of the Frame Moves}, arXiv 2610.03137.
+    \item Klindt, LeCun, Balestriero (2026), \emph{When Does LeJEPA Learn a World Model?}, arXiv 2605.26379.
+    \item Balestriero, LeCun (2025), \emph{LeJEPA}, arXiv 2511.08544.
+    \item Dinh, Vo (2026), \emph{The JEPA Paradox in Language}, arXiv 2607.23531; Laitenberger et al. (2026), \emph{LR-JEPA}, arXiv 2612.35332.
+    \item LeCun (2022), \emph{A Path Towards Autonomous Machine Intelligence}, OpenReview. The plan behind all of this.
+  \end{itemize}
+\end{frame}
+
+\end{document}
+
+% ================================================================
+% Provenance:
+%   New deck, 2026-12-30, last of the block "Physical AI and JEPA" (ml/ch21_physical_ai/BLOCK_PLAN.md). Scope chosen by the instructor that day.
+%   Read in the papers on 2026-12-30: LeWorldModel v3 (figures 3, 5, 6, 8, table 1, sections 3, 4.2, 6), Mind the Gap v2 (section 3, table 1,
+%   figure 3 through its text), SLIM v1 (abstract, section 1, figure 1), H-JEPA v2 (abstract, sections 2 to 4, table 1, figures 1, 4, 6, 9),
+%   HWM v3, Klindt et al. v2 (abstract, section 1), JEPA paradox v1 (abstract, section 1), LR-JEPA v2 (abstract), LeJEPA v3.
+%   Second-hand: AMI Labs' funding (press, March 2026); LeCun's quotes (Welch Labs transcripts); LLM-JEPA (only its listing).
+%   Read off a figure: HWM at three levels on AntMaze, about 39% (H-JEPA figure 6, bottom).
+%   By hand and synthetic, recomputed in py_src/l51_figs.py: shadows, cloud grades, 784 times, 48 times, pixel counts, average of two words.
+%   Borrowed figures: fig/borrowed/papers, cut by py_src/paper_crops.py.
+%   Ages fast: re-read the "state of the bet" section, and look for H-JEPA on a real robot, before teaching it.
+%   Next deck: none; this closes the block.

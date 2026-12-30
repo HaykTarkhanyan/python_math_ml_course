@@ -50,6 +50,7 @@ down" and "the model learned something" are different statements.
 | `04_world_models_and_planning.md` | LeCun's six-module architecture, H-JEPA, action-conditioned prediction, planning by minimising latent distance, and the two incompatible definitions of "world model" |
 | `05_what_is_contested.md` | The honest part. What is disputed, what has already been walked back, where JEPA loses, and one secondary-source number that is simply wrong |
 | `06_teaching_notes.md` | Prerequisites already in this course, the misconceptions to pre-empt, figure ideas, and exercises |
+| `07_update_2026-12.md` | What changed by 30 December 2026: H-JEPA, HWM, SLIM, Mind the Gap, V-JEPA 2.1, and the August claims that were wrong. **Read it before the older files** |
 | `sources.md` | Every URL, with read/search status and what it was good for |
 
 ## Reading order

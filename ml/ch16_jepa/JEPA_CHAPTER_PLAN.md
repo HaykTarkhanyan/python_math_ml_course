@@ -1,3 +1,6 @@
+> **Out of date since 2026-12-30.** The decks were rebuilt for the Physical AI block: see `../ch21_physical_ai/BLOCK_PLAN.md` and DECISIONS #151. Kept as a
+> record of the August decisions.
+
 # Chapter plan - JEPA and world models (L39, L40)
 
 **Status:** DRAFT OUTLINE, awaiting instructor approval. Nothing built yet.
