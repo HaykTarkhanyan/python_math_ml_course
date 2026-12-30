@@ -297,34 +297,18 @@ bad ideas. Either would make a strong homework for the chapter, which currently 
 
 ## Cut from ch16 (JEPA and world models), 2026-08-08
 
-Both cut by instructor decision at plan time, not because they are weak. Plan:
-`ml/ch16_jepa/JEPA_CHAPTER_PLAN.md`, decisions 2 and 3. Research: `_knowledge/jepa/`.
+1. **The toy collapse experiment. Done 2026-12-30:** `ml/ch16_jepa/xx_tiny_jepa_collapse_solution.ipynb` (DECISIONS #151), and L39 shows its results.
+2. **The LeWorldModel term project.** Still open. A small version exists since 2026-12-30: `ml/ch16_jepa/xx_tiny_world_model_solution.ipynb` learns a
+   2-D pushing world on a laptop CPU and plans in it. The full one (15M parameters, one GPU, a few hours; arXiv 2603.19312, code public) is a Colab
+   project. A good first question for it: do the numbers of L51 come back (94 / 53 / 18% at 25 / 50 / 75 steps)?
 
-1. **The toy collapse experiment.** "Not yet" - deferred, not cancelled. Two small MLP encoders on
-   2-D synthetic data, trained with the JEPA objective **with and without** the EMA teacher,
-   plotting **embedding variance against step** with the loss curve alongside. The no-EMA run's
-   variance goes to zero while its loss looks excellent, which is the whole point: **the loss does
-   not tell you it broke.** Seconds of CPU, no GPU, no large arrays - the machine-load rule is not
-   in play here, this was a scope decision.
+## Physical AI and JEPA block (2026-12-30): what is left
 
-   Why it is worth doing later: L39 currently *asserts* that a low loss is compatible with a
-   worthless representation, and argues it from the frame-13 degenerate solution. That is sound but
-   it is arithmetic, not evidence. The chapter's central danger stays abstract without this.
-
-   **It slots in as L39 frame 15b and renumbers nothing** - the plan was written to absorb it.
-
-2. **The LeWorldModel term project.** The one genuinely reproducible artifact in the whole chapter:
-   a compact JEPA world model trained end to end from raw pixels, **two loss terms, one
-   hyperparameter, a single GPU and a few hours** (arXiv 2603.19312, id from the Welch Labs
-   interview - paper not yet read). It exercises everything the chapter teaches in one artifact -
-   latent prediction, anti-collapse regularisation, action conditioning, and goal-conditioned CEM
-   planning.
-
-   Everything else in ch16 is a model no student can reproduce (1M hours of video, 16 A100s). This
-   one is a term project, and that gap is exactly why it is worth revisiting. Note the machine
-   constraint: this needs a GPU, so it is a Colab job, not a laptop job.
-
-   Project ideas stay recorded in `_knowledge/jepa/06_teaching_notes.md` as research.
+- **Before teaching L51, L50 and L38:** re-read "The state of the bet" (L51), the Genie / Cosmos / GR00T frames (L50) and the model list (L38). They
+  are true for 30 December 2026 and age within months. Look for H-JEPA on a real robot and for a new IntPhys 2 result.
+- **The three chapters the block builds around** (diffusion ch10, reinforcement learning ch11, vision-language models ch12) still say "you have seen"
+  in places. If they move into the taught part, the block's bridging frames can shrink.
+- **`ml/ch16_jepa/JEPA_CHAPTER_PLAN.md`** describes the August decks. The `.tex` files and `ml/ch21_physical_ai/BLOCK_PLAN.md` are what counts now.
 
 ---
 

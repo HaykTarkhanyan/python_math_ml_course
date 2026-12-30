@@ -9,6 +9,34 @@ this file holds the choice and a pointer.
 
 ---
 
+## #151 - Robots, world models and JEPA become one block of six decks and two practicals
+
+**Date:** 2026-12-30 · **Status:** active. Scope chosen by the instructor (three new decks, both practicals, builders and reviews); order,
+structure and numbers by Claude. None of it has been taught yet.
+
+**Decision.** (1) One block, `ml/ch21_physical_ai/BLOCK_PLAN.md`, in this order: L49 Physical AI (new), L38 VLA models, L50 world models you can
+watch (new), L39 JEPA objective, L40 JEPA planning, L51 JEPA in 2026 (new). L-numbers stay build order (#13). (2) The block leans on nothing from
+the chapters under "Maybe in future": autoencoders, diffusion, reinforcement learning and CLIP get one or two frames where they are needed, and
+callbacks go only to lessons the class has had. (3) One colour per role in every deck: blue real, red predicted, orange action, green goal.
+(4) The collapse experiment, on hold since August (#10), is built, and so is a small world model with planning. Their saved runs are the evidence on
+the slides; the text and the slide numbers are checked against the saved run. (5) The LeCun question stays open, as in #10, but its scoreboard
+moved to L51 and has a date.
+
+**Why.** The August decks said "you have already seen" about four chapters nobody has taught. All 11 figures of L38 had labels of 3.3 to 4.4 pt.
+Reading the papers in full (August had two of them only from a video) changed several claims: V-JEPA 2-AC's 80% needs three goal pictures
+(in HWM's own test, 50 trials per object, one extra picture gives 80% and only the final one 0%); planning takes 288 s, not a minute; "hierarchical JEPA is a proposal" was overtaken in October. The full list is in
+`_knowledge/jepa/07_update_2026-12.md`. Measured in the first practical: with bright leaves an encoder that predicts pixels reads 11% of the
+digits, one that predicts representations 88%; without protection the loss falls 500 times and the probe reads 29%.
+
+**Alternatives rejected.** One overview deck, or only new sections in the old decks (both offered to the instructor). A new chapter folder for all
+six decks: it would move L38 to L40 and break links for no gain. Real robot simulators in the practicals: heavy downloads, and the point fits into
+32 x 32 pixels.
+
+**What would change this.** The class getting diffusion or reinforcement learning first: then the bridging frames can shrink. A second laboratory
+running H-JEPA on a real robot, or a model well above 60% on IntPhys 2: then L51's scoreboard is wrong.
+
+---
+
 ## #150 - The course website gets its own generator and design in `website/`, instead of Quarto
 
 **Date:** 2026-12-29 · **Status:** built and checked, NOT live: the switch waits for the instructor's yes. Instructor: "im bored of our quarto
