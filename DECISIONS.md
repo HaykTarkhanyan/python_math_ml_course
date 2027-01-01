@@ -9,6 +9,26 @@ this file holds the choice and a pointer.
 
 ---
 
+## #152 - What Google and messengers read is written in a last step over the finished pages
+
+**Date:** 2027-01-01 · **Status:** active. Asked for by the instructor ("pls see for what other of my websites you can do this seo improvemnt").
+
+**Decision.** `website/tools/seo.py` runs in `publish.yml` after Quarto and writes into every lesson a description in Armenian (title, part,
+topics from the lesson's own headings), its canonical address, the preview for shared links, `lang="hy"` and a few facts for search engines;
+next to them `share/*.jpg` (cover photo with the title, or the colour of the part) and `sitemap.xml`. The lessons themselves are not touched.
+
+**Why.** On 1 January 2 of 101 lessons had a description, none a canonical address, a preview picture or a place in a sitemap, and all said
+`lang="en"`. Half of them have more than 2,900 words, so there is a lot to find. 15 lessons marked "Not finished" stay out of the sitemap and
+call themselves «Պատրաստվող դաս».
+
+**Alternatives rejected.** Quarto's own settings (`site-url`, `open-graph`): they give a sitemap, but no descriptions, and the covers as they are,
+up to 20 MB, and the work would be lost when the site of #150 goes live; this step reads finished pages, so it serves both. Descriptions written by hand
+for 100 lessons: better texts, but they go stale. Where a lesson has a `description:` of its own (two do), it stands instead of the topics.
+
+**What would change this.** Search Console shows that a lesson is found but not clicked: then write its description by hand.
+
+---
+
 ## #151 - Robots, world models and JEPA become one block of six decks and two practicals
 
 **Date:** 2026-12-30 · **Status:** active. Scope chosen by the instructor (three new decks, both practicals, builders and reviews); order,
